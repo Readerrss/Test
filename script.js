@@ -15,7 +15,7 @@ if (typeof CanvasRenderingContext2D !== 'undefined' && !CanvasRenderingContext2D
 }
 
 // =========================================================================
-// 1. COLOR MATH UTILITIES (HEX <-> HSL, SAFE ALPHA)
+// 1. COLOR MATH UTILITIES (HEX <-> HSL FULL 0-100% RANGE, SAFE ALPHA)
 // =========================================================================
 function normalizeHexColor(val, fallback = '#38bdf8') {
     let s = String(val || '').trim();
@@ -84,7 +84,6 @@ function colorWithAlpha(col, alpha) {
 const FIREBASE_DB_URL = 'https://galaxy-racer-1a578-default-rtdb.asia-southeast1.firebasedatabase.app';
 const FB_BASE_URL = FIREBASE_DB_URL.trim().replace(/\/+$/, '') + '/roadsense_v4';
 
-// Device-only local preference keys (Zero accounts, scores, or mail stored locally!)
 const LS_ACTIVE_UID   = 'rs_v6_active_uid';
 const LS_LAST_OUT_UID = 'rs_v6_last_out_uid';
 const LS_DEVICE_CFG   = 'rs_v6_device_cfg';
@@ -111,7 +110,7 @@ function lsSet(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
 function lsRemove(k) { try { localStorage.removeItem(k); } catch (e) {} }
 function lsGetJson(k, fb) { try { const r = localStorage.getItem(k); return r ? (JSON.parse(r) ?? fb) : fb; } catch (e) { return fb; } }
 
-// Purge ALL legacy v3/v4/v5 local caches so v6 + freshly reset Firebase starts 100% clean
+// Purge any legacy v3/v4/v5 local caches so Firebase stays 100% authoritative
 (function purgeLegacyLocalCachesOnce() {
     try {
         Object.keys(localStorage).forEach(k => {
@@ -127,7 +126,6 @@ function lsGetJson(k, fb) { try { const r = localStorage.getItem(k); return r ? 
     } catch (e) {}
 })();
 
-// Audio-only IndexedDB for local custom MP3/WAV blobs (up to 20MB)
 let songsIdbPromise = null;
 function openSongsIDB() {
     if (!('indexedDB' in window)) return Promise.reject(new Error('IndexedDB unavailable'));
@@ -148,11 +146,11 @@ function openSongsIDB() {
 // 3. SKINS, BIOMES & VEHICLE PRESETS
 // =========================================================================
 const SEASON_FX_SKINS = [
-    { id: 'standard',     name: 'Standard Overdrive', desc: 'Custom colors with Mach shock-ring Nitro afterburner.', tier: 'permanent', allInOne: false, cardClass: '' },
-    { id: 'void_chroma',  name: 'Void Prismatic FX',  desc: 'ALL-IN-ONE full-spectrum chroma chassis, rails, EMP & Hyper-Void Singularity afterburner.', tier: 'alltime1', allInOne: true, cardClass: 'skin-card-void' },
-    { id: 'aether_helix', name: 'Aether Ribbon',      desc: 'ALL-IN-ONE cryo-aurora chroma body, rails, EMP & twin-helix plasma streams.', tier: 'top5', allInOne: true, cardClass: 'skin-card-aether' },
-    { id: 'solar_crown',  name: 'Solar Crown',        desc: 'ALL-IN-ONE molten solar-gold chroma body, rails, EMP & Mach shock-diamond flare.', tier: 'top5', allInOne: true, cardClass: 'skin-card-solar' },
-    { id: 'chrono_arc',   name: 'Chrono Arc',         desc: 'ALL-IN-ONE quantum-emerald chroma body, rails, EMP & chronometric ion warp rings.', tier: 'top5', allInOne: true, cardClass: 'skin-card-chrono' }
+    { id: 'standard',     name: 'Standard Overdrive', desc: 'Custom colors with Mach shock-ring plasma afterburner.', tier: 'permanent', allInOne: false, cardClass: '' },
+    { id: 'void_chroma',  name: 'Void Prismatic FX',  desc: 'Full-spectrum chroma chassis, rails, EMP & Singularity afterburner.', tier: 'alltime1', allInOne: true, cardClass: 'skin-card-void' },
+    { id: 'aether_helix', name: 'Aether Ribbon',      desc: 'Cryo-aurora chroma body, rails, EMP & twin-helix plasma streams.', tier: 'top5', allInOne: true, cardClass: 'skin-card-aether' },
+    { id: 'solar_crown',  name: 'Solar Crown',        desc: 'Molten solar-gold chroma body, rails, EMP & shock-diamond flare.', tier: 'top5', allInOne: true, cardClass: 'skin-card-solar' },
+    { id: 'chrono_arc',   name: 'Chrono Arc',         desc: 'Quantum-emerald chroma body, rails, EMP & ion warp rings.', tier: 'top5', allInOne: true, cardClass: 'skin-card-chrono' }
 ];
 const SEASONAL_TOP5_SKIN_CYCLE = ['aether_helix', 'solar_crown', 'chrono_arc'];
 function getSeasonFeaturedSkin(sNum) {
@@ -243,6 +241,10 @@ const DEFAULT_VEHICLE_CUST = {
     bodyPrimary: '#475569', bodySecondary: '#38bdf8', canopyColor: '#7dd3fc',
     empColor: '#38bdf8', boostColor: '#fbbf24', nitroSkin: 'standard'
 };
+const DEV_DEFAULT_CUST = {
+    bodyPrimary: '#1a2236', bodySecondary: '#00f5d4', canopyColor: '#c77dff',
+    empColor: '#00f5d4', boostColor: '#ff007f', nitroSkin: 'void_chroma'
+};
 const GARAGE_PRESETS = {
     steel:    { bodyPrimary: '#1e293b', bodySecondary: '#38bdf8', canopyColor: '#7dd3fc', empColor: '#38bdf8', boostColor: '#fbbf24' },
     cobalt:   { bodyPrimary: '#0f2544', bodySecondary: '#38bdf8', canopyColor: '#bae6fd', empColor: '#00f5d4', boostColor: '#38bdf8' },
@@ -252,11 +254,11 @@ const GARAGE_PRESETS = {
     amethyst: { bodyPrimary: '#271242', bodySecondary: '#c084fc', canopyColor: '#e9d5ff', empColor: '#a855f7', boostColor: '#c084fc' }
 };
 const COLOR_CHANNEL_META = {
-    bodyPrimary:   { label: '🎨 BODY PAINT',        swatches: ['#1e293b', '#0f172a', '#0f2544', '#360f18', '#0b3024', '#33220a', '#271242', '#1a2236', '#334155', '#4c1d95', '#7f1d1d', '#f8fafc'] },
+    bodyPrimary:   { label: '🎨 BODY PAINT',        swatches: ['#000000', '#0f172a', '#1e293b', '#0f2544', '#360f18', '#0b3024', '#33220a', '#271242', '#334155', '#4c1d95', '#7f1d1d', '#ffffff'] },
     bodySecondary: { label: '✨ TRIM & AERO',        swatches: ['#38bdf8', '#00f5d4', '#10b981', '#f59e0b', '#f43f5e', '#c084fc', '#e2e8f0', '#fb923c', '#22d3ee', '#a3e635', '#ec4899', '#facc15'] },
-    canopyColor:   { label: '🪟 CANOPY GLASS',       swatches: ['#7dd3fc', '#bae6fd', '#c77dff', '#a7f3d0', '#fde68a', '#fda4af', '#e9d5ff', '#0f172a', '#67e8f9', '#fb7185', '#fef08a', '#ffffff'] },
+    canopyColor:   { label: '🪟 CANOPY GLASS',       swatches: ['#7dd3fc', '#bae6fd', '#c77dff', '#a7f3d0', '#fde68a', '#fda4af', '#e9d5ff', '#000000', '#67e8f9', '#fb7185', '#fef08a', '#ffffff'] },
     empColor:      { label: '⚡ EMP & LANE RAIL',    swatches: ['#38bdf8', '#00f5d4', '#10b981', '#c084fc', '#f59e0b', '#f43f5e', '#ffffff', '#60a5fa', '#2dd4bf', '#a855f7', '#facc15', '#fb7185'] },
-    boostColor:    { label: '🔥 NITRO & UNDER-RING', swatches: ['#fbbf24', '#f97316', '#38bdf8', '#00f5d4', '#10b981', '#f43f5e', '#c084fc', '#f8fafc', '#ef4444', '#eab308', '#ec4899', '#22c55e'] }
+    boostColor:    { label: '🔥 NITRO & UNDER-RING', swatches: ['#fbbf24', '#f97316', '#38bdf8', '#00f5d4', '#10b981', '#f43f5e', '#c084fc', '#ffffff', '#ef4444', '#eab308', '#ec4899', '#22c55e'] }
 };
 
 // =========================================================================
@@ -282,7 +284,7 @@ let devGodModeActive = false, awaitingRebindAction = null;
 let garageNitroPreviewOn = true, garageEmpPreviewRadius = 0;
 let activeGarageChannel = 'bodyPrimary';
 let activeChannelHsl = hexToHsl(DEFAULT_VEHICLE_CUST.bodyPrimary);
-let inboxTab = 'new'; // 'new' | 'all'
+let inboxTab = 'new';
 let showNewUidBanner = false;
 let menuCruiseDist = 0;
 let colorSyncDebounceTimer = null;
@@ -371,7 +373,7 @@ function copyUidDirect(uid, btnId) {
 function copyPubIdDirect(pubId) {
     if (!pubId) return;
     copyTextReliable(pubId).then(ok => {
-        if (ok) { showToast(`Copied Public ID: ${pubId}`, 'ok'); playSfx('pickup'); }
+        if (ok) { showToast(`Copied ID: ${pubId}`, 'ok'); playSfx('pickup'); }
     });
 }
 function copyCurrentAccountUid(btnId) { copyUidDirect(activeAccount ? activeAccount.uid : '', btnId); }
@@ -479,11 +481,11 @@ function saveGlobalSettings() { lsSet(LS_DEVICE_CFG, JSON.stringify(globalSettin
 // =========================================================================
 // 5. ZERO-TRUST PURE FIREBASE RTDB STATE (ATOMIC MULTI-PATH PATCH ENGINE)
 // =========================================================================
-let rosterCache = {};        // pubId -> public roster record
-let lbAllCache = [];         // sorted array of public leaderboard entries (keyed by pubId)
-let lbSeasonCache = {};      // seasonNum -> sorted array of public leaderboard entries
-let revokedCache = {};       // pubId -> { ts }
-let resetsCache = {};        // pubId -> { ver, ts }
+let rosterCache = {};
+let lbAllCache = [];
+let lbSeasonCache = {};
+let revokedCache = {};
+let resetsCache = {};
 let globalResetVer = 1;
 let hofMeta = { champPubId: '', champName: '', champScore: 0, champEpoch: 1, prevChampPubId: '', crownedAt: 0, resetVer: 1 };
 let seasonStateCache = {
@@ -496,10 +498,10 @@ let seasonStateCache = {
     seasonResetVer: 1
 };
 
-let activeAccount = null;    // private account loaded ONLY by knowing 17-digit uid
-let devNonce = 1;            // loaded from /da/84729160538274195/n when Dev signs in
+let activeAccount = null;
+let devNonce = 1;
 let lastLoggedOutUid = lsGet(LS_LAST_OUT_UID, '') || '';
-let lastLoggedOutPreview = null; // live-fetched private preview for Previous Account card
+let lastLoggedOutPreview = null;
 
 let rtEventSource = null, rtReconnectTimer = null, rtPollTimer = null;
 let isSyncingFirebase = false, lastSeenPulsePid = '';
@@ -508,7 +510,7 @@ let knownNotifiedUnreadSigs = new Set();
 let hasInitializedInboxAlerts = false;
 
 function setRealtimeStatusUI(state) {
-    const text = state === 'live' ? '🔒 LIVE DB' : (state === 'syncing' ? '🟡 SYNC' : '🔴 OFFLINE');
+    const text = state === 'live' ? '🔒 LIVE' : (state === 'syncing' ? '🟡 SYNC' : '🔴 OFFLINE');
     const cls = state === 'live' ? 'badge badge-emerald mono' : (state === 'syncing' ? 'badge badge-amber mono' : 'badge badge-red mono');
     ['rtSyncStatusBadge', 'devRtBadge'].forEach(id => {
         const el = document.getElementById(id);
@@ -544,11 +546,9 @@ function makePulsePayload(op, pubId, sNum = 1) {
     return { pid, op: String(op).slice(0, 24), pubId: String(pubId || '').slice(0, 32), sNum: Math.max(1, Number(sNum) || 1), ts: Date.now() };
 }
 
-// Atomic multi-path PATCH to /roadsense_v4.json with automatic ancestor-overlap guard
-async function fbRootPatch(patchMap, timeoutMs = 6000) {
+async function fbRootPatch(patchMap, timeoutMs = 6500) {
     const keys = Object.keys(patchMap);
     const cleaned = {};
-    // Guard against Firebase 400 error if both parent and child are accidentally included
     for (let i = 0; i < keys.length; i++) {
         const k = keys[i].replace(/^\/+|\/+$/g, '');
         let hasParentNull = false;
@@ -567,7 +567,6 @@ async function fbRootPatch(patchMap, timeoutMs = 6000) {
     return res;
 }
 
-// Fetch latest server opNonce & retry once if a concurrent tab bumped opNonce
 async function fbPlayerAtomicPatch(acc, buildPatchFn) {
     if (!acc || !acc.uid) return { ok: false, status: 0 };
     acc.opNonce = Math.max(1, (Number(acc.opNonce) || 0) + 1);
@@ -592,7 +591,6 @@ async function fbPlayerAtomicPatch(acc, buildPatchFn) {
     return res;
 }
 
-// Fetch latest server devNonce & retry once if another Dev session bumped it
 async function fbDevAtomicPatch(buildPatchFn) {
     if (!activeAccount || !activeAccount.isDev) return { ok: false, status: 403 };
     const nRes = await fbRequest(`/da/${CANONICAL_DEV_UID}/n`, 'GET', null, 3500);
@@ -600,7 +598,7 @@ async function fbDevAtomicPatch(buildPatchFn) {
     devNonce = Math.max(1, devNonce + 1);
     let patch = buildPatchFn(devNonce);
     patch[`da/${CANONICAL_DEV_UID}/n`] = devNonce;
-    let res = await fbRootPatch(patch, 7000);
+    let res = await fbRootPatch(patch, 7500);
     if (!res.ok && (res.status === 401 || res.status === 403)) {
         const [nRes2, accNonceRes] = await Promise.all([
             fbRequest(`/da/${CANONICAL_DEV_UID}/n`, 'GET', null, 3500),
@@ -613,7 +611,7 @@ async function fbDevAtomicPatch(buildPatchFn) {
         }
         patch = buildPatchFn(devNonce);
         patch[`da/${CANONICAL_DEV_UID}/n`] = devNonce;
-        res = await fbRootPatch(patch, 7000);
+        res = await fbRootPatch(patch, 7500);
     }
     return res;
 }
@@ -712,16 +710,21 @@ function makeFreshAccount({ uid, pubId, name, tag, isDev = false, joinedSeason =
         globalResetAckVer: globalResetVer,
         seasonResetAckVer: Number(seasonStateCache.seasonResetVer) || 1,
         stats: { allTimeBest: 0, bestEpoch: 1, totalFlashes: 0, totalRuns: 0, completedEpoch250: devFlag, seasonScores: {} },
-        custom: devFlag
-            ? { bodyPrimary: '#1a2236', bodySecondary: '#00f5d4', canopyColor: '#c77dff', empColor: '#00f5d4', boostColor: '#ff007f', nitroSkin: 'void_chroma' }
-            : { ...DEFAULT_VEHICLE_CUST },
+        custom: devFlag ? { ...DEV_DEFAULT_CUST } : { ...DEFAULT_VEHICLE_CUST },
         seasonalSkins: [],
         seen: { live: '', res: '', gap: '', hof: '', exp: '' }
     };
 }
 
-// Strict schema-exact packer matching Firebase accounts/$uid $other:false validation
 function packAccount(acc) {
+    const curS = Math.max(1, Number(seasonStatusCache.seasonNum) || 1);
+    const prunedSeasonScores = {};
+    if (acc.stats && acc.stats.seasonScores && typeof acc.stats.seasonScores === 'object') {
+        Object.entries(acc.stats.seasonScores).forEach(([k, v]) => {
+            const n = Number(k);
+            if (n >= Math.max(1, curS - 1) && Number(v) > 0) prunedSeasonScores[n] = Math.round(Number(v));
+        });
+    }
     const out = {
         uid: acc.uid,
         pubId: acc.isDev ? CANONICAL_DEV_PUB_ID : acc.pubId,
@@ -741,7 +744,7 @@ function packAccount(acc) {
             totalFlashes: Math.max(0, Number(acc.stats.totalFlashes) || 0),
             totalRuns: Math.max(0, Number(acc.stats.totalRuns) || 0),
             completedEpoch250: Boolean(acc.stats.completedEpoch250),
-            seasonScores: (acc.stats.seasonScores && typeof acc.stats.seasonScores === 'object') ? acc.stats.seasonScores : {}
+            seasonScores: prunedSeasonScores
         },
         custom: {
             bodyPrimary: normalizeHexColor(acc.custom.bodyPrimary, DEFAULT_VEHICLE_CUST.bodyPrimary),
@@ -764,7 +767,6 @@ function packAccount(acc) {
     return out;
 }
 
-// Strict schema-exact public roster packer matching public/roster/$pubId $other:false validation
 function buildRosterEntry(acc, seasonNumOverride = null) {
     const sNum = Math.max(1, Number(seasonNumOverride || seasonStatusCache.seasonNum) || 1);
     const sBest = Math.max(0, Number((acc.stats && acc.stats.seasonScores && acc.stats.seasonScores[sNum]) || 0));
@@ -782,7 +784,6 @@ function buildRosterEntry(acc, seasonNumOverride = null) {
     };
 }
 
-// Strict schema-exact leaderboard entry packer matching leaderboards/*/$pubId $other:false validation
 function buildLeaderboardEntry(acc, scoreVal, epochVal, ts = Date.now()) {
     return {
         pubId: acc.isDev ? CANONICAL_DEV_PUB_ID : acc.pubId,
@@ -815,13 +816,11 @@ function computeSeasonStatus() {
     const isGap = within >= SEASON_ACTIVE_MS;
     const remainingMs = isGap ? (SEASON_CYCLE_MS - within) : (SEASON_ACTIVE_MS - within);
 
-    // Deterministic real wall-clock timestamp for when the current phase started
     const phaseStartElapsed = (seasonNum - 1) * SEASON_CYCLE_MS + (isGap ? SEASON_ACTIVE_MS : 0);
     const naturalPhaseStartTs = origin + phaseStartElapsed - offset;
     const onAnchor = (seasonNum === Number(seasonStateCache.anchorSeason) && (isGap ? 'GAP' : 'ACTIVE') === seasonStateCache.anchorPhase);
     const phaseStartTs = onAnchor ? (Number(seasonStateCache.phaseChangedAt) || naturalPhaseStartTs) : naturalPhaseStartTs;
 
-    // Deterministic real wall-clock timestamp for when the most recently ended season concluded
     const endedSeason = isGap ? seasonNum : Math.max(0, seasonNum - 1);
     const endedSeasonEndElapsed = endedSeason > 0 ? ((endedSeason - 1) * SEASON_CYCLE_MS + SEASON_ACTIVE_MS) : 0;
     const endedSeasonEndTs = endedSeason > 0
@@ -840,11 +839,7 @@ function getAllTimeTop1Entry() {
     lbAllCache.sort((a, b) => b.score - a.score);
     return lbAllCache[0] || null;
 }
-
-function getAllTimeTop1PubId() {
-    const top = getAllTimeTop1Entry();
-    return top ? top.pubId : null;
-}
+function getAllTimeTop1PubId() { const top = getAllTimeTop1Entry(); return top ? top.pubId : null; }
 
 function hasNitroSkinUnlocked(acc, skinId) {
     if (skinId === 'standard') return true;
@@ -872,68 +867,48 @@ function reconcileActiveAccountWithPublicState() {
     seasonStatusCache = computeSeasonStatus();
     if (!activeAccount) return false;
 
-    const acc = activeAccount;
-    const st = seasonStatusCache;
+    const acc = activeAccount, st = seasonStatusCache;
     let dirtyPrivate = false;
 
-    // 1. Check Revocation (Dev deleted this account)
     if (!acc.isDev && revokedCache[acc.pubId]) {
         handleActiveAccountRevoked();
         return false;
     }
 
-    // 2. Check Global Score Reset Version
     if (globalResetVer > (acc.globalResetAckVer || 0)) {
-        acc.stats.allTimeBest = 0;
-        acc.stats.bestEpoch = 1;
-        acc.stats.totalFlashes = 0;
-        acc.stats.seasonScores = {};
+        acc.stats.allTimeBest = 0; acc.stats.bestEpoch = 1; acc.stats.totalFlashes = 0; acc.stats.seasonScores = {};
         if (!acc.isDev && acc.custom.nitroSkin === 'void_chroma') acc.custom.nitroSkin = 'standard';
         if (acc.seen) acc.seen.hof = '';
         acc.globalResetAckVer = globalResetVer;
         dirtyPrivate = true;
     }
 
-    // 3. Check Per-Account Score Reset Marker
     const myReset = resetsCache[acc.pubId];
     if (myReset && Number(myReset.ver) > (acc.resetAckVer || 0)) {
-        acc.stats.allTimeBest = 0;
-        acc.stats.bestEpoch = 1;
-        acc.stats.totalFlashes = 0;
-        acc.stats.seasonScores = {};
+        acc.stats.allTimeBest = 0; acc.stats.bestEpoch = 1; acc.stats.totalFlashes = 0; acc.stats.seasonScores = {};
         if (!acc.isDev && acc.custom.nitroSkin === 'void_chroma') acc.custom.nitroSkin = 'standard';
         if (acc.seen) acc.seen.hof = '';
         acc.resetAckVer = Number(myReset.ver);
         dirtyPrivate = true;
     }
 
-    // 4. Check Global Season Reset to S1
     const sResetVer = Number(seasonStateCache.seasonResetVer) || 1;
     if (sResetVer > (acc.seasonResetAckVer || 0)) {
-        acc.joinedSeason = 1;
-        acc.joinedPhase = 'ACTIVE';
-        acc.stats.seasonScores = {};
-        acc.seasonalSkins = [];
-        if (!acc.isDev && acc.custom.nitroSkin !== 'standard' && acc.custom.nitroSkin !== 'void_chroma') {
-            acc.custom.nitroSkin = 'standard';
-        }
+        acc.joinedSeason = 1; acc.joinedPhase = 'ACTIVE'; acc.stats.seasonScores = {}; acc.seasonalSkins = [];
+        if (!acc.isDev && acc.custom.nitroSkin !== 'standard' && acc.custom.nitroSkin !== 'void_chroma') acc.custom.nitroSkin = 'standard';
         if (acc.seen) { acc.seen.live = ''; acc.seen.res = ''; acc.seen.gap = ''; acc.seen.exp = ''; }
         acc.seasonResetAckVer = sResetVer;
         dirtyPrivate = true;
     }
 
-    // 5. Reconcile Seasonal Top 5 Skins & All-Time #1 Void Chroma
     const targetFinalized = st.endedSeason;
     const allTop1PubId = getAllTimeTop1PubId();
     if (!Array.isArray(acc.seasonalSkins)) acc.seasonalSkins = [];
-    const prevSkinsJson = JSON.stringify(acc.seasonalSkins);
-    const prevSkinEquip = acc.custom.nitroSkin;
+    const prevSkinsJson = JSON.stringify(acc.seasonalSkins), prevSkinEquip = acc.custom.nitroSkin;
 
     acc.seasonalSkins = acc.seasonalSkins.filter(sk => sk && (Number(sk.wonSeason) || 0) <= targetFinalized);
     for (let s = Math.max(1, targetFinalized - 1); s <= targetFinalized; s++) {
-        const feat = getSeasonFeaturedSkin(s);
-        const nextSeason = s + 1;
-        const top5 = getSeasonLbFor(s).slice(0, 5);
+        const feat = getSeasonFeaturedSkin(s), nextSeason = s + 1, top5 = getSeasonLbFor(s).slice(0, 5);
         if (!acc.isDev) {
             acc.seasonalSkins.forEach(sk => {
                 if (sk && !sk.expired && sk.validForSeason <= s) sk.expired = true;
@@ -948,31 +923,18 @@ function reconcileActiveAccountWithPublicState() {
             });
         }
     }
-    if (!acc.isDev && acc.custom.nitroSkin === 'void_chroma' && acc.pubId !== allTop1PubId) {
-        acc.custom.nitroSkin = 'standard';
-    }
-    if (!acc.isDev && acc.custom.nitroSkin !== 'standard' && !hasNitroSkinUnlocked(acc, acc.custom.nitroSkin)) {
-        acc.custom.nitroSkin = 'standard';
-    }
+    if (!acc.isDev && acc.custom.nitroSkin === 'void_chroma' && acc.pubId !== allTop1PubId) acc.custom.nitroSkin = 'standard';
+    if (!acc.isDev && acc.custom.nitroSkin !== 'standard' && !hasNitroSkinUnlocked(acc, acc.custom.nitroSkin)) acc.custom.nitroSkin = 'standard';
 
-    if (JSON.stringify(acc.seasonalSkins) !== prevSkinsJson || acc.custom.nitroSkin !== prevSkinEquip) {
-        dirtyPrivate = true;
-    }
-
-    if (dirtyPrivate) {
-        // Persist reconciled private account silently (no global pulse spam!)
-        fbPlayerAtomicPatch(acc, a => ({ [`accounts/${a.uid}`]: packAccount(a) }));
-    }
+    if (JSON.stringify(acc.seasonalSkins) !== prevSkinsJson || acc.custom.nitroSkin !== prevSkinEquip) dirtyPrivate = true;
+    if (dirtyPrivate) fbPlayerAtomicPatch(acc, a => ({ [`accounts/${a.uid}`]: packAccount(a) }));
     return dirtyPrivate;
 }
 
-async function handleActiveAccountRevoked() {
+async function handleActiveAccountRevoked(customMsg = 'This account was removed.') {
     if (!activeAccount) return;
     const doomed = activeAccount;
-    activeAccount = null;
-    devGodModeActive = false;
-    lbDevManageMode = false;
-    showNewUidBanner = false;
+    activeAccount = null; devGodModeActive = false; lbDevManageMode = false; showNewUidBanner = false;
     lsRemove(LS_ACTIVE_UID);
     if (lastLoggedOutUid === doomed.uid) { lastLoggedOutUid = ''; lastLoggedOutPreview = null; lsRemove(LS_LAST_OUT_UID); }
     resetAllRevealStates();
@@ -980,9 +942,8 @@ async function handleActiveAccountRevoked() {
     document.getElementById('inboxModal').style.display = 'none';
     document.getElementById('leaderboardModal').style.display = 'none';
     returnToMainMenu();
-    showAuthFeedback('This account was removed by an administrator.', false);
-    showToast('Your account was removed.', 'err');
-    // Garbage-collect orphaned private account & po link cleanly
+    showAuthFeedback(customMsg, false);
+    showToast(customMsg, 'err');
     fbRootPatch({ [`accounts/${doomed.uid}`]: null, [`po/${doomed.pubId}`]: null });
 }
 
@@ -993,11 +954,9 @@ function hydratePublicSnapshot(pubSnap) {
         seenPulseIds.add(pub.pulse.pid);
     }
 
-    // 1. Revoked & Resets
     revokedCache = (pub.revoked && typeof pub.revoked === 'object') ? { ...pub.revoked } : {};
     resetsCache = (pub.resets && typeof pub.resets === 'object') ? { ...pub.resets } : {};
 
-    // 2. Meta
     const meta = (pub.meta && typeof pub.meta === 'object') ? pub.meta : {};
     globalResetVer = Math.max(0, Number(meta.globalResetVer) || 1);
     if (meta.seasonState && typeof meta.seasonState === 'object') {
@@ -1024,18 +983,14 @@ function hydratePublicSnapshot(pubSnap) {
         };
     }
 
-    // 3. Public Roster
     const nextRoster = {};
     if (pub.roster && typeof pub.roster === 'object') {
         Object.entries(pub.roster).forEach(([pKey, val]) => {
-            if (val && typeof val === 'object' && val.pubId && !revokedCache[val.pubId]) {
-                nextRoster[val.pubId] = val;
-            }
+            if (val && typeof val === 'object' && val.pubId && !revokedCache[val.pubId]) nextRoster[val.pubId] = val;
         });
     }
     rosterCache = nextRoster;
 
-    // 4. Leaderboards
     const lbs = (pub.leaderboards && typeof pub.leaderboards === 'object') ? pub.leaderboards : {};
     const allList = [];
     if (lbs.alltime && typeof lbs.alltime === 'object') {
@@ -1073,17 +1028,19 @@ async function pullPublicState(refreshPrivateToo = false) {
         }
         const results = await Promise.all(reqs);
         const pubRes = results[0];
-        if (!pubRes.ok) {
-            setRealtimeStatusUI('offline');
-            return false;
-        }
+        if (!pubRes.ok) { setRealtimeStatusUI('offline'); return false; }
+
         if (refreshPrivateToo && activeAccount && results[1] && results[1].ok) {
             if (results[1].data) {
                 const norm = normalizeAccount(results[1].data, activeAccount.uid);
                 if (norm) activeAccount = norm;
             } else if (!activeAccount.isDev) {
                 activeAccount = null; lsRemove(LS_ACTIVE_UID);
-                resetAllRevealStates(); returnToMainMenu();
+                lastLoggedOutUid = ''; lastLoggedOutPreview = null; lsRemove(LS_LAST_OUT_UID);
+                resetAllRevealStates();
+                document.getElementById('pauseSettingsModal').style.display = 'none';
+                returnToMainMenu();
+                showAuthFeedback('Database was reset — please create a new pilot.', false);
             }
         }
         if (refreshPrivateToo && activeAccount && activeAccount.isDev && results[2] && results[2].ok && typeof results[2].data === 'number') {
@@ -1115,14 +1072,8 @@ async function handleFirebasePulse(pulse) {
         const resArr = await Promise.all(reqs);
         if (resArr[0].ok && resArr[0].data) rosterCache[pId] = resArr[0].data;
         let idxR = 1;
-        if (onAll) {
-            const r = resArr[idxR++];
-            if (r.ok && r.data) { const i = lbAllCache.findIndex(e => e.pubId === pId); if (i >= 0) lbAllCache[i] = r.data; }
-        }
-        if (onSea) {
-            const r = resArr[idxR++];
-            if (r.ok && r.data) { const arr = lbSeasonCache[curS] || []; const i = arr.findIndex(e => e.pubId === pId); if (i >= 0) arr[i] = r.data; }
-        }
+        if (onAll) { const r = resArr[idxR++]; if (r.ok && r.data) { const i = lbAllCache.findIndex(e => e.pubId === pId); if (i >= 0) lbAllCache[i] = r.data; } }
+        if (onSea) { const r = resArr[idxR++]; if (r.ok && r.data) { const arr = lbSeasonCache[curS] || []; const i = arr.findIndex(e => e.pubId === pId); if (i >= 0) arr[i] = r.data; } }
         if (activeAccount && activeAccount.pubId === pId) {
             const accRes = await fbRequest(`/accounts/${activeAccount.uid}`, 'GET', null, 3500);
             if (accRes.ok && accRes.data) { const norm = normalizeAccount(accRes.data, activeAccount.uid); if (norm) activeAccount = norm; }
@@ -1173,8 +1124,9 @@ async function handleFirebasePulse(pulse) {
         refreshAllLiveViews(true);
     } else {
         await pullPublicState(true);
-        if (op === 'season') showToast(`🏆 Season ${seasonStatusCache.seasonNum} (${seasonStatusCache.phase}) Live`, 'ok');
-        else if (op === 'season_reset') showToast('↺ Seasons reset to Season 1 (Active)', 'ok');
+        if (op === 'season') showToast(`🏆 Season ${seasonStatusCache.seasonNum} (${seasonStatusCache.phase})`, 'ok');
+        else if (op === 'season_reset') showToast('↺ Seasons reset to Season 1', 'ok');
+        else if (op === 'factory_purge') showToast('☢️ Database purged to Season 1', 'info');
     }
 }
 
@@ -1211,7 +1163,7 @@ function connectRealtimeStream() {
 
 function forceManualCloudSync() {
     pullPublicState(true).then(ok => {
-        showToast(ok ? 'Synced live with Zero-Trust Firebase DB.' : 'Firebase unreachable — check internet.', ok ? 'ok' : 'err');
+        showToast(ok ? 'Synced live with Firebase.' : 'Firebase unreachable.', ok ? 'ok' : 'err');
     });
     playSfx('uiClick');
 }
@@ -1232,10 +1184,7 @@ function refreshAllLiveViews(checkIncomingMailToast = false) {
 }
 
 // =========================================================================
-// 6. GOOGLE MESSAGES-STYLE SMART COMMS INBOX (5 STATIC CONDITIONAL SLOTS)
-//    - Brand-new account ("new phone") NEVER receives old pre-join alerts!
-//    - Immediately receives active Season Live / Off-Season Gap briefing!
-//    - Live incoming messages sort newest-first with relative timestamps!
+// 6. SMART INBOX (NEW PHONE = CURRENT & FUTURE ONLY, ZERO DB BLOAT)
 // =========================================================================
 function evaluateStaticInboxSlots(acc) {
     seasonStatusCache = computeSeasonStatus();
@@ -1248,23 +1197,15 @@ function evaluateStaticInboxSlots(acc) {
     const joinedS = (acc && Number(acc.joinedSeason)) || 1;
     const joinedP = (acc && acc.joinedPhase) || 'ACTIVE';
 
-    // --- SLOT 1: SEASON RESULTS & TOP 5 REWARD CLAIM ---
-    // Only shown if account existed during endedSeason (or participated in it) — zero old season spam for new accounts!
+    // SLOT 1: SEASON RESULTS (Only if account existed during endedSeason)
     let seasonResults = { exists: false, unread: false, visible: false, sig: '', claimable: false, eventTs: 0, label: '' };
     if (acc && endedSeason >= 1) {
         const sLb = getSeasonLbFor(endedSeason);
         const userRankIdx = sLb.findIndex(e => e.pubId === acc.pubId);
-        const existedDuringEnded = Boolean(
-            acc.isDev ||
-            joinedS < endedSeason ||
-            (joinedS === endedSeason && joinedP === 'ACTIVE') ||
-            userRankIdx >= 0
-        );
+        const existedDuringEnded = Boolean(acc.isDev || joinedS < endedSeason || (joinedS === endedSeason && joinedP === 'ACTIVE') || userRankIdx >= 0);
         if (existedDuringEnded) {
-            const feat = getSeasonFeaturedSkin(endedSeason);
-            const nextSeason = endedSeason + 1;
-            const top5 = sLb.slice(0, 5);
-            const top1 = top5[0] || null;
+            const feat = getSeasonFeaturedSkin(endedSeason), nextSeason = endedSeason + 1;
+            const top5 = sLb.slice(0, 5), top1 = top5[0] || null;
             const rewardExpired = (st.phase === 'ACTIVE' && nextSeason < st.seasonNum) || (st.phase === 'GAP' && nextSeason <= st.seasonNum);
             const isEligible = Boolean(acc.isDev || top5.some(e => e.pubId === acc.pubId));
             const isClaimed = Boolean((acc.seasonalSkins || []).some(sk => sk && sk.skinId === feat.id && sk.validForSeason === nextSeason && sk.claimed));
@@ -1273,8 +1214,8 @@ function evaluateStaticInboxSlots(acc) {
             const sig = `res_S${endedSeason}_r${resetVer}_${top1 ? top1.pubId : 'none'}`;
             const isRead = claimable ? false : (seen.res === sig);
             const userPts = (acc.stats && acc.stats.seasonScores && acc.stats.seasonScores[endedSeason]) || (userRankIdx >= 0 ? sLb[userRankIdx].score : 0);
-
             const unread = claimable || !isRead;
+
             seasonResults = {
                 exists: true, sig, endedSeason, nextSeason, feat, top1, top5,
                 rewardExpired, isEligible, isClaimed, claimable, unread,
@@ -1286,48 +1227,35 @@ function evaluateStaticInboxSlots(acc) {
         }
     }
 
-    // --- SLOT 2: OFF-SEASON GAP INTERMISSION (Always shown when GAP is active, including new accounts!) ---
+    // SLOT 2: OFF-SEASON GAP
     let seasonGap = { exists: false, unread: false, visible: false, sig: '', eventTs: 0, label: '' };
     if (acc && st.phase === 'GAP') {
         const sig = `gap_S${st.seasonNum}_r${resetVer}_p${phaseVer}`;
-        const isRead = seen.gap === sig;
-        const unread = !isRead;
+        const unread = seen.gap !== sig;
         seasonGap = {
-            exists: true, sig,
-            endedSeason: st.seasonNum,
-            nextSeasonNum: st.nextSeasonNum,
-            nextFeat: getSeasonFeaturedSkin(st.nextSeasonNum),
-            remainingMs: st.remainingMs,
-            unread,
-            visible: inboxTab === 'all' ? true : unread,
+            exists: true, sig, endedSeason: st.seasonNum, nextSeasonNum: st.nextSeasonNum,
+            nextFeat: getSeasonFeaturedSkin(st.nextSeasonNum), remainingMs: st.remainingMs,
+            unread, visible: inboxTab === 'all' ? true : unread,
             eventTs: st.phaseStartTs || Date.now(),
             label: `Off-Season Gap (S${st.nextSeasonNum} Inbound)`
         };
     }
 
-    // --- SLOT 3: CURRENT SEASON LIVE (Always shown when ACTIVE, including brand-new accounts!) ---
+    // SLOT 3: CURRENT SEASON LIVE
     let seasonLive = { exists: false, unread: false, visible: false, sig: '', eventTs: 0, label: '' };
     if (acc && st.phase === 'ACTIVE') {
         const sig = `live_S${st.seasonNum}_r${resetVer}_p${phaseVer}`;
-        const isRead = seen.live === sig;
-        const unread = !isRead;
+        const unread = seen.live !== sig;
         seasonLive = {
-            exists: true, sig,
-            seasonNum: st.seasonNum,
-            nextSeasonNum: st.nextSeasonNum,
-            feat: st.featuredSkin,
-            remainingMs: st.remainingMs,
-            unread,
-            visible: inboxTab === 'all' ? true : unread,
+            exists: true, sig, seasonNum: st.seasonNum, nextSeasonNum: st.nextSeasonNum,
+            feat: st.featuredSkin, remainingMs: st.remainingMs,
+            unread, visible: inboxTab === 'all' ? true : unread,
             eventTs: st.phaseStartTs || Date.now(),
             label: `Season ${st.seasonNum} Live`
         };
     }
 
-    // --- SLOT 4: HALL OF FAME ALL-TIME #1 VOID CROWN ---
-    // Google Messages rule: Brand-new accounts do NOT get an unread alert for an OLD #1 crowned BEFORE they signed up!
-    // They DO get live unread alerts when: (a) They take #1, (b) They get overtaken, or (c) A NEW #1 is crowned AFTER acc.createdAt!
-    // And in "All / Archive" tab, they can always view the current #1 reference card.
+    // SLOT 4: HALL OF FAME #1 CROWN (Unread only if self, overtaken, or newly crowned after joining)
     let hofCrown = { exists: false, unread: false, visible: false, sig: '', eventTs: 0, label: '' };
     const allTop1 = getAllTimeTop1Entry();
     if (acc && allTop1) {
@@ -1337,22 +1265,18 @@ function evaluateStaticInboxSlots(acc) {
         const happenedAfterJoin = Boolean(acc.isDev || crownedTs > accCreatedAt);
         const mode = isSelf ? 'self' : (wasReplaced ? 'overtaken' : 'global');
         const sig = `hof_v${hofMeta.resetVer}_${mode}_${allTop1.pubId}_${Math.floor(crownedTs / 1000)}`;
-        const isRead = seen.hof === sig;
-        const eligibleAsUnread = isSelf || wasReplaced || happenedAfterJoin;
-        const unread = eligibleAsUnread && !isRead;
+        const unread = (isSelf || wasReplaced || happenedAfterJoin) && (seen.hof !== sig);
 
         hofCrown = {
-            exists: true, sig, champ: allTop1, isSelf, wasReplaced, mode,
-            happenedAfterJoin,
+            exists: true, sig, champ: allTop1, isSelf, wasReplaced, mode, happenedAfterJoin,
             alreadyEquipped: Boolean(acc.custom && acc.custom.nitroSkin === 'void_chroma'),
-            unread,
-            visible: inboxTab === 'all' ? true : unread,
+            unread, visible: inboxTab === 'all' ? true : unread,
             eventTs: crownedTs || Date.now(),
             label: isSelf ? 'All-Time #1 Crown Claimed!' : (wasReplaced ? 'Your #1 Crown Was Overtaken!' : `New #1 All-Time: ${allTop1.name}`)
         };
     }
 
-    // --- SLOT 5: SEASONAL SKIN EXPIRED NOTICE ---
+    // SLOT 5: SEASONAL SKIN EXPIRED
     let skinExpired = { exists: false, unread: false, visible: false, sig: '', eventTs: 0, label: '' };
     if (acc && !acc.isDev && endedSeason >= 1 && Array.isArray(acc.seasonalSkins)) {
         const expSkin = acc.seasonalSkins.find(sk => sk && sk.expired && sk.validForSeason === endedSeason);
@@ -1360,15 +1284,11 @@ function evaluateStaticInboxSlots(acc) {
             const meta = SEASON_FX_SKINS.find(s => s.id === expSkin.skinId);
             const skinName = meta ? meta.name : expSkin.skinId;
             const sig = `exp_S${endedSeason}_r${resetVer}_${expSkin.skinId}`;
-            const isRead = seen.exp === sig;
-            const unread = !isRead;
+            const unread = seen.exp !== sig;
             skinExpired = {
-                exists: true, sig, skinName,
-                wonSeason: expSkin.wonSeason,
-                validForSeason: expSkin.validForSeason,
+                exists: true, sig, skinName, wonSeason: expSkin.wonSeason, validForSeason: expSkin.validForSeason,
                 nextSeasonNum: st.phase === 'ACTIVE' ? st.seasonNum : st.nextSeasonNum,
-                unread,
-                visible: inboxTab === 'all' ? true : unread,
+                unread, visible: inboxTab === 'all' ? true : unread,
                 eventTs: st.endedSeasonEndTs || Date.now(),
                 label: `${skinName} Expired`
             };
@@ -1385,26 +1305,18 @@ function refreshInboxBadgeUI(notifyLiveIncoming = false) {
         const b = document.getElementById('menuInboxBadge');
         if (b) { b.innerText = '0'; b.classList.add('hidden'); }
         setTextCached('inboxUnreadCountBadge', '0 New');
-        knownNotifiedUnreadSigs.clear();
-        hasInitializedInboxAlerts = false;
+        knownNotifiedUnreadSigs.clear(); hasInitializedInboxAlerts = false;
         return;
     }
     const slots = evaluateStaticInboxSlots(activeAccount);
     const b = document.getElementById('menuInboxBadge');
-    if (b) {
-        b.innerText = String(slots.unreadCount);
-        b.classList.toggle('hidden', slots.unreadCount === 0);
-    }
+    if (b) { b.innerText = String(slots.unreadCount); b.classList.toggle('hidden', slots.unreadCount === 0); }
     setTextCached('inboxUnreadCountBadge', `${slots.unreadCount} New`);
 
-    // Google Messages-style live incoming notification banner when a BRAND-NEW message arrives mid-session
     const currentUnread = [slots.seasonResults, slots.seasonGap, slots.seasonLive, slots.hofCrown, slots.skinExpired].filter(s => s.exists && s.unread);
     if (notifyLiveIncoming && hasInitializedInboxAlerts && !gameState.running) {
         const freshlyArrived = currentUnread.filter(s => s.sig && !knownNotifiedUnreadSigs.has(s.sig));
-        if (freshlyArrived.length) {
-            showToast(`📬 New Mail: ${freshlyArrived[0].label}`, 'ok');
-            playSfx('pickup');
-        }
+        if (freshlyArrived.length) { showToast(`📬 ${freshlyArrived[0].label}`, 'ok'); playSfx('pickup'); }
     }
     knownNotifiedUnreadSigs = new Set(currentUnread.map(s => s.sig).filter(Boolean));
     hasInitializedInboxAlerts = true;
@@ -1425,7 +1337,7 @@ function renderStaticInboxSlots() {
 
     document.getElementById('inboxTabNew').classList.toggle('active', inboxTab === 'new');
     document.getElementById('inboxTabAll').classList.toggle('active', inboxTab === 'all');
-    document.getElementById('inboxTabNew').innerText = slots.unreadCount > 0 ? `📥 New / Unread (${slots.unreadCount})` : '📥 New / Unread';
+    document.getElementById('inboxTabNew').innerText = slots.unreadCount > 0 ? `📥 New (${slots.unreadCount})` : '📥 New';
 
     const markAllBtn = document.getElementById('inboxMarkAllBtn');
     if (markAllBtn) {
@@ -1434,7 +1346,6 @@ function renderStaticInboxSlots() {
         markAllBtn.disabled = !canMarkAny;
     }
 
-    // Dynamic newest-first Google Messages ordering (unclaimed Top 5 reward always pinned #1!)
     const orderList = [
         { id: 'mailSlot_seasonResults', s: slots.seasonResults, pin: slots.seasonResults.claimable ? 1 : 0 },
         { id: 'mailSlot_seasonGap',     s: slots.seasonGap,     pin: 0 },
@@ -1442,137 +1353,96 @@ function renderStaticInboxSlots() {
         { id: 'mailSlot_hofCrown',      s: slots.hofCrown,      pin: slots.hofCrown.wasReplaced ? 1 : 0 },
         { id: 'mailSlot_skinExpired',   s: slots.skinExpired,   pin: 0 }
     ].sort((a, b) => (b.pin - a.pin) || ((b.s.eventTs || 0) - (a.s.eventTs || 0)));
-    orderList.forEach((item, idx) => {
-        const el = document.getElementById(item.id);
-        if (el) el.style.order = String(idx + 1);
-    });
+    orderList.forEach((item, idx) => { const el = document.getElementById(item.id); if (el) el.style.order = String(idx + 1); });
 
-    // 1. Season Results Static Slot
     const resEl = document.getElementById('mailSlot_seasonResults');
     if (resEl) {
         const r = slots.seasonResults;
         resEl.classList.toggle('hidden', !r.visible);
         if (r.exists) {
-            resEl.classList.toggle('unread', r.unread);
-            resEl.classList.toggle('is-seen', !r.unread);
+            resEl.classList.toggle('unread', r.unread); resEl.classList.toggle('is-seen', !r.unread);
             document.getElementById('slotResTime').innerText = formatRelativeTime(r.eventTs);
-            document.getElementById('slotResTitle').innerText = r.top1
-                ? `Season ${r.endedSeason} Ended — 👑 #1 ${r.top1.name}`
-                : `Season ${r.endedSeason} Results`;
-            document.getElementById('slotResChamp').innerText = r.top1
-                ? `👑 ${r.top1.name} — ${Number(r.top1.score).toLocaleString()} pts`
-                : 'Unclaimed (no ranked runs recorded)';
-            document.getElementById('slotResTop5').innerText = r.top5.length
-                ? r.top5.map((e, i) => `#${i + 1} ${e.name} (${Number(e.score).toLocaleString()})`).join(' • ')
-                : 'No ranked runs recorded';
+            document.getElementById('slotResTitle').innerText = r.top1 ? `Season ${r.endedSeason} — 👑 ${r.top1.name}` : `Season ${r.endedSeason} Results`;
+            document.getElementById('slotResChamp').innerText = r.top1 ? `👑 ${r.top1.name} (${Number(r.top1.score).toLocaleString()} pts)` : 'Unclaimed';
+            document.getElementById('slotResTop5').innerText = r.top5.length ? r.top5.map((e, i) => `#${i + 1} ${e.name} (${Number(e.score).toLocaleString()})`).join(' • ') : 'No ranked runs';
             document.getElementById('slotResYourRank').innerText = r.userRankText;
-            document.getElementById('slotResNext').innerText = seasonStatusCache.phase === 'GAP'
-                ? `24h Off-Season Gap — Season ${r.nextSeason} opens in ${formatCountdown(seasonStatusCache.remainingMs)}`
-                : `Season ${seasonStatusCache.seasonNum} is LIVE`;
+            document.getElementById('slotResNext').innerText = seasonStatusCache.phase === 'GAP' ? `Season ${r.nextSeason} in ${formatCountdown(seasonStatusCache.remainingMs)}` : `Season ${seasonStatusCache.seasonNum} LIVE`;
 
             const stBadge = document.getElementById('slotResStateBadge');
-            if (r.claimable) { stBadge.className = 'badge badge-amber mono'; stBadge.innerText = '🎁 CLAIM REWARD'; }
+            if (r.claimable) { stBadge.className = 'badge badge-amber mono'; stBadge.innerText = '🎁 CLAIM'; }
             else if (r.unread) { stBadge.className = 'badge badge-sky mono'; stBadge.innerText = 'NEW'; }
             else { stBadge.className = 'badge mono'; stBadge.innerText = r.isClaimed ? '✓ CLAIMED' : '✓ READ'; }
 
-            const rwBar = document.getElementById('slotResRewardBar');
-            const rwLbl = document.getElementById('slotResRewardLabel');
-            const rwAct = document.getElementById('slotResRewardAction');
-            rwLbl.innerText = `🎁 ${r.feat.name} (Valid for S${r.nextSeason})`;
-
-            if (r.rewardExpired) {
-                rwBar.style.borderColor = '#1c2230';
-                rwLbl.style.color = 'var(--text-dim)';
-                rwAct.innerHTML = '<span class="badge mono">EXPIRED</span>';
-            } else if (r.isEligible) {
-                if (r.isClaimed) {
-                    rwBar.style.borderColor = 'rgba(16,185,129,0.38)';
-                    rwLbl.style.color = '#34d399';
-                    rwAct.innerHTML = '<span class="badge badge-emerald mono">✓ CLAIMED</span>';
-                } else {
-                    rwBar.style.borderColor = 'rgba(245,158,11,0.52)';
-                    rwLbl.style.color = '#fcd34d';
-                    rwAct.innerHTML = `<button type="button" class="btn btn-xs btn-amber" onclick="event.stopPropagation();claimSeasonResultReward()">✨ Claim</button>`;
-                }
-            } else {
-                rwBar.style.borderColor = '#1c2230';
-                rwLbl.style.color = 'var(--text-dim)';
-                rwAct.innerHTML = '<span class="badge mono">🔒 TOP 5 ONLY</span>';
-            }
+            const rwBar = document.getElementById('slotResRewardBar'), rwLbl = document.getElementById('slotResRewardLabel'), rwAct = document.getElementById('slotResRewardAction');
+            rwLbl.innerText = `🎁 ${r.feat.name} (S${r.nextSeason})`;
+            if (r.rewardExpired) { rwBar.style.borderColor = '#1c2230'; rwLbl.style.color = 'var(--text-dim)'; rwAct.innerHTML = '<span class="badge mono">EXPIRED</span>'; }
+            else if (r.isEligible) {
+                if (r.isClaimed) { rwBar.style.borderColor = 'rgba(16,185,129,0.38)'; rwLbl.style.color = '#34d399'; rwAct.innerHTML = '<span class="badge badge-emerald mono">✓ CLAIMED</span>'; }
+                else { rwBar.style.borderColor = 'rgba(245,158,11,0.52)'; rwLbl.style.color = '#fcd34d'; rwAct.innerHTML = `<button type="button" class="btn btn-xs btn-amber" onclick="event.stopPropagation();claimSeasonResultReward()">✨ Claim</button>`; }
+            } else { rwBar.style.borderColor = '#1c2230'; rwLbl.style.color = 'var(--text-dim)'; rwAct.innerHTML = '<span class="badge mono">🔒 TOP 5</span>'; }
         }
     }
 
-    // 2. Off-Season Gap Static Slot
     const gapEl = document.getElementById('mailSlot_seasonGap');
     if (gapEl) {
         const g = slots.seasonGap;
         gapEl.classList.toggle('hidden', !g.visible);
         if (g.exists) {
-            gapEl.classList.toggle('unread', g.unread);
-            gapEl.classList.toggle('is-seen', !g.unread);
+            gapEl.classList.toggle('unread', g.unread); gapEl.classList.toggle('is-seen', !g.unread);
             document.getElementById('slotGapTime').innerText = formatRelativeTime(g.eventTs);
-            document.getElementById('slotGapTitle').innerText = `Off-Season Gap — Season ${g.nextSeasonNum} Inbound`;
-            document.getElementById('slotGapTimer').innerText = `${formatCountdown(g.remainingMs)} remaining before Season ${g.nextSeasonNum} opens`;
-            document.getElementById('slotGapNextReward').innerText = `${g.nextFeat.name} (Season ${g.nextSeasonNum} Top 5 Reward)`;
+            document.getElementById('slotGapTitle').innerText = `Off-Season — Season ${g.nextSeasonNum} Inbound`;
+            document.getElementById('slotGapTimer').innerText = `${formatCountdown(g.remainingMs)} remaining`;
+            document.getElementById('slotGapNextReward').innerText = `${g.nextFeat.name} (S${g.nextSeasonNum} Top 5)`;
             const b = document.getElementById('slotGapStateBadge');
-            b.className = g.unread ? 'badge badge-sky mono' : 'badge mono';
-            b.innerText = g.unread ? 'NEW' : '✓ READ';
+            b.className = g.unread ? 'badge badge-sky mono' : 'badge mono'; b.innerText = g.unread ? 'NEW' : '✓ READ';
         }
     }
 
-    // 3. Current Season Live Static Slot
     const liveEl = document.getElementById('mailSlot_seasonLive');
     if (liveEl) {
         const l = slots.seasonLive;
         liveEl.classList.toggle('hidden', !l.visible);
         if (l.exists) {
-            liveEl.classList.toggle('unread', l.unread);
-            liveEl.classList.toggle('is-seen', !l.unread);
+            liveEl.classList.toggle('unread', l.unread); liveEl.classList.toggle('is-seen', !l.unread);
             document.getElementById('slotLiveTime').innerText = formatRelativeTime(l.eventTs);
-            document.getElementById('slotLiveTitle').innerText = `Season ${l.seasonNum} Started — LIVE NOW`;
-            document.getElementById('slotLiveStatus').innerText = `${formatCountdown(l.remainingMs)} left in 3-day ranked window`;
-            document.getElementById('slotLiveReward').innerText = `${l.feat.name} (unlocked for Season ${l.nextSeasonNum})`;
-            document.getElementById('slotLiveNext').innerText = `24h Off-Season Gap after Season ${l.seasonNum}`;
+            document.getElementById('slotLiveTitle').innerText = `Season ${l.seasonNum} — LIVE`;
+            document.getElementById('slotLiveStatus').innerText = `${formatCountdown(l.remainingMs)} left`;
+            document.getElementById('slotLiveReward').innerText = `${l.feat.name} (for S${l.nextSeasonNum})`;
+            document.getElementById('slotLiveNext').innerText = `24h Off-Season Gap`;
             const b = document.getElementById('slotLiveStateBadge');
-            b.className = l.unread ? 'badge badge-sky mono' : 'badge mono';
-            b.innerText = l.unread ? 'NEW' : '✓ READ';
+            b.className = l.unread ? 'badge badge-sky mono' : 'badge mono'; b.innerText = l.unread ? 'NEW' : '✓ READ';
         }
     }
 
-    // 4. Hall of Fame All-Time #1 Void Crown Static Slot
     const hofEl = document.getElementById('mailSlot_hofCrown');
     if (hofEl) {
         const h = slots.hofCrown;
         hofEl.classList.toggle('hidden', !h.visible);
         if (h.exists) {
-            hofEl.classList.toggle('unread', h.unread);
-            hofEl.classList.toggle('is-seen', !h.unread);
+            hofEl.classList.toggle('unread', h.unread); hofEl.classList.toggle('is-seen', !h.unread);
             hofEl.classList.toggle('alert-overtaken', h.wasReplaced);
             document.getElementById('slotHofTime').innerText = formatRelativeTime(h.eventTs);
-
-            const kindBadge = document.getElementById('slotHofKindBadge');
-            const actionBar = document.getElementById('slotHofActionBar');
-            const equipBtn = document.getElementById('slotHofEquipBtn');
+            const kindBadge = document.getElementById('slotHofKindBadge'), actionBar = document.getElementById('slotHofActionBar'), equipBtn = document.getElementById('slotHofEquipBtn');
 
             if (h.isSelf) {
-                kindBadge.className = 'badge badge-cyan mono'; kindBadge.innerText = '👑 YOU ARE #1 ALL-TIME';
+                kindBadge.className = 'badge badge-cyan mono'; kindBadge.innerText = '👑 #1 ALL-TIME';
                 document.getElementById('slotHofTitle').innerText = 'All-Time #1 Crown Claimed!';
                 document.getElementById('slotHofChamp').innerText = `👑 ${h.champ.name} — ${Number(h.champ.score).toLocaleString()} pts (Ep ${h.champ.epoch || 1})`;
-                document.getElementById('slotHofReward').innerText = 'Void Prismatic FX (All-in-One Chroma) is unlocked while you hold #1 All-Time!';
+                document.getElementById('slotHofReward').innerText = 'Void Prismatic FX unlocked while you hold #1.';
                 actionBar.classList.remove('hidden');
-                if (h.alreadyEquipped) { equipBtn.innerText = '✓ Equipped'; equipBtn.disabled = true; }
-                else { equipBtn.innerText = '✨ Equip Void FX'; equipBtn.disabled = false; }
+                equipBtn.innerText = h.alreadyEquipped ? '✓ Equipped' : '✨ Equip';
+                equipBtn.disabled = h.alreadyEquipped;
             } else if (h.wasReplaced) {
-                kindBadge.className = 'badge badge-red mono'; kindBadge.innerText = '⚠️ CROWN OVERTAKEN';
-                document.getElementById('slotHofTitle').innerText = 'Your All-Time #1 Crown Was Replaced!';
-                document.getElementById('slotHofChamp').innerText = `👑 ${h.champ.name} overtook #1 with ${Number(h.champ.score).toLocaleString()} pts`;
-                document.getElementById('slotHofReward').innerText = `Void Prismatic FX transferred — beat ${Number(h.champ.score).toLocaleString()} pts to reclaim it!`;
+                kindBadge.className = 'badge badge-red mono'; kindBadge.innerText = '⚠️ OVERTAKEN';
+                document.getElementById('slotHofTitle').innerText = 'Your #1 Crown Was Replaced!';
+                document.getElementById('slotHofChamp').innerText = `👑 ${h.champ.name} — ${Number(h.champ.score).toLocaleString()} pts`;
+                document.getElementById('slotHofReward').innerText = `Beat ${Number(h.champ.score).toLocaleString()} pts to reclaim Void Prismatic FX.`;
                 actionBar.classList.add('hidden');
             } else {
-                kindBadge.className = 'badge badge-violet mono'; kindBadge.innerText = '👑 HALL OF FAME #1';
-                document.getElementById('slotHofTitle').innerText = `All-Time #1 Champion — ${h.champ.name}`;
+                kindBadge.className = 'badge badge-violet mono'; kindBadge.innerText = '👑 HALL OF FAME';
+                document.getElementById('slotHofTitle').innerText = `All-Time #1 — ${h.champ.name}`;
                 document.getElementById('slotHofChamp').innerText = `👑 ${h.champ.name} — ${Number(h.champ.score).toLocaleString()} pts (Ep ${h.champ.epoch || 1})`;
-                document.getElementById('slotHofReward').innerText = 'Beat #1 All-Time to wield Void Prismatic FX (All-in-One Chroma)!';
+                document.getElementById('slotHofReward').innerText = 'Beat #1 All-Time to unlock Void Prismatic FX.';
                 actionBar.classList.add('hidden');
             }
             const b = document.getElementById('slotHofStateBadge');
@@ -1581,32 +1451,26 @@ function renderStaticInboxSlots() {
         }
     }
 
-    // 5. Seasonal Skin Expired Static Slot
     const expEl = document.getElementById('mailSlot_skinExpired');
     if (expEl) {
         const e = slots.skinExpired;
         expEl.classList.toggle('hidden', !e.visible);
         if (e.exists) {
-            expEl.classList.toggle('unread', e.unread);
-            expEl.classList.toggle('is-seen', !e.unread);
+            expEl.classList.toggle('unread', e.unread); expEl.classList.toggle('is-seen', !e.unread);
             document.getElementById('slotExpTime').innerText = formatRelativeTime(e.eventTs);
             document.getElementById('slotExpTitle').innerText = `${e.skinName} Expired`;
-            document.getElementById('slotExpDesc').innerText = `${e.skinName} (Season ${e.wonSeason} Top 5 reward) expired at the end of Season ${e.validForSeason}.`;
-            document.getElementById('slotExpTip').innerText = `Finish Top 5 in Season ${e.nextSeasonNum} to unlock the next seasonal Chroma FX!`;
+            document.getElementById('slotExpDesc').innerText = `${e.skinName} (S${e.wonSeason} Top 5) ended with Season ${e.validForSeason}.`;
+            document.getElementById('slotExpTip').innerText = `Reach Top 5 in Season ${e.nextSeasonNum} for the next Chroma FX.`;
             const b = document.getElementById('slotExpStateBadge');
-            b.className = e.unread ? 'badge badge-sky mono' : 'badge mono';
-            b.innerText = e.unread ? 'NEW' : '✓ READ';
+            b.className = e.unread ? 'badge badge-sky mono' : 'badge mono'; b.innerText = e.unread ? 'NEW' : '✓ READ';
         }
     }
 
-    const anyVisible = slots.seasonResults.visible || slots.seasonGap.visible ||
-                       slots.seasonLive.visible || slots.hofCrown.visible || slots.skinExpired.visible;
+    const anyVisible = slots.seasonResults.visible || slots.seasonGap.visible || slots.seasonLive.visible || slots.hofCrown.visible || slots.skinExpired.visible;
     const emptyEl = document.getElementById('inboxEmptyState');
     if (emptyEl) {
         emptyEl.classList.toggle('hidden', anyVisible);
-        emptyEl.innerText = inboxTab === 'new'
-            ? '✨ All caught up — switch to All / Archive to review read notices or current Hall of Fame records.'
-            : '✨ No messages yet — season briefings, Top 5 rewards & Hall of Fame notices appear automatically here.';
+        emptyEl.innerText = inboxTab === 'new' ? '✨ All caught up.' : '✨ No messages yet.';
     }
 }
 
@@ -1635,7 +1499,6 @@ function acknowledgeStaticSlot(slotKey) {
     } else return;
 
     renderStaticInboxSlots();
-    // Private-only atomic PATCH (zero global pulse noise)
     fbPlayerAtomicPatch(activeAccount, a => ({ [`accounts/${a.uid}`]: packAccount(a) }));
     playSfx('uiClick');
 }
@@ -1652,10 +1515,7 @@ function markAllInboxRead() {
     if (slots.seasonResults.exists && !slots.seasonResults.claimable && activeAccount.seen.res !== slots.seasonResults.sig) {
         activeAccount.seen.res = slots.seasonResults.sig; changed = true;
     }
-    if (!changed) {
-        if (slots.seasonResults.claimable) showToast('Claim your Top 5 reward first!', 'info');
-        return;
-    }
+    if (!changed) { if (slots.seasonResults.claimable) showToast('Claim your Top 5 reward first!', 'info'); return; }
     renderStaticInboxSlots();
     fbPlayerAtomicPatch(activeAccount, a => ({ [`accounts/${a.uid}`]: packAccount(a) }));
     playSfx('uiClick');
@@ -1681,12 +1541,8 @@ async function claimSeasonResultReward() {
     if (!activeAccount.seen) activeAccount.seen = { live: '', res: '', gap: '', hof: '', exp: '' };
     activeAccount.seen.res = r.sig;
 
-    playSfx('pickup');
-    renderStaticInboxSlots();
-    buildGarageUI();
-    refreshMenuAccountUI();
+    playSfx('pickup'); renderStaticInboxSlots(); buildGarageUI(); refreshMenuAccountUI();
     showToast(`Claimed & equipped ${r.feat.name}!`, 'ok');
-
     await saveAccountCustomizationAtomic(activeAccount);
 }
 
@@ -1696,10 +1552,7 @@ async function equipVoidFromInbox() {
     activeAccount.custom.nitroSkin = 'void_chroma';
     if (!activeAccount.seen) activeAccount.seen = { live: '', res: '', gap: '', hof: '', exp: '' };
     if (slots.hofCrown.exists) activeAccount.seen.hof = slots.hofCrown.sig;
-    playSfx('pickup');
-    renderStaticInboxSlots();
-    buildGarageUI();
-    refreshMenuAccountUI();
+    playSfx('pickup'); renderStaticInboxSlots(); buildGarageUI(); refreshMenuAccountUI();
     showToast('Equipped Void Prismatic FX!', 'ok');
     await saveAccountCustomizationAtomic(activeAccount);
 }
@@ -1707,20 +1560,17 @@ async function equipVoidFromInbox() {
 function openInboxModal() {
     if (!activeAccount) { showToast('Sign in or create an account first.', 'err'); return; }
     reconcileActiveAccountWithPublicState();
-    inboxTab = 'new';
-    renderStaticInboxSlots();
+    inboxTab = 'new'; renderStaticInboxSlots();
     document.getElementById('inboxModal').style.display = 'flex';
     syncCursorVisibility();
 }
 function closeInboxModal() {
-    inboxTab = 'new';
-    document.getElementById('inboxModal').style.display = 'none';
-    refreshInboxBadgeUI(false);
-    syncCursorVisibility();
+    inboxTab = 'new'; document.getElementById('inboxModal').style.display = 'none';
+    refreshInboxBadgeUI(false); syncCursorVisibility();
 }
 
 // =========================================================================
-// 7. ATOMIC ACCOUNT & LEADERBOARD RECORDING (ZERO-TRUST MULTI-PATH PATCH)
+// 7. ATOMIC ACCOUNT & LEADERBOARD RECORDING
 // =========================================================================
 function formatCountdown(ms) {
     const sec = Math.max(0, Math.floor(ms / 1000));
@@ -1761,15 +1611,13 @@ async function saveAccountCustomizationAtomic(acc) {
 async function recordScoreToFirebase(acc, scoreVal, epochVal) {
     if (!acc || scoreVal <= 0) return;
     seasonStatusCache = computeSeasonStatus();
-    const st = seasonStatusCache, nowTs = Date.now();
-    const curS = st.seasonNum;
+    const st = seasonStatusCache, nowTs = Date.now(), curS = st.seasonNum;
 
     const allBest = Math.max(acc.stats.allTimeBest || 0, scoreVal);
     const bestEp = Math.max(acc.stats.bestEpoch || 1, epochVal);
     const allEntry = buildLeaderboardEntry(acc, allBest, bestEp, nowTs);
     const rosterEntry = buildRosterEntry(acc, curS);
 
-    // Update local caches optimistically
     rosterCache[acc.pubId] = rosterEntry;
     const ai = lbAllCache.findIndex(e => e.pubId === acc.pubId);
     if (ai >= 0) lbAllCache[ai] = allEntry; else lbAllCache.push(allEntry);
@@ -1787,7 +1635,6 @@ async function recordScoreToFirebase(acc, scoreVal, epochVal) {
         lbSeasonCache[sNum] = arr.slice(0, 100);
     }
 
-    // Determine if we claim or extend #1 All-Time HOF
     const buildHofCandidate = () => {
         const curChampActive = Boolean(hofMeta.champPubId && rosterCache[hofMeta.champPubId] && !revokedCache[hofMeta.champPubId]);
         const curChampScore = curChampActive ? (Number(hofMeta.champScore) || 0) : 0;
@@ -1796,10 +1643,7 @@ async function recordScoreToFirebase(acc, scoreVal, epochVal) {
         const isClaimingEmptyCrown = (!hofMeta.champPubId || !curChampActive) && allBest > 0;
         if (!isTakingNewCrown && !isExtendingOwnCrown && !isClaimingEmptyCrown) return null;
         return {
-            champPubId: acc.pubId,
-            champName: acc.name,
-            champScore: allBest,
-            champEpoch: bestEp,
+            champPubId: acc.pubId, champName: acc.name, champScore: allBest, champEpoch: bestEp,
             prevChampPubId: (hofMeta.champPubId && hofMeta.champPubId !== acc.pubId) ? hofMeta.champPubId : (hofMeta.prevChampPubId || ''),
             crownedAt: (hofMeta.champPubId !== acc.pubId || !hofMeta.crownedAt) ? nowTs : hofMeta.crownedAt,
             resetVer: Math.max(1, Number(hofMeta.resetVer) || 1)
@@ -1813,7 +1657,6 @@ async function recordScoreToFirebase(acc, scoreVal, epochVal) {
     updateTopLeaderBanner();
     refreshInboxBadgeUI(false);
 
-    // Send ONE atomic PATCH for account + roster + leaderboards + optional HOF + pulse
     let res = await fbPlayerAtomicPatch(acc, a => {
         const patch = {
             [`accounts/${a.uid}`]: packAccount(a),
@@ -1826,12 +1669,11 @@ async function recordScoreToFirebase(acc, scoreVal, epochVal) {
         return patch;
     });
 
-    // If HOF race condition rejected the write (someone else just scored higher), refresh HOF & retry without HOF!
     if (!res.ok && !res.revoked && nextHof) {
         const hofRes = await fbRequest('/public/meta/hof', 'GET', null, 3500);
         if (hofRes.ok && hofRes.data) hofMeta = { ...hofMeta, ...hofRes.data };
         nextHof = buildHofCandidate();
-        res = await fbPlayerAtomicPatch(acc, a => {
+        await fbPlayerAtomicPatch(acc, a => {
             const patch = {
                 [`accounts/${a.uid}`]: packAccount(a),
                 [`public/roster/${a.pubId}`]: rosterEntry,
@@ -1847,7 +1689,7 @@ async function recordScoreToFirebase(acc, scoreVal, epochVal) {
 }
 
 // =========================================================================
-// 8. AUDIO ENGINE (AUTOMATIC NODE CLEANUP) & LOCAL AUDIO-ONLY INDEXEDDB
+// 8. AUDIO ENGINE & LOCAL AUDIO-ONLY INDEXEDDB
 // =========================================================================
 let audioCtx = null, crashNoiseBuf = null, compressorNode = null, masterGain = null, musicBus = null, sfxBus = null;
 let engineOsc1 = null, engineOsc2 = null, engineSub = null, engineTurbo = null, engineFilter = null, engineGain = null, engineTurboGain = null, engineLfo = null, engineLfoGain = null;
@@ -1864,7 +1706,7 @@ mitadruAudio.preload = 'none'; mitadruAudio.loop = true;
 mitadruAudio.addEventListener('error', () => {
     if (globalSettings.audio.ostMode === 'mitadru') {
         globalSettings.audio.ostMode = 'synth'; syncOstButtonsUI(); saveGlobalSettings();
-        showToast('Mitadru.m4a not found locally — using Cyber-Synth.');
+        showToast('Mitadru.m4a not found — using Cyber-Synth.');
     }
 });
 
@@ -2148,14 +1990,14 @@ async function handleCustomSongUpload(files) {
         await new Promise((res, rej) => {
             const tx = db.transaction('songs', 'readwrite');
             tx.objectStore('songs').put({
-                uid: activeAccount.uid, pilotName: `${activeAccount.name}`,
+                uid: activeAccount.uid, pilotName: activeAccount.name,
                 fileName: f.name, sizeBytes: f.size, mimeType: f.type || 'audio/mpeg', buffer: arrayBuf, ts: Date.now()
             });
             tx.oncomplete = () => res(); tx.onerror = () => rej(tx.error);
         });
         await loadCustomSongForActiveAccount();
         selectOstMode('custom');
-        showToast(`Loaded local track: ${f.name}`, 'ok'); playSfx('pickup');
+        showToast(`Loaded: ${f.name}`, 'ok'); playSfx('pickup');
     } catch (e) { setTextCached('customSongStatusText', '✕ Upload failed'); showToast('Track upload failed.', 'err'); }
 }
 
@@ -2221,7 +2063,7 @@ async function renderDevCustomSongsList() {
 }
 
 // =========================================================================
-// 9. PRO MODULAR GARAGE COLOR STUDIO (PC + MOBILE POINTER-CAPTURED HSL)
+// 9. PRO MODULAR GARAGE COLOR STUDIO (FULL 0-100% HSL ON PC & MOBILE)
 // =========================================================================
 function toggleGarageNitroPreview() {
     garageNitroPreviewOn = !garageNitroPreviewOn;
@@ -2269,7 +2111,7 @@ function syncGarageColorStudioUI(rebuildSwatches = false) {
     const thH = document.getElementById('colorThumb_h');
     const thS = document.getElementById('colorThumb_s');
     const thL = document.getElementById('colorThumb_l');
-    if (thH) { thH.style.left = `${(h / 360) * 100}%`; thH.style.background = `hsl(${h},100%,50%)`; }
+    if (thH) { thH.style.left = `${(h / 359) * 100}%`; thH.style.background = `hsl(${h},100%,50%)`; }
     if (thS) { thS.style.left = `${s}%`; thS.style.background = hex; }
     if (thL) { thL.style.left = `${l}%`; thL.style.background = hex; }
 
@@ -2305,7 +2147,7 @@ function applyLiveHslToActiveChannel(h, s, l, isFinalRelease = false) {
     activeChannelHsl = {
         h: Math.max(0, Math.min(359, Math.round(h))),
         s: Math.max(0, Math.min(100, Math.round(s))),
-        l: Math.max(4, Math.min(96, Math.round(l)))
+        l: Math.max(0, Math.min(100, Math.round(l)))
     };
     const hex = hslToHex(activeChannelHsl.h, activeChannelHsl.s, activeChannelHsl.l);
     activeAccount.custom[activeGarageChannel] = hex;
@@ -2356,7 +2198,7 @@ function handleColorHexInput(rawVal) {
         let { h, s, l } = activeChannelHsl;
         if (axis === 'h') h = Math.round(ratio * 359);
         else if (axis === 's') s = Math.round(ratio * 100);
-        else if (axis === 'l') l = Math.round(4 + ratio * 92);
+        else if (axis === 'l') l = Math.round(ratio * 100);
         applyLiveHslToActiveChannel(h, s, l, isFinal);
     }
 
@@ -2403,7 +2245,7 @@ function buildGarageUI() {
             return `<button type="button" class="recessed-well ${sk.cardClass}" style="padding:8px 10px;text-align:left;cursor:pointer;border-width:${eq ? '1.8px' : '1px'};box-shadow:${eq ? '0 0 0 1px rgba(56,189,248,0.6)' : 'none'};" onclick="selectNitroSkin('${sk.id}')"><div class="row-between"><strong style="font-size:11px;color:#fff;">${sk.name}</strong><div class="row" style="gap:4px;">${tierBadge}${eq ? '<span class="badge badge-sky mono" style="font-size:8px;">ON</span>' : ''}</div></div><div style="font-size:9.5px;color:#cbd5e1;margin-top:3px;line-height:1.35;">${sk.desc}</div><div class="mono" style="font-size:8.5px;color:#34d399;margin-top:4px;">${statusLbl}</div></button>`;
         }).join('');
     }
-    setTextCached('nitroSkinAccessHint', activeAccount && activeAccount.isDev ? 'Dev: All Unlocked' : 'All-Time #1 & Season Top 5');
+    setTextCached('nitroSkinAccessHint', activeAccount && activeAccount.isDev ? 'Dev: All Unlocked' : 'All-Time #1 & Top 5');
 }
 
 function applyGaragePreset(k) {
@@ -2625,7 +2467,6 @@ function triggerNeuralEmp() {
 function updateGamePhysics(dt, now) {
     if (!gameState.running) {
         menuCruiseDist += dt * 18;
-        // Smooth AAA attract-mode roadster weave behind main menu
         const swayTarget = Math.sin(now * 0.00055) * 0.85;
         gameState.egoLaneX += (swayTarget - gameState.egoLaneX) * (1 - Math.exp(-3.5 * dt));
         gameState.egoRoll = Math.cos(now * 0.00055) * 0.06;
@@ -2667,11 +2508,8 @@ function updateGamePhysics(dt, now) {
     gameState.distanceM += gameState.speedMps * effDt;
     gameState.score += Math.round(gameState.speedMps * effDt * gameState.combo * diff.scoreMul * 1.35);
 
-    // Mid-run Personal Best celebration!
     if (!gameState.pbBeatNotified && gameState.pbStartBest > 0 && gameState.score > gameState.pbStartBest) {
-        gameState.pbBeatNotified = true;
-        playSfx('pickup');
-        spawnFloat('👑 NEW PERSONAL BEST!', '#fcd34d', -64);
+        gameState.pbBeatNotified = true; playSfx('pickup'); spawnFloat('👑 NEW PERSONAL BEST!', '#fcd34d', -64);
     }
     updateEnginePitch();
 
@@ -2782,7 +2620,7 @@ function triggerGameOver() {
     document.getElementById('finalBestVal').innerText = st.phase === 'ACTIVE' ? `S${st.seasonNum}: ${sBest.toLocaleString()} / All: ${aBest.toLocaleString()}` : aBest.toLocaleString();
     document.getElementById('finalEpochVal').innerText = `Ep ${ep} • ${BIOME_THEMES[biomeIdx].label}`;
     document.getElementById('finalNearMissVal').innerText = String(gameState.nearMisses);
-    document.getElementById('gameOverSeasonNote').innerText = st.phase === 'ACTIVE' ? `🏆 Season ${st.seasonNum} Ranked` : '⏳ Off-Season Gap (All-Time Recorded)';
+    document.getElementById('gameOverSeasonNote').innerText = st.phase === 'ACTIVE' ? `🏆 Season ${st.seasonNum} Ranked` : '⏳ Off-Season (All-Time Recorded)';
 
     refreshMenuAccountUI(); refreshInboxBadgeUI(false);
     document.getElementById('gameOverModal').style.display = 'flex';
@@ -2790,7 +2628,7 @@ function triggerGameOver() {
 }
 
 // =========================================================================
-// 11. RENDERER (60/120 FPS)
+// 11. RENDERER (60/120 FPS — FULL GARAGE-QUALITY CAR FX IN ALL MODES!)
 // =========================================================================
 function ensureCachedBiomeGradients(W, H, horizonY, theme) {
     const key = `${W}_${H}_${biomeIdx}`;
@@ -3059,6 +2897,7 @@ function renderHighTextureDistinctHazard(hz, zSafe, W, H, roadCurve, dynamicWorl
     }
 }
 
+// Unified Garage & Gameplay Roadster Renderer — ALL skin & custom color animations stay alive in Cruise AND intensify in Nitro!
 function drawRoadsterVehicle(tCtx, carCenterX, rearY, halfW, carH, hoodLeadX, cust, isBoosting, isBraking, now, allowBloom, rollRad = 0) {
     const skin = cust.nitroSkin || 'standard';
     const chroma = getSkinChromaPalette(skin, cust, now);
@@ -3066,52 +2905,60 @@ function drawRoadsterVehicle(tCtx, carCenterX, rearY, halfW, carH, hoodLeadX, cu
     const boostCol = cust.boostColor || '#fbbf24';
     const voidHue = (now * 0.16) % 360;
 
-    const ringPulse = 1.0 + Math.sin(now * (isBoosting ? 0.018 : 0.007)) * (isBoosting ? 0.15 : 0.075);
-    const ringR = halfW * (isBoosting ? 1.64 : 1.38) * ringPulse;
-    const ringRY = Math.max(7.5, halfW * (isBoosting ? 0.28 : 0.235)) * ringPulse;
+    // 3-tier thruster intensity: 'nitro' (1.42x overdrive), 'cruise' (1.0x full garage animation), 'brake' (0.42x compact)
+    const driveMode = isBoosting ? 'nitro' : (isBraking ? 'brake' : 'cruise');
+    const fxScale = driveMode === 'nitro' ? 1.38 : (driveMode === 'brake' ? 0.42 : 0.96);
+
+    const ringPulse = 1.0 + Math.sin(now * (isBoosting ? 0.018 : 0.011)) * (isBoosting ? 0.15 : 0.10);
+    const ringR = halfW * (isBoosting ? 1.66 : (isBraking ? 1.32 : 1.54)) * ringPulse;
+    const ringRY = Math.max(7.5, halfW * (isBoosting ? 0.285 : (isBraking ? 0.22 : 0.265))) * ringPulse;
     const ringPrimaryCol = chroma.isAllInOne ? chroma.empPrimary : boostCol;
     const ringSecCol = chroma.isAllInOne ? secGlowCol : borderGlowCol;
 
-    const ugR = Math.max(10, halfW * (isBoosting ? 1.68 : 1.40));
+    // Luminous underglow disc
+    const ugR = Math.max(10, halfW * (isBoosting ? 1.72 : (isBraking ? 1.34 : 1.58)));
     const ug = tCtx.createRadialGradient(carCenterX, rearY + 3, 3, carCenterX, rearY + 3, ugR);
     ug.addColorStop(0, chroma.underglow);
-    ug.addColorStop(0.65, colorWithAlpha(isBoosting ? ringPrimaryCol : ringSecCol, isBoosting ? 0.28 : 0.15));
+    ug.addColorStop(0.65, colorWithAlpha(ringPrimaryCol, isBoosting ? 0.32 : (isBraking ? 0.14 : 0.24)));
     ug.addColorStop(1, 'transparent');
     tCtx.fillStyle = ug;
-    tCtx.beginPath(); tCtx.ellipse(carCenterX, rearY + 3, ugR, Math.max(9, halfW * (isBoosting ? 0.29 : 0.24)), 0, 0, Math.PI * 2); tCtx.fill();
+    tCtx.beginPath(); tCtx.ellipse(carCenterX, rearY + 3, ugR, Math.max(9, halfW * (isBoosting ? 0.30 : 0.27)), 0, 0, Math.PI * 2); tCtx.fill();
 
+    // Animated Dual Orbital Energy Rings + Nodes (always alive in Cruise & Overdrive in Nitro!)
     tCtx.save();
-    if (allowBloom) { tCtx.shadowBlur = isBoosting ? (isMobileHardware ? 14 : 22) : (isMobileHardware ? 8 : 13); tCtx.shadowColor = ringPrimaryCol; }
-    tCtx.strokeStyle = ringPrimaryCol; tCtx.globalAlpha = isBoosting ? 0.94 : 0.72; tCtx.lineWidth = isBoosting ? 2.8 : 2.0;
+    if (allowBloom) { tCtx.shadowBlur = isBoosting ? (isMobileHardware ? 16 : 24) : (isMobileHardware ? 11 : 17); tCtx.shadowColor = ringPrimaryCol; }
+    tCtx.strokeStyle = ringPrimaryCol; tCtx.globalAlpha = isBoosting ? 0.96 : (isBraking ? 0.62 : 0.86); tCtx.lineWidth = isBoosting ? 2.9 : 2.4;
     tCtx.beginPath(); tCtx.ellipse(carCenterX, rearY + 3, ringR, ringRY, 0, 0, Math.PI * 2); tCtx.stroke();
 
-    if (isBoosting) {
-        tCtx.strokeStyle = chroma.isAllInOne ? secGlowCol : '#ffffff'; tCtx.globalAlpha = 0.58; tCtx.lineWidth = 1.6;
-        tCtx.beginPath(); tCtx.ellipse(carCenterX, rearY + 3, ringR * 1.15, ringRY * 1.15, 0, 0, Math.PI * 2); tCtx.stroke();
+    if (!isBraking) {
+        tCtx.strokeStyle = chroma.isAllInOne ? secGlowCol : '#ffffff'; tCtx.globalAlpha = isBoosting ? 0.62 : 0.44; tCtx.lineWidth = isBoosting ? 1.7 : 1.35;
+        tCtx.beginPath(); tCtx.ellipse(carCenterX, rearY + 3, ringR * 1.13, ringRY * 1.13, 0, 0, Math.PI * 2); tCtx.stroke();
     }
 
-    const arcSpeed = isBoosting ? 0.015 : 0.0065, arcStart1 = now * arcSpeed, arcStart2 = -now * (arcSpeed * 0.85) + Math.PI;
+    const arcSpeed = isBoosting ? 0.0155 : (isBraking ? 0.0055 : 0.0105);
+    const arcStart1 = now * arcSpeed, arcStart2 = -now * (arcSpeed * 0.85) + Math.PI;
     tCtx.shadowBlur = 0;
-    tCtx.strokeStyle = chroma.isAllInOne ? secGlowCol : '#ffffff'; tCtx.globalAlpha = isBoosting ? 0.88 : 0.64; tCtx.lineWidth = isBoosting ? 2.1 : 1.5;
-    tCtx.beginPath(); tCtx.ellipse(carCenterX, rearY + 3, ringR * 0.85, ringRY * 0.85, 0, arcStart1, arcStart1 + 2.05); tCtx.stroke();
+    tCtx.strokeStyle = chroma.isAllInOne ? secGlowCol : '#ffffff'; tCtx.globalAlpha = isBoosting ? 0.90 : 0.78; tCtx.lineWidth = isBoosting ? 2.2 : 1.8;
+    tCtx.beginPath(); tCtx.ellipse(carCenterX, rearY + 3, ringR * 0.85, ringRY * 0.85, 0, arcStart1, arcStart1 + 2.15); tCtx.stroke();
 
-    tCtx.strokeStyle = ringSecCol; tCtx.globalAlpha = isBoosting ? 0.82 : 0.55; tCtx.lineWidth = isBoosting ? 1.8 : 1.3;
-    tCtx.beginPath(); tCtx.ellipse(carCenterX, rearY + 3, ringR * 0.68, ringRY * 0.68, 0, arcStart2, arcStart2 + 2.25); tCtx.stroke();
+    tCtx.strokeStyle = ringSecCol; tCtx.globalAlpha = isBoosting ? 0.85 : 0.72; tCtx.lineWidth = isBoosting ? 1.9 : 1.55;
+    tCtx.beginPath(); tCtx.ellipse(carCenterX, rearY + 3, ringR * 0.68, ringRY * 0.68, 0, arcStart2, arcStart2 + 2.30); tCtx.stroke();
 
-    const nodeCount = isBoosting ? 4 : 2;
+    const nodeCount = isBraking ? 2 : 4;
     for (let n = 0; n < nodeCount; n++) {
         const na = arcStart1 * 1.15 + (n / nodeCount) * Math.PI * 2;
-        tCtx.fillStyle = n % 2 === 0 ? '#ffffff' : ringPrimaryCol; tCtx.globalAlpha = isBoosting ? 0.95 : 0.78;
-        tCtx.beginPath(); tCtx.arc(carCenterX + Math.cos(na) * ringR, (rearY + 3) + Math.sin(na) * ringRY, isBoosting ? 2.6 : 1.9, 0, Math.PI * 2); tCtx.fill();
+        tCtx.fillStyle = n % 2 === 0 ? '#ffffff' : ringPrimaryCol; tCtx.globalAlpha = isBoosting ? 0.96 : 0.86;
+        tCtx.beginPath(); tCtx.arc(carCenterX + Math.cos(na) * ringR, (rearY + 3) + Math.sin(na) * ringRY, isBoosting ? 2.7 : 2.2, 0, Math.PI * 2); tCtx.fill();
     }
     tCtx.restore();
 
     tCtx.fillStyle = 'rgba(0,0,0,0.80)';
     tCtx.beginPath(); tCtx.ellipse(carCenterX, rearY + 3, halfW * 0.98, 6, 0, 0, Math.PI * 2); tCtx.fill();
 
-    const vibX = isBoosting ? (Math.sin(now * 0.135) * 2.45 + Math.cos(now * 0.188) * 1.55) : 0;
-    const vibY = isBoosting ? (Math.sin(now * 0.028) * 2.35 + Math.cos(now * 0.148) * 1.75) : 0;
-    const vibRoll = isBoosting ? (Math.sin(now * 0.095) * 0.022) : 0;
+    // Alive turbine micro-hover in Cruise, aggressive high-RPM rumble in Nitro
+    const vibX = isBoosting ? (Math.sin(now * 0.135) * 2.4 + Math.cos(now * 0.188) * 1.5) : (isBraking ? 0 : Math.sin(now * 0.045) * 0.65);
+    const vibY = isBoosting ? (Math.sin(now * 0.028) * 2.3 + Math.cos(now * 0.148) * 1.7) : (isBraking ? 0.8 : Math.sin(now * 0.015) * 1.15);
+    const vibRoll = isBoosting ? (Math.sin(now * 0.095) * 0.022) : (isBraking ? 0 : Math.sin(now * 0.018) * 0.008);
 
     tCtx.save();
     tCtx.translate(carCenterX + vibX, rearY + vibY);
@@ -3122,14 +2969,14 @@ function drawRoadsterVehicle(tCtx, carCenterX, rearY, halfW, carH, hoodLeadX, cu
     const shoulderHalfW = Math.round(halfW * 0.96), roofHalfW = Math.round(halfW * 0.56), hoodHalfW = Math.round(halfW * 0.44);
 
     const tireW = Math.max(9, Math.round(halfW * 0.26)), tireH = Math.max(13, Math.round(carH * 0.36));
-    tCtx.fillStyle = '#04060a'; tCtx.strokeStyle = chroma.isAllInOne ? borderGlowCol : colorWithAlpha(borderGlowCol, 0.53); tCtx.lineWidth = 1.3;
+    tCtx.fillStyle = '#04060a'; tCtx.strokeStyle = chroma.isAllInOne ? borderGlowCol : colorWithAlpha(borderGlowCol, 0.60); tCtx.lineWidth = 1.3;
     tCtx.beginPath(); tCtx.roundRect(carCenterX - halfW - 2, diffuserBotY - tireH + 3, tireW, tireH, 3); tCtx.roundRect(carCenterX + halfW - tireW + 2, diffuserBotY - tireH + 3, tireW, tireH, 3); tCtx.fill(); tCtx.stroke();
 
-    if (allowBloom) { tCtx.shadowBlur = isMobileHardware ? 13 : (skin === 'void_chroma' ? 22 : 18); tCtx.shadowColor = borderGlowCol; }
+    if (allowBloom) { tCtx.shadowBlur = isMobileHardware ? 14 : (skin === 'void_chroma' ? 24 : 19); tCtx.shadowColor = borderGlowCol; }
 
     const bodyGrad = tCtx.createLinearGradient(carCenterX - halfW * 0.5, roofTopY, carCenterX + halfW * 0.5, diffuserBotY);
     if (chroma.isAllInOne) { bodyGrad.addColorStop(0, '#0a0f1c'); bodyGrad.addColorStop(0.32, chroma.bodyTint); bodyGrad.addColorStop(0.66, chroma.bodyMidTint); bodyGrad.addColorStop(1, '#070a12'); }
-    else { bodyGrad.addColorStop(0, primary); bodyGrad.addColorStop(0.45, chroma.bodyTint); bodyGrad.addColorStop(1, '#080c15'); }
+    else { bodyGrad.addColorStop(0, primary); bodyGrad.addColorStop(0.48, chroma.bodyTint); bodyGrad.addColorStop(1, '#080c15'); }
     tCtx.fillStyle = bodyGrad; tCtx.strokeStyle = borderGlowCol; tCtx.lineWidth = chroma.isAllInOne ? 2.4 : 2.25;
     tCtx.beginPath();
     tCtx.moveTo(carCenterX - halfW + 2, diffuserBotY - 3);
@@ -3140,21 +2987,22 @@ function drawRoadsterVehicle(tCtx, carCenterX, rearY, halfW, carH, hoodLeadX, cu
     tCtx.quadraticCurveTo(carCenterX + halfW + 4, fasciaTopY + 4, carCenterX + halfW - 2, diffuserBotY - 3);
     tCtx.closePath(); tCtx.fill(); tCtx.stroke(); tCtx.shadowBlur = 0;
 
+    // Animated chassis signature accents (alive in all modes!)
     if (skin === 'void_chroma') {
-        tCtx.save(); tCtx.strokeStyle = `hsla(${(voidHue + 180) % 360},100%,70%,0.55)`; tCtx.lineWidth = 1.4;
+        tCtx.save(); tCtx.strokeStyle = `hsla(${(voidHue + 180) % 360},100%,70%,0.60)`; tCtx.lineWidth = 1.45;
         tCtx.beginPath(); tCtx.ellipse(carCenterX, shoulderY + 4, halfW * 1.06, carH * 0.40, Math.sin(now * 0.0025) * 0.08, 0, Math.PI * 2); tCtx.stroke(); tCtx.restore();
     } else if (skin === 'aether_helix') {
-        tCtx.strokeStyle = secGlowCol; tCtx.lineWidth = 1.35;
+        tCtx.strokeStyle = secGlowCol; tCtx.lineWidth = 1.4;
         tCtx.beginPath(); tCtx.moveTo(carCenterX - shoulderHalfW * 0.88, shoulderY + 1); tCtx.lineTo(carCenterX + hoodLeadX * 0.5 - roofHalfW * 0.72, roofTopY + 10); tCtx.moveTo(carCenterX + shoulderHalfW * 0.88, shoulderY + 1); tCtx.lineTo(carCenterX + hoodLeadX * 0.5 + roofHalfW * 0.72, roofTopY + 10); tCtx.stroke();
     } else if (skin === 'solar_crown') {
-        tCtx.strokeStyle = '#fef08a'; tCtx.lineWidth = 1.35;
+        tCtx.strokeStyle = '#fef08a'; tCtx.lineWidth = 1.4;
         tCtx.beginPath(); tCtx.moveTo(carCenterX - halfW * 0.74, fasciaTopY - 2); tCtx.lineTo(carCenterX, shoulderY - 3); tCtx.lineTo(carCenterX + halfW * 0.74, fasciaTopY - 2); tCtx.stroke();
     } else if (skin === 'chrono_arc') {
-        tCtx.strokeStyle = secGlowCol; tCtx.lineWidth = 1.3; const px = Math.sin(now * 0.007) * 3;
+        tCtx.strokeStyle = secGlowCol; tCtx.lineWidth = 1.35; const px = Math.sin(now * 0.007) * 3;
         tCtx.beginPath(); tCtx.moveTo(carCenterX - shoulderHalfW * 0.72, shoulderY + 2); tCtx.lineTo(carCenterX - halfW * 0.35 + px, fasciaTopY - 1); tCtx.moveTo(carCenterX + shoulderHalfW * 0.72, shoulderY + 2); tCtx.lineTo(carCenterX + halfW * 0.35 - px, fasciaTopY - 1); tCtx.stroke();
     } else {
-        const sheenA = 0.24 + Math.abs(Math.sin(now * 0.003)) * 0.32;
-        tCtx.save(); tCtx.globalAlpha = sheenA; tCtx.strokeStyle = secGlowCol; tCtx.lineWidth = 1.2;
+        const sheenA = 0.34 + Math.abs(Math.sin(now * 0.0036)) * 0.40;
+        tCtx.save(); tCtx.globalAlpha = sheenA; tCtx.strokeStyle = secGlowCol; tCtx.lineWidth = 1.4;
         tCtx.beginPath(); tCtx.moveTo(carCenterX - shoulderHalfW * 0.78, shoulderY + 2); tCtx.lineTo(carCenterX + hoodLeadX * 0.35, roofTopY + carH * 0.26); tCtx.lineTo(carCenterX + shoulderHalfW * 0.78, shoulderY + 2); tCtx.stroke(); tCtx.restore();
     }
 
@@ -3167,18 +3015,18 @@ function drawRoadsterVehicle(tCtx, carCenterX, rearY, halfW, carH, hoodLeadX, cu
 
     const glassGrad = tCtx.createLinearGradient(carCenterX, roofTopY + 2, carCenterX, shoulderY + 4);
     glassGrad.addColorStop(0, chroma.canopyTop); glassGrad.addColorStop(0.55, chroma.canopyMid); glassGrad.addColorStop(1, '#060911');
-    tCtx.fillStyle = glassGrad; tCtx.strokeStyle = chroma.isAllInOne ? secGlowCol : colorWithAlpha(borderGlowCol, 0.67); tCtx.lineWidth = 1.35;
+    tCtx.fillStyle = glassGrad; tCtx.strokeStyle = chroma.isAllInOne ? secGlowCol : colorWithAlpha(borderGlowCol, 0.70); tCtx.lineWidth = 1.35;
     tCtx.beginPath();
     tCtx.moveTo(carCenterX + hoodLeadX - hoodHalfW * 0.82, roofTopY + 4); tCtx.quadraticCurveTo(carCenterX + hoodLeadX, roofTopY + 1, carCenterX + hoodLeadX + hoodHalfW * 0.82, roofTopY + 4);
     tCtx.lineTo(carCenterX + roofHalfW * 0.76, shoulderY + 2); tCtx.quadraticCurveTo(carCenterX, shoulderY + 5, carCenterX - roofHalfW * 0.76, shoulderY + 2); tCtx.closePath(); tCtx.fill(); tCtx.stroke();
 
-    tCtx.strokeStyle = 'rgba(255,255,255,0.36)'; tCtx.lineWidth = 1.1;
+    tCtx.strokeStyle = 'rgba(255,255,255,0.38)'; tCtx.lineWidth = 1.1;
     tCtx.beginPath(); tCtx.moveTo(carCenterX + hoodLeadX * 0.55 - roofHalfW * 0.68, roofTopY + Math.round(carH * 0.18)); tCtx.quadraticCurveTo(carCenterX + hoodLeadX * 0.55, roofTopY + Math.round(carH * 0.15), carCenterX + hoodLeadX * 0.55 + roofHalfW * 0.68, roofTopY + Math.round(carH * 0.18)); tCtx.stroke();
 
-    tCtx.strokeStyle = chroma.isAllInOne ? borderGlowCol : colorWithAlpha(borderGlowCol, 0.73); tCtx.lineWidth = 1.3;
+    tCtx.strokeStyle = chroma.isAllInOne ? borderGlowCol : colorWithAlpha(borderGlowCol, 0.76); tCtx.lineWidth = 1.3;
     tCtx.beginPath(); tCtx.moveTo(carCenterX - shoulderHalfW + 2, shoulderY); tCtx.quadraticCurveTo(carCenterX - halfW * 0.68, fasciaTopY - 4, carCenterX - halfW * 0.42, fasciaTopY); tCtx.moveTo(carCenterX + shoulderHalfW - 2, shoulderY); tCtx.quadraticCurveTo(carCenterX + halfW * 0.68, fasciaTopY - 4, carCenterX + halfW * 0.42, fasciaTopY); tCtx.stroke();
 
-    const wingLift = isBraking ? 6 : (isBoosting ? 4.5 : 0.8), wingY = fasciaTopY - 2 - wingLift, wingW = Math.round(shoulderHalfW * 0.94);
+    const wingLift = isBraking ? 6.5 : (isBoosting ? 4.8 : 2.2), wingY = fasciaTopY - 2 - wingLift, wingW = Math.round(shoulderHalfW * 0.94);
     tCtx.fillStyle = '#070b14'; tCtx.strokeStyle = borderGlowCol; tCtx.lineWidth = 1.6;
     tCtx.beginPath(); tCtx.moveTo(carCenterX - wingW, wingY + 2); tCtx.quadraticCurveTo(carCenterX, wingY - 2, carCenterX + wingW, wingY + 2); tCtx.lineTo(carCenterX + wingW - 3, wingY + 5); tCtx.quadraticCurveTo(carCenterX, wingY + 2, carCenterX - wingW + 3, wingY + 5); tCtx.closePath(); tCtx.fill(); tCtx.stroke();
 
@@ -3187,56 +3035,54 @@ function drawRoadsterVehicle(tCtx, carCenterX, rearY, halfW, carH, hoodLeadX, cu
     tCtx.beginPath(); tCtx.roundRect(carCenterX - fasciaW, fasciaTopY, fasciaW * 2, fasciaH, 4); tCtx.fill(); tCtx.stroke();
 
     const tailCol = isBraking ? '#ff1e42' : chroma.tailColor;
-    if (allowBloom) { tCtx.shadowBlur = isBraking ? 20 : 12; tCtx.shadowColor = tailCol; }
+    if (allowBloom) { tCtx.shadowBlur = isBraking ? 22 : 14; tCtx.shadowColor = tailCol; }
     tCtx.fillStyle = tailCol;
     const bladeW = Math.round(fasciaW * 0.42), bladeY = fasciaTopY + 2;
     tCtx.beginPath(); tCtx.roundRect(carCenterX - fasciaW + 3, bladeY, bladeW, 3.5, 2); tCtx.roundRect(carCenterX + fasciaW - bladeW - 3, bladeY, bladeW, 3.5, 2); tCtx.roundRect(carCenterX - 4, bladeY + 0.5, 8, 2.5, 1); tCtx.fill(); tCtx.shadowBlur = 0;
 
     const diffY = diffuserBotY - 8;
-    tCtx.strokeStyle = chroma.isAllInOne ? borderGlowCol : colorWithAlpha(borderGlowCol, 0.53); tCtx.lineWidth = 1.25;
+    tCtx.strokeStyle = chroma.isAllInOne ? borderGlowCol : colorWithAlpha(borderGlowCol, 0.56); tCtx.lineWidth = 1.25;
     tCtx.beginPath(); [-0.55, -0.25, 0.25, 0.55].forEach(r => { const sx = carCenterX + Math.round(fasciaW * r); tCtx.moveTo(sx, diffY); tCtx.lineTo(sx, diffuserBotY - 2); }); tCtx.stroke();
 
     const leftNozX = Math.round(carCenterX - fasciaW * 0.36), rightNozX = Math.round(carCenterX + fasciaW * 0.36);
-    tCtx.fillStyle = '#090d16'; tCtx.strokeStyle = isBoosting ? (chroma.isAllInOne ? borderGlowCol : boostCol) : borderGlowCol; tCtx.lineWidth = 1.45;
+    tCtx.fillStyle = '#090d16'; tCtx.strokeStyle = chroma.isAllInOne ? borderGlowCol : boostCol; tCtx.lineWidth = 1.45;
     tCtx.beginPath(); tCtx.roundRect(leftNozX - 6, diffY + 1, 12, 4.5, 2); tCtx.roundRect(rightNozX - 6, diffY + 1, 12, 4.5, 2); tCtx.roundRect(carCenterX - 8, diffY + 1, 16, 5, 2); tCtx.fill(); tCtx.stroke();
 
-    if (!isBoosting) {
-        const idlePulse = 0.65 + Math.sin(now * 0.03) * 0.25;
-        tCtx.save(); tCtx.globalAlpha = idlePulse; tCtx.fillStyle = ringPrimaryCol;
-        tCtx.beginPath(); tCtx.ellipse(leftNozX, diffY + 3.5, 3.5, 1.4, 0, 0, Math.PI * 2); tCtx.ellipse(rightNozX, diffY + 3.5, 3.5, 1.4, 0, 0, Math.PI * 2); tCtx.ellipse(carCenterX, diffY + 3.6, 5.0, 1.6, 0, 0, Math.PI * 2); tCtx.fill(); tCtx.restore();
-    } else {
-        const pulse = Math.sin(now * 0.042);
-        const flameLen = 19 + pulse * 4.2 + Math.random() * 6.5;
+    // FULL GARAGE-QUALITY ANIMATED AFTERBURNER & SKIN FX (Always active in Cruise, Overdrive in Nitro, compact in Brake!)
+    const pulse = Math.sin(now * (isBoosting ? 0.044 : 0.032));
+    const flameLen = (19.5 + pulse * 4.0 + Math.random() * 5.2) * fxScale;
+    const widthScale = isBoosting ? 1.06 : (isBraking ? 0.78 : 0.94);
 
-        if (skin === 'void_chroma') {
-            const c1 = `hsl(${voidHue},100%,60%)`, c2 = `hsl(${(voidHue + 95) % 360},100%,64%)`, c3 = `hsl(${(voidHue + 205) % 360},100%,66%)`, c4 = `hsl(${(voidHue + 300) % 360},100%,72%)`;
-            for (let r = 0; r < 3; r++) {
-                const prog = (now * 0.0048 + r * 0.333) % 1;
-                const ry = diffuserBotY + 3 + prog * flameLen * 1.65, rx = (9 + prog * 16) * (1 - prog * 0.25);
-                tCtx.save(); tCtx.globalAlpha = (1 - prog) * 0.85; tCtx.strokeStyle = `hsl(${(voidHue + r * 110) % 360},100%,66%)`; tCtx.lineWidth = 2.2 - prog * 1.1;
-                tCtx.beginPath(); tCtx.ellipse(carCenterX, ry, rx, rx * 0.26, 0, 0, Math.PI * 2); tCtx.stroke(); tCtx.restore();
-            }
-            if (allowBloom) { tCtx.shadowBlur = 24; tCtx.shadowColor = c1; }
-            for (let side = -1; side <= 1; side += 2) {
-                const nx = side < 0 ? leftNozX : rightNozX, gOut = tCtx.createLinearGradient(nx, diffuserBotY - 2, nx, diffuserBotY + flameLen * 1.38);
-                gOut.addColorStop(0, '#ffffff'); gOut.addColorStop(0.28, side < 0 ? c1 : c3); gOut.addColorStop(0.70, c2); gOut.addColorStop(1, 'transparent');
-                tCtx.fillStyle = gOut; const sway = Math.sin(now * 0.032 + side) * 3.0;
-                tCtx.beginPath(); tCtx.moveTo(nx - 6, diffuserBotY - 2); tCtx.quadraticCurveTo(nx - 2 + sway, diffuserBotY + flameLen * 0.65, nx + sway * 1.4, diffuserBotY + flameLen * 1.35); tCtx.quadraticCurveTo(nx + 4 + sway, diffuserBotY + flameLen * 0.65, nx + 6, diffuserBotY - 2); tCtx.closePath(); tCtx.fill();
-            }
-            const gMid = tCtx.createLinearGradient(carCenterX, diffuserBotY - 2, carCenterX, diffuserBotY + flameLen * 1.85);
-            gMid.addColorStop(0, '#ffffff'); gMid.addColorStop(0.20, c4); gMid.addColorStop(0.55, c1); gMid.addColorStop(0.85, c3); gMid.addColorStop(1, 'transparent');
-            tCtx.fillStyle = gMid;
-            tCtx.beginPath(); tCtx.moveTo(carCenterX - 11, diffuserBotY - 2); tCtx.quadraticCurveTo(carCenterX - 12.5, diffuserBotY + flameLen * 0.55, carCenterX, diffuserBotY + flameLen * 1.85); tCtx.quadraticCurveTo(carCenterX + 12.5, diffuserBotY + flameLen * 0.55, carCenterX + 11, diffuserBotY - 2); tCtx.closePath(); tCtx.fill();
-            tCtx.fillStyle = '#ffffff'; tCtx.beginPath(); tCtx.moveTo(carCenterX - 5, diffuserBotY - 2); tCtx.lineTo(carCenterX, diffuserBotY + flameLen * 1.22); tCtx.lineTo(carCenterX + 5, diffuserBotY - 2); tCtx.closePath(); tCtx.fill();
-            for (let d = 0; d < 4; d++) {
-                const dy = diffuserBotY + 4 + d * (flameLen * 0.34), dw = 7.2 - d * 1.35;
-                tCtx.fillStyle = d === 0 ? '#ffffff' : `hsl(${(voidHue + d * 80) % 360},100%,74%)`;
-                tCtx.beginPath(); tCtx.moveTo(carCenterX, dy - 3.2); tCtx.lineTo(carCenterX + dw, dy); tCtx.lineTo(carCenterX, dy + 4.5); tCtx.lineTo(carCenterX - dw, dy); tCtx.closePath(); tCtx.fill();
-            }
-            tCtx.save(); tCtx.translate(carCenterX, diffuserBotY + 3);
-            tCtx.fillStyle = '#03000a'; tCtx.beginPath(); tCtx.ellipse(0, 0, 6.8, 3.0, 0, 0, Math.PI * 2); tCtx.fill();
-            for (let arc = 0; arc < 2; arc++) { const a0 = now * 0.014 + arc * Math.PI; tCtx.strokeStyle = arc === 0 ? c1 : c2; tCtx.lineWidth = 2.0; tCtx.beginPath(); tCtx.ellipse(0, 0, 10, 4.1, 0, a0, a0 + 2.1); tCtx.stroke(); }
-            tCtx.restore();
+    if (skin === 'void_chroma') {
+        const c1 = `hsl(${voidHue},100%,60%)`, c2 = `hsl(${(voidHue + 95) % 360},100%,64%)`, c3 = `hsl(${(voidHue + 205) % 360},100%,66%)`, c4 = `hsl(${(voidHue + 300) % 360},100%,72%)`;
+        for (let r = 0; r < 3; r++) {
+            const prog = (now * (isBoosting ? 0.0052 : 0.0038) + r * 0.333) % 1;
+            const ry = diffuserBotY + 3 + prog * flameLen * 1.65, rx = (9 + prog * 16) * (1 - prog * 0.25) * widthScale;
+            tCtx.save(); tCtx.globalAlpha = (1 - prog) * (isBraking ? 0.45 : 0.85); tCtx.strokeStyle = `hsl(${(voidHue + r * 110) % 360},100%,66%)`; tCtx.lineWidth = 2.2 - prog * 1.1;
+            tCtx.beginPath(); tCtx.ellipse(carCenterX, ry, rx, rx * 0.26, 0, 0, Math.PI * 2); tCtx.stroke(); tCtx.restore();
+        }
+        if (allowBloom) { tCtx.shadowBlur = isBoosting ? 26 : 19; tCtx.shadowColor = c1; }
+        for (let side = -1; side <= 1; side += 2) {
+            const nx = side < 0 ? leftNozX : rightNozX, gOut = tCtx.createLinearGradient(nx, diffuserBotY - 2, nx, diffuserBotY + flameLen * 1.38);
+            gOut.addColorStop(0, '#ffffff'); gOut.addColorStop(0.28, side < 0 ? c1 : c3); gOut.addColorStop(0.70, c2); gOut.addColorStop(1, 'transparent');
+            tCtx.fillStyle = gOut; const sway = Math.sin(now * 0.032 + side) * 3.0;
+            tCtx.beginPath(); tCtx.moveTo(nx - 6 * widthScale, diffuserBotY - 2); tCtx.quadraticCurveTo(nx - 2 + sway, diffuserBotY + flameLen * 0.65, nx + sway * 1.4, diffuserBotY + flameLen * 1.35); tCtx.quadraticCurveTo(nx + 4 + sway, diffuserBotY + flameLen * 0.65, nx + 6 * widthScale, diffuserBotY - 2); tCtx.closePath(); tCtx.fill();
+        }
+        const gMid = tCtx.createLinearGradient(carCenterX, diffuserBotY - 2, carCenterX, diffuserBotY + flameLen * 1.85);
+        gMid.addColorStop(0, '#ffffff'); gMid.addColorStop(0.20, c4); gMid.addColorStop(0.55, c1); gMid.addColorStop(0.85, c3); gMid.addColorStop(1, 'transparent');
+        tCtx.fillStyle = gMid;
+        tCtx.beginPath(); tCtx.moveTo(carCenterX - 11 * widthScale, diffuserBotY - 2); tCtx.quadraticCurveTo(carCenterX - 12.5 * widthScale, diffuserBotY + flameLen * 0.55, carCenterX, diffuserBotY + flameLen * 1.85); tCtx.quadraticCurveTo(carCenterX + 12.5 * widthScale, diffuserBotY + flameLen * 0.55, carCenterX + 11 * widthScale, diffuserBotY - 2); tCtx.closePath(); tCtx.fill();
+        tCtx.fillStyle = '#ffffff'; tCtx.beginPath(); tCtx.moveTo(carCenterX - 5 * widthScale, diffuserBotY - 2); tCtx.lineTo(carCenterX, diffuserBotY + flameLen * 1.22); tCtx.lineTo(carCenterX + 5 * widthScale, diffuserBotY - 2); tCtx.closePath(); tCtx.fill();
+        for (let d = 0; d < 4; d++) {
+            const dy = diffuserBotY + 4 + d * (flameLen * 0.34), dw = (7.2 - d * 1.35) * widthScale;
+            tCtx.fillStyle = d === 0 ? '#ffffff' : `hsl(${(voidHue + d * 80) % 360},100%,74%)`;
+            tCtx.beginPath(); tCtx.moveTo(carCenterX, dy - 3.2); tCtx.lineTo(carCenterX + dw, dy); tCtx.lineTo(carCenterX, dy + 4.5); tCtx.lineTo(carCenterX - dw, dy); tCtx.closePath(); tCtx.fill();
+        }
+        tCtx.save(); tCtx.translate(carCenterX, diffuserBotY + 3);
+        tCtx.fillStyle = '#03000a'; tCtx.beginPath(); tCtx.ellipse(0, 0, 6.8 * widthScale, 3.0, 0, 0, Math.PI * 2); tCtx.fill();
+        for (let arc = 0; arc < 2; arc++) { const a0 = now * 0.014 + arc * Math.PI; tCtx.strokeStyle = arc === 0 ? c1 : c2; tCtx.lineWidth = 2.0; tCtx.beginPath(); tCtx.ellipse(0, 0, 10 * widthScale, 4.1, 0, a0, a0 + 2.1); tCtx.stroke(); }
+        tCtx.restore();
+        if (!isBraking) {
             tCtx.strokeStyle = '#ffffff'; tCtx.lineWidth = 1.35;
             for (let w = -1; w <= 1; w += 2) {
                 tCtx.beginPath(); tCtx.moveTo(carCenterX + w * 9, diffuserBotY);
@@ -3247,76 +3093,85 @@ function drawRoadsterVehicle(tCtx, carCenterX, rearY, halfW, carH, hoodLeadX, cu
                 const p = (now * 0.0052 + sp * 0.166) % 1, sx = carCenterX + Math.sin(sp * 2.4 + now * 0.01) * (5 + p * 15), sy = diffuserBotY + 3 + p * flameLen * 1.7;
                 tCtx.fillStyle = `hsl(${(voidHue + sp * 60) % 360},100%,76%)`; tCtx.fillRect(sx - 1.5, sy - 1.5, 3 * (1 - p * 0.5), 5 * (1 - p * 0.4));
             }
-            tCtx.shadowBlur = 0;
-        } else if (skin === 'aether_helix') {
-            if (allowBloom) { tCtx.shadowBlur = 20; tCtx.shadowColor = borderGlowCol; }
-            for (const nx of [leftNozX, rightNozX]) {
-                for (let strand = 0; strand < 2; strand++) {
-                    tCtx.strokeStyle = strand === 0 ? borderGlowCol : secGlowCol; tCtx.lineWidth = 2.3; tCtx.beginPath();
-                    for (let t = 0; t <= 1; t += 0.14) { const y = diffuserBotY - 1 + t * flameLen * 1.42, x = nx + Math.sin(now * 0.030 + t * 9.5 + strand * Math.PI) * (5.0 * (1 - t * 0.42)); if (t === 0) tCtx.moveTo(x, y); else tCtx.lineTo(x, y); }
-                    tCtx.stroke();
-                }
+        }
+        tCtx.shadowBlur = 0;
+    } else if (skin === 'aether_helix') {
+        if (allowBloom) { tCtx.shadowBlur = isBoosting ? 22 : 16; tCtx.shadowColor = borderGlowCol; }
+        for (const nx of [leftNozX, rightNozX]) {
+            for (let strand = 0; strand < 2; strand++) {
+                tCtx.strokeStyle = strand === 0 ? borderGlowCol : secGlowCol; tCtx.lineWidth = 2.3; tCtx.beginPath();
+                for (let t = 0; t <= 1; t += 0.14) { const y = diffuserBotY - 1 + t * flameLen * 1.42, x = nx + Math.sin(now * 0.030 + t * 9.5 + strand * Math.PI) * (5.0 * (1 - t * 0.42)); if (t === 0) tCtx.moveTo(x, y); else tCtx.lineTo(x, y); }
+                tCtx.stroke();
             }
-            const gA = tCtx.createLinearGradient(carCenterX, diffuserBotY - 2, carCenterX, diffuserBotY + flameLen * 1.55);
-            gA.addColorStop(0, '#ffffff'); gA.addColorStop(0.35, borderGlowCol); gA.addColorStop(0.75, secGlowCol); gA.addColorStop(1, 'transparent');
-            tCtx.fillStyle = gA; tCtx.beginPath(); tCtx.moveTo(carCenterX - 7.5, diffuserBotY - 2); tCtx.lineTo(carCenterX, diffuserBotY + flameLen * 1.58); tCtx.lineTo(carCenterX + 7.5, diffuserBotY - 2); tCtx.closePath(); tCtx.fill();
-            tCtx.fillStyle = '#ffffff'; tCtx.beginPath(); tCtx.moveTo(carCenterX - 3.4, diffuserBotY - 2); tCtx.lineTo(carCenterX, diffuserBotY + flameLen * 1.05); tCtx.lineTo(carCenterX + 3.4, diffuserBotY - 2); tCtx.closePath(); tCtx.fill();
+        }
+        const gA = tCtx.createLinearGradient(carCenterX, diffuserBotY - 2, carCenterX, diffuserBotY + flameLen * 1.55);
+        gA.addColorStop(0, '#ffffff'); gA.addColorStop(0.35, borderGlowCol); gA.addColorStop(0.75, secGlowCol); gA.addColorStop(1, 'transparent');
+        tCtx.fillStyle = gA; tCtx.beginPath(); tCtx.moveTo(carCenterX - 7.5 * widthScale, diffuserBotY - 2); tCtx.lineTo(carCenterX, diffuserBotY + flameLen * 1.58); tCtx.lineTo(carCenterX + 7.5 * widthScale, diffuserBotY - 2); tCtx.closePath(); tCtx.fill();
+        tCtx.fillStyle = '#ffffff'; tCtx.beginPath(); tCtx.moveTo(carCenterX - 3.4 * widthScale, diffuserBotY - 2); tCtx.lineTo(carCenterX, diffuserBotY + flameLen * 1.05); tCtx.lineTo(carCenterX + 3.4 * widthScale, diffuserBotY - 2); tCtx.closePath(); tCtx.fill();
+        if (!isBraking) {
             for (let c = 0; c < 5; c++) { const p = (now * 0.0046 + c * 0.2) % 1, cxp = carCenterX + Math.cos(c * 2.1 + now * 0.012) * (9 + p * 8), cyp = diffuserBotY + 3 + p * flameLen * 1.45, sz = 3.0 * (1 - p * 0.5); tCtx.fillStyle = c % 2 === 0 ? '#e0f2fe' : secGlowCol; tCtx.beginPath(); tCtx.moveTo(cxp, cyp - sz); tCtx.lineTo(cxp + sz, cyp); tCtx.lineTo(cxp, cyp + sz); tCtx.lineTo(cxp - sz, cyp); tCtx.closePath(); tCtx.fill(); }
-            tCtx.shadowBlur = 0;
-        } else if (skin === 'solar_crown') {
-            if (allowBloom) { tCtx.shadowBlur = 20; tCtx.shadowColor = borderGlowCol; }
-            for (let side = -1; side <= 1; side += 2) {
-                tCtx.strokeStyle = borderGlowCol; tCtx.lineWidth = 2.3; tCtx.beginPath(); tCtx.moveTo(carCenterX + side * 6, diffuserBotY); tCtx.quadraticCurveTo(carCenterX + side * (fasciaW * 0.72), diffuserBotY + flameLen * 0.45, carCenterX + side * (fasciaW * 0.46), diffuserBotY + flameLen * 1.18); tCtx.stroke();
-                const nx = side < 0 ? leftNozX : rightNozX, gS = tCtx.createLinearGradient(nx, diffuserBotY - 2, nx, diffuserBotY + flameLen * 1.25);
-                gS.addColorStop(0, '#fef9c3'); gS.addColorStop(0.4, borderGlowCol); gS.addColorStop(1, 'transparent');
-                tCtx.fillStyle = gS; tCtx.beginPath(); tCtx.moveTo(nx - 5.5, diffuserBotY - 2); tCtx.lineTo(nx, diffuserBotY + flameLen * 1.25); tCtx.lineTo(nx + 5.5, diffuserBotY - 2); tCtx.closePath(); tCtx.fill();
-            }
-            const gC = tCtx.createLinearGradient(carCenterX, diffuserBotY - 2, carCenterX, diffuserBotY + flameLen * 1.62);
-            gC.addColorStop(0, '#ffffff'); gC.addColorStop(0.35, borderGlowCol); gC.addColorStop(0.75, secGlowCol); gC.addColorStop(1, 'transparent');
-            tCtx.fillStyle = gC; tCtx.beginPath(); tCtx.moveTo(carCenterX - 8.5, diffuserBotY - 2); tCtx.lineTo(carCenterX, diffuserBotY + flameLen * 1.62); tCtx.lineTo(carCenterX + 8.5, diffuserBotY - 2); tCtx.closePath(); tCtx.fill();
-            for (let d = 0; d < 4; d++) { const dy = diffuserBotY + 3 + d * (flameLen * 0.34), dw = 7.2 - d * 1.45; tCtx.fillStyle = d === 0 ? '#ffffff' : (d === 1 ? '#fef08a' : (d === 2 ? borderGlowCol : secGlowCol)); tCtx.beginPath(); tCtx.moveTo(carCenterX, dy - 3.3); tCtx.lineTo(carCenterX + dw, dy); tCtx.lineTo(carCenterX, dy + 4.3); tCtx.lineTo(carCenterX - dw, dy); tCtx.closePath(); tCtx.fill(); }
+        }
+        tCtx.shadowBlur = 0;
+    } else if (skin === 'solar_crown') {
+        if (allowBloom) { tCtx.shadowBlur = isBoosting ? 22 : 16; tCtx.shadowColor = borderGlowCol; }
+        for (let side = -1; side <= 1; side += 2) {
+            tCtx.strokeStyle = borderGlowCol; tCtx.lineWidth = 2.3; tCtx.beginPath(); tCtx.moveTo(carCenterX + side * 6, diffuserBotY); tCtx.quadraticCurveTo(carCenterX + side * (fasciaW * 0.72), diffuserBotY + flameLen * 0.45, carCenterX + side * (fasciaW * 0.46), diffuserBotY + flameLen * 1.18); tCtx.stroke();
+            const nx = side < 0 ? leftNozX : rightNozX, gS = tCtx.createLinearGradient(nx, diffuserBotY - 2, nx, diffuserBotY + flameLen * 1.25);
+            gS.addColorStop(0, '#fef9c3'); gS.addColorStop(0.4, borderGlowCol); gS.addColorStop(1, 'transparent');
+            tCtx.fillStyle = gS; tCtx.beginPath(); tCtx.moveTo(nx - 5.5 * widthScale, diffuserBotY - 2); tCtx.lineTo(nx, diffuserBotY + flameLen * 1.25); tCtx.lineTo(nx + 5.5 * widthScale, diffuserBotY - 2); tCtx.closePath(); tCtx.fill();
+        }
+        const gC = tCtx.createLinearGradient(carCenterX, diffuserBotY - 2, carCenterX, diffuserBotY + flameLen * 1.62);
+        gC.addColorStop(0, '#ffffff'); gC.addColorStop(0.35, borderGlowCol); gC.addColorStop(0.75, secGlowCol); gC.addColorStop(1, 'transparent');
+        tCtx.fillStyle = gC; tCtx.beginPath(); tCtx.moveTo(carCenterX - 8.5 * widthScale, diffuserBotY - 2); tCtx.lineTo(carCenterX, diffuserBotY + flameLen * 1.62); tCtx.lineTo(carCenterX + 8.5 * widthScale, diffuserBotY - 2); tCtx.closePath(); tCtx.fill();
+        for (let d = 0; d < 4; d++) { const dy = diffuserBotY + 3 + d * (flameLen * 0.34), dw = (7.2 - d * 1.45) * widthScale; tCtx.fillStyle = d === 0 ? '#ffffff' : (d === 1 ? '#fef08a' : (d === 2 ? borderGlowCol : secGlowCol)); tCtx.beginPath(); tCtx.moveTo(carCenterX, dy - 3.3); tCtx.lineTo(carCenterX + dw, dy); tCtx.lineTo(carCenterX, dy + 4.3); tCtx.lineTo(carCenterX - dw, dy); tCtx.closePath(); tCtx.fill(); }
+        if (!isBraking) {
             for (let e = 0; e < 5; e++) { const p = (now * 0.005 + e * 0.2) % 1; tCtx.fillStyle = e % 2 === 0 ? '#fef08a' : '#f97316'; tCtx.beginPath(); tCtx.arc(carCenterX + Math.sin(e * 3.1 + now * 0.015) * (13 * p + 4), diffuserBotY + 3 + p * flameLen * 1.5, 2.0 * (1 - p * 0.5), 0, Math.PI * 2); tCtx.fill(); }
-            tCtx.shadowBlur = 0;
-        } else if (skin === 'chrono_arc') {
-            if (allowBloom) { tCtx.shadowBlur = 20; tCtx.shadowColor = borderGlowCol; }
-            const gCh = tCtx.createLinearGradient(carCenterX, diffuserBotY - 2, carCenterX, diffuserBotY + flameLen * 1.55);
-            gCh.addColorStop(0, '#ecfdf5'); gCh.addColorStop(0.32, borderGlowCol); gCh.addColorStop(0.72, secGlowCol); gCh.addColorStop(1, 'transparent');
-            tCtx.fillStyle = gCh; tCtx.beginPath(); tCtx.moveTo(carCenterX - 7.5, diffuserBotY - 2); tCtx.lineTo(carCenterX, diffuserBotY + flameLen * 1.55); tCtx.lineTo(carCenterX + 7.5, diffuserBotY - 2); tCtx.closePath(); tCtx.fill();
-            for (const nx of [leftNozX, rightNozX]) { tCtx.fillStyle = secGlowCol; tCtx.beginPath(); tCtx.moveTo(nx - 4.2, diffuserBotY - 2); tCtx.lineTo(nx, diffuserBotY + flameLen * 1.05); tCtx.lineTo(nx + 4.2, diffuserBotY - 2); tCtx.closePath(); tCtx.fill(); }
-            for (let r = 0; r < 4; r++) {
-                const prog = (now * 0.0052 + r * 0.25) % 1, ry = diffuserBotY + 3 + prog * flameLen * 1.48, rx = 11 * (1 - prog * 0.38);
-                tCtx.save(); tCtx.globalAlpha = 1 - prog * 0.78; tCtx.strokeStyle = r % 2 === 0 ? '#a7f3d0' : borderGlowCol; tCtx.lineWidth = 1.8;
-                tCtx.beginPath(); tCtx.ellipse(carCenterX, ry, rx, 2.7, 0, 0, Math.PI * 2); tCtx.stroke();
-                const tickA = now * 0.012 + r * 1.4; tCtx.fillStyle = '#ffffff'; tCtx.beginPath(); tCtx.arc(carCenterX + Math.cos(tickA) * rx, ry + Math.sin(tickA) * 2.7, 1.7, 0, Math.PI * 2); tCtx.fill(); tCtx.restore();
-            }
+        }
+        tCtx.shadowBlur = 0;
+    } else if (skin === 'chrono_arc') {
+        if (allowBloom) { tCtx.shadowBlur = isBoosting ? 22 : 16; tCtx.shadowColor = borderGlowCol; }
+        const gCh = tCtx.createLinearGradient(carCenterX, diffuserBotY - 2, carCenterX, diffuserBotY + flameLen * 1.55);
+        gCh.addColorStop(0, '#ecfdf5'); gCh.addColorStop(0.32, borderGlowCol); gCh.addColorStop(0.72, secGlowCol); gCh.addColorStop(1, 'transparent');
+        tCtx.fillStyle = gCh; tCtx.beginPath(); tCtx.moveTo(carCenterX - 7.5 * widthScale, diffuserBotY - 2); tCtx.lineTo(carCenterX, diffuserBotY + flameLen * 1.55); tCtx.lineTo(carCenterX + 7.5 * widthScale, diffuserBotY - 2); tCtx.closePath(); tCtx.fill();
+        for (const nx of [leftNozX, rightNozX]) { tCtx.fillStyle = secGlowCol; tCtx.beginPath(); tCtx.moveTo(nx - 4.2 * widthScale, diffuserBotY - 2); tCtx.lineTo(nx, diffuserBotY + flameLen * 1.05); tCtx.lineTo(nx + 4.2 * widthScale, diffuserBotY - 2); tCtx.closePath(); tCtx.fill(); }
+        for (let r = 0; r < 4; r++) {
+            const prog = (now * 0.0052 + r * 0.25) % 1, ry = diffuserBotY + 3 + prog * flameLen * 1.48, rx = 11 * (1 - prog * 0.38) * widthScale;
+            tCtx.save(); tCtx.globalAlpha = (1 - prog * 0.78) * (isBraking ? 0.5 : 1); tCtx.strokeStyle = r % 2 === 0 ? '#a7f3d0' : borderGlowCol; tCtx.lineWidth = 1.8;
+            tCtx.beginPath(); tCtx.ellipse(carCenterX, ry, rx, 2.7, 0, 0, Math.PI * 2); tCtx.stroke();
+            const tickA = now * 0.012 + r * 1.4; tCtx.fillStyle = '#ffffff'; tCtx.beginPath(); tCtx.arc(carCenterX + Math.cos(tickA) * rx, ry + Math.sin(tickA) * 2.7, 1.7, 0, Math.PI * 2); tCtx.fill(); tCtx.restore();
+        }
+        if (!isBraking) {
             tCtx.strokeStyle = '#d1fae5'; tCtx.lineWidth = 1.4;
             tCtx.beginPath(); tCtx.moveTo(leftNozX, diffuserBotY + 4); tCtx.lineTo((leftNozX + carCenterX) * 0.5, diffuserBotY + 8 + Math.sin(now * 0.06) * 4); tCtx.lineTo(carCenterX, diffuserBotY + 6); tCtx.lineTo((rightNozX + carCenterX) * 0.5, diffuserBotY + 8 + Math.cos(now * 0.06) * 4); tCtx.lineTo(rightNozX, diffuserBotY + 4); tCtx.stroke();
-            tCtx.shadowBlur = 0;
-        } else {
-            if (allowBloom) { tCtx.shadowBlur = 20; tCtx.shadowColor = boostCol; }
-            for (const nx of [leftNozX, rightNozX]) {
-                const gSide = tCtx.createLinearGradient(nx, diffuserBotY - 2, nx, diffuserBotY + flameLen * 1.18);
-                gSide.addColorStop(0, '#ffffff'); gSide.addColorStop(0.30, boostCol); gSide.addColorStop(0.78, borderGlowCol); gSide.addColorStop(1, 'transparent');
-                tCtx.fillStyle = gSide;
-                tCtx.beginPath(); tCtx.moveTo(nx - 5.5, diffuserBotY - 2); tCtx.quadraticCurveTo(nx - 4, diffuserBotY + flameLen * 0.5, nx, diffuserBotY + flameLen * 1.18); tCtx.quadraticCurveTo(nx + 4, diffuserBotY + flameLen * 0.5, nx + 5.5, diffuserBotY - 2); tCtx.closePath(); tCtx.fill();
-            }
-            const gBase = tCtx.createLinearGradient(carCenterX, diffuserBotY - 2, carCenterX, diffuserBotY + flameLen * 1.52);
-            gBase.addColorStop(0, '#ffffff'); gBase.addColorStop(0.28, boostCol); gBase.addColorStop(0.72, borderGlowCol); gBase.addColorStop(1, 'transparent');
-            tCtx.fillStyle = gBase;
-            tCtx.beginPath(); tCtx.moveTo(carCenterX - 8.5, diffuserBotY - 2); tCtx.quadraticCurveTo(carCenterX - 9, diffuserBotY + flameLen * 0.5, carCenterX, diffuserBotY + flameLen * 1.52); tCtx.quadraticCurveTo(carCenterX + 9, diffuserBotY + flameLen * 0.5, carCenterX + 8.5, diffuserBotY - 2); tCtx.closePath(); tCtx.fill();
-            tCtx.fillStyle = '#f0f9ff';
-            tCtx.beginPath(); tCtx.moveTo(carCenterX - 4.2, diffuserBotY - 2); tCtx.lineTo(carCenterX, diffuserBotY + flameLen * 1.02); tCtx.lineTo(carCenterX + 4.2, diffuserBotY - 2); tCtx.closePath(); tCtx.fill();
-            for (let r = 0; r < 3; r++) {
-                const prog = (now * 0.005 + r * 0.333) % 1, ry = diffuserBotY + 3 + prog * flameLen * 1.38, rx = 9.5 * (1 - prog * 0.38);
-                tCtx.save(); tCtx.globalAlpha = (1 - prog) * 0.78; tCtx.strokeStyle = r === 0 ? '#ffffff' : boostCol; tCtx.lineWidth = 1.6;
-                tCtx.beginPath(); tCtx.ellipse(carCenterX, ry, rx, 2.3, 0, 0, Math.PI * 2); tCtx.stroke(); tCtx.restore();
-            }
+        }
+        tCtx.shadowBlur = 0;
+    } else {
+        // STANDARD OVERDRIVE — Full custom boostColor + bodySecondary animated plumes, Mach shock rings & sparks in BOTH Cruise & Nitro!
+        if (allowBloom) { tCtx.shadowBlur = isBoosting ? 22 : 16; tCtx.shadowColor = boostCol; }
+        for (const nx of [leftNozX, rightNozX]) {
+            const gSide = tCtx.createLinearGradient(nx, diffuserBotY - 2, nx, diffuserBotY + flameLen * 1.18);
+            gSide.addColorStop(0, '#ffffff'); gSide.addColorStop(0.30, boostCol); gSide.addColorStop(0.78, borderGlowCol); gSide.addColorStop(1, 'transparent');
+            tCtx.fillStyle = gSide;
+            tCtx.beginPath(); tCtx.moveTo(nx - 5.5 * widthScale, diffuserBotY - 2); tCtx.quadraticCurveTo(nx - 4 * widthScale, diffuserBotY + flameLen * 0.5, nx, diffuserBotY + flameLen * 1.18); tCtx.quadraticCurveTo(nx + 4 * widthScale, diffuserBotY + flameLen * 0.5, nx + 5.5 * widthScale, diffuserBotY - 2); tCtx.closePath(); tCtx.fill();
+        }
+        const gBase = tCtx.createLinearGradient(carCenterX, diffuserBotY - 2, carCenterX, diffuserBotY + flameLen * 1.52);
+        gBase.addColorStop(0, '#ffffff'); gBase.addColorStop(0.28, boostCol); gBase.addColorStop(0.72, borderGlowCol); gBase.addColorStop(1, 'transparent');
+        tCtx.fillStyle = gBase;
+        tCtx.beginPath(); tCtx.moveTo(carCenterX - 8.5 * widthScale, diffuserBotY - 2); tCtx.quadraticCurveTo(carCenterX - 9 * widthScale, diffuserBotY + flameLen * 0.5, carCenterX, diffuserBotY + flameLen * 1.52); tCtx.quadraticCurveTo(carCenterX + 9 * widthScale, diffuserBotY + flameLen * 0.5, carCenterX + 8.5 * widthScale, diffuserBotY - 2); tCtx.closePath(); tCtx.fill();
+        tCtx.fillStyle = '#f0f9ff';
+        tCtx.beginPath(); tCtx.moveTo(carCenterX - 4.2 * widthScale, diffuserBotY - 2); tCtx.lineTo(carCenterX, diffuserBotY + flameLen * 1.02); tCtx.lineTo(carCenterX + 4.2 * widthScale, diffuserBotY - 2); tCtx.closePath(); tCtx.fill();
+        for (let r = 0; r < 3; r++) {
+            const prog = (now * 0.005 + r * 0.333) % 1, ry = diffuserBotY + 3 + prog * flameLen * 1.38, rx = 9.5 * (1 - prog * 0.38) * widthScale;
+            tCtx.save(); tCtx.globalAlpha = (1 - prog) * (isBraking ? 0.45 : 0.78); tCtx.strokeStyle = r === 0 ? '#ffffff' : boostCol; tCtx.lineWidth = 1.6;
+            tCtx.beginPath(); tCtx.ellipse(carCenterX, ry, rx, 2.3, 0, 0, Math.PI * 2); tCtx.stroke(); tCtx.restore();
+        }
+        if (!isBraking) {
             for (let sp = 0; sp < 5; sp++) {
                 const p = (now * 0.0052 + sp * 0.2) % 1, sx = carCenterX + Math.sin(sp * 2.9 + now * 0.012) * (6 + p * 12), sy = diffuserBotY + 3 + p * flameLen * 1.48;
                 tCtx.fillStyle = sp % 2 === 0 ? '#ffffff' : boostCol; tCtx.fillRect(sx - 1.2, sy - 1.2, 2.4 * (1 - p * 0.4), 4.2 * (1 - p * 0.4));
             }
-            tCtx.shadowBlur = 0;
         }
+        tCtx.shadowBlur = 0;
     }
 
     tCtx.restore();
@@ -3416,7 +3271,7 @@ function renderSceneFrame(now) {
     const carCenterX = Math.round(rx), rearY = Math.round(projectY(zR, 0, H));
     const halfW = Math.round(((H * 0.85) / zR) * EGO_HALF_LANE_W * LANE_WIDTH_M * 0.24 * 0.86), carH = Math.round(halfW * 0.92 * 1.05);
     const invulnFlicker = gameState.invulnTimer > 0 && Math.floor(now / 60) % 2 === 0;
-    const isCarBoosting = (gameState.running && gameState.boosting) || (!gameState.running && true);
+    const isCarBoosting = (gameState.running && gameState.boosting) || !gameState.running;
     ctx.save(); if (invulnFlicker) ctx.globalAlpha = 0.55;
     drawRoadsterVehicle(ctx, carCenterX, rearY, halfW, carH, Math.round((fx - rx) * 0.65), cust, isCarBoosting, gameState.running && gameState.braking, now, globalSettings.graphics.bloom, gameState.egoRoll);
     ctx.restore();
@@ -3440,12 +3295,29 @@ function renderSceneFrame(now) {
         ctx.stroke(); ctx.restore();
     }
 
+    // Distinct Biome Weather Effects (zero extra allocations)
     if (theme.weather !== 'none' && globalSettings.graphics.particles > 0.05) {
-        const pCnt = Math.floor((isMobileHardware ? 18 : 30) * globalSettings.graphics.particles);
+        const pCnt = Math.floor((isMobileHardware ? 18 : 32) * globalSettings.graphics.particles);
         for (let r = 0; r < pCnt; r++) {
-            const rxp = (r * 97 + now * 0.42) % W, ryp = (r * 61 + now * 1.05) % H;
-            if (theme.weather === 'rain') { ctx.strokeStyle = 'rgba(125,211,252,0.34)'; ctx.lineWidth = 1.3; ctx.beginPath(); ctx.moveTo(rxp, ryp); ctx.lineTo(rxp - 6, ryp + 15); ctx.stroke(); }
-            else { ctx.fillStyle = theme.weather === 'snow' ? 'rgba(241,245,249,0.75)' : (theme.weather === 'embers' ? 'rgba(251,146,60,0.75)' : (theme.weather === 'petals' ? 'rgba(244,114,182,0.75)' : dynamicWorldColor)); ctx.fillRect(rxp, theme.weather === 'embers' ? H - ryp : ryp, 2.8, 2.8); }
+            const rxp = (r * 97 + now * (theme.weather === 'matrix' ? 0.06 : 0.42)) % W;
+            const ryp = (r * 61 + now * (theme.weather === 'snow' || theme.weather === 'petals' ? 0.58 : 1.05)) % H;
+            if (theme.weather === 'rain') {
+                ctx.strokeStyle = 'rgba(125,211,252,0.36)'; ctx.lineWidth = 1.3;
+                ctx.beginPath(); ctx.moveTo(rxp, ryp); ctx.lineTo(rxp - 6, ryp + 16); ctx.stroke();
+            } else if (theme.weather === 'matrix') {
+                ctx.fillStyle = 'rgba(34,197,94,0.42)'; ctx.fillRect(rxp, ryp, 2.2, 10);
+                ctx.fillStyle = '#bbf7d0'; ctx.fillRect(rxp, ryp + 9, 2.2, 2.4);
+            } else if (theme.weather === 'petals') {
+                const swayX = rxp + Math.sin(now * 0.004 + r) * 14;
+                ctx.fillStyle = r % 2 === 0 ? 'rgba(244,114,182,0.82)' : 'rgba(251,207,232,0.82)';
+                ctx.beginPath(); ctx.ellipse(swayX, ryp, 3.6, 1.8, (now * 0.003 + r) % Math.PI, 0, Math.PI * 2); ctx.fill();
+            } else if (theme.weather === 'cosmic') {
+                ctx.fillStyle = STAR_COLORS[r % STAR_COLORS.length];
+                ctx.fillRect(rxp, ryp, 2.6, 5.5);
+            } else {
+                ctx.fillStyle = theme.weather === 'snow' ? 'rgba(241,245,249,0.78)' : (theme.weather === 'embers' ? 'rgba(251,146,60,0.80)' : dynamicWorldColor);
+                ctx.fillRect(rxp, theme.weather === 'embers' ? H - ryp : ryp, 2.8, 2.8);
+            }
         }
     }
 
@@ -3584,12 +3456,11 @@ async function createNewPilotAccount() {
     if (!tag) { showAuthFeedback('Enter an ID / Tag.', false); playSfx('hit'); return; }
 
     isAuthBusy = true;
-    showAuthFeedback('Creating secure pilot in Firebase...', true);
+    showAuthFeedback('Creating pilot...', true);
     try {
         await pullPublicState(false);
         seasonStatusCache = computeSeasonStatus();
 
-        // Pick collision-free 17-digit UID & opaque pubId
         let uid = generateUnique17DigitUid();
         const chk = await fbRequest(`/accounts/${uid}`, 'GET', null, 3500);
         if (chk.ok && chk.data) uid = generateUnique17DigitUid();
@@ -3603,7 +3474,6 @@ async function createNewPilotAccount() {
         const rosterEntry = buildRosterEntry(acc, seasonStatusCache.seasonNum);
         const pulseObj = makePulsePayload('acc', pubId, seasonStatusCache.seasonNum);
 
-        // Single atomic creation PATCH verified by Zero-Trust Firebase Rules!
         const res = await fbRootPatch({
             [`accounts/${uid}`]: packAccount(acc),
             [`po/${pubId}`]: uid,
@@ -3611,16 +3481,12 @@ async function createNewPilotAccount() {
             'public/pulse': pulseObj
         });
 
-        if (!res.ok) {
-            showAuthFeedback('Could not create pilot in Firebase. Check internet or DB rules.', false);
-            playSfx('hit');
-            return;
-        }
+        if (!res.ok) { showAuthFeedback('Could not create pilot. Check connection or DB rules.', false); playSfx('hit'); return; }
         rosterCache[pubId] = rosterEntry;
         nameEl.value = ''; tagEl.value = '';
         showNewUidBanner = true;
         activateAccountSession(acc);
-        showToast(`Pilot created: ${acc.name} — copy & save your 17-digit UID!`, 'ok');
+        showToast(`Pilot created: ${acc.name}`, 'ok');
         playSfx('pickup');
     } finally { isAuthBusy = false; }
 }
@@ -3631,7 +3497,7 @@ async function signInWithUid() {
     if (!/^\d{17}$/.test(uid)) { showAuthFeedback('Enter a valid 17-digit UID.', false); playSfx('hit'); return; }
 
     isAuthBusy = true;
-    showAuthFeedback('Authenticating UID...', true);
+    showAuthFeedback('Signing in...', true);
     try {
         const reqs = [
             fbRequest('/public', 'GET', null, 5500),
@@ -3640,53 +3506,35 @@ async function signInWithUid() {
         if (uid === CANONICAL_DEV_UID) reqs.push(fbRequest(`/da/${CANONICAL_DEV_UID}/n`, 'GET', null, 4500));
 
         const [pubRes, accRes, daRes] = await Promise.all(reqs);
-        if (!pubRes.ok || !accRes.ok) {
-            showAuthFeedback('Firebase unreachable. Check your connection.', false);
-            playSfx('hit');
-            return;
-        }
+        if (!pubRes.ok || !accRes.ok) { showAuthFeedback('Firebase unreachable.', false); playSfx('hit'); return; }
         hydratePublicSnapshot(pubRes.data || {});
         if (daRes && daRes.ok && typeof daRes.data === 'number') devNonce = Math.max(devNonce, daRes.data);
 
         const norm = accRes.data ? normalizeAccount(accRes.data, uid) : null;
-        if (!norm) {
-            showAuthFeedback('UID not found. Check your 17-digit UID or create a new pilot.', false);
-            playSfx('hit');
-            return;
-        }
+        if (!norm) { showAuthFeedback('UID not found.', false); playSfx('hit'); return; }
         if (!norm.isDev && revokedCache[norm.pubId]) {
             fbRootPatch({ [`accounts/${norm.uid}`]: null, [`po/${norm.pubId}`]: null });
             if (lastLoggedOutUid === norm.uid) { lastLoggedOutUid = ''; lastLoggedOutPreview = null; lsRemove(LS_LAST_OUT_UID); }
-            showAuthFeedback('This account was deleted.', false);
-            playSfx('hit');
-            return;
+            showAuthFeedback('This account was deleted.', false); playSfx('hit'); return;
         }
 
-        // Ensure roster entry exists if missing (e.g. fresh import)
         if (!rosterCache[norm.pubId]) {
             const rEntry = buildRosterEntry(norm, seasonStatusCache.seasonNum);
             rosterCache[norm.pubId] = rEntry;
-            fbPlayerAtomicPatch(norm, a => ({
-                [`accounts/${a.uid}`]: packAccount(a),
-                [`public/roster/${a.pubId}`]: rEntry
-            }));
+            fbPlayerAtomicPatch(norm, a => ({ [`accounts/${a.uid}`]: packAccount(a), [`public/roster/${a.pubId}`]: rEntry }));
         }
 
-        inp.value = '';
-        showNewUidBanner = false;
+        inp.value = ''; showNewUidBanner = false;
         activateAccountSession(norm);
-        showToast(`Signed in as ${activeAccount.name}`, 'ok');
+        showToast(`Signed in: ${activeAccount.name}`, 'ok');
         playSfx('pickup');
     } finally { isAuthBusy = false; }
 }
 
 function activateAccountSession(acc) {
     if (!acc) return;
-    activeAccount = acc;
-    lsSet(LS_ACTIVE_UID, acc.uid);
-    resetAllRevealStates();
-    knownNotifiedUnreadSigs.clear();
-    hasInitializedInboxAlerts = false;
+    activeAccount = acc; lsSet(LS_ACTIVE_UID, acc.uid); resetAllRevealStates();
+    knownNotifiedUnreadSigs.clear(); hasInitializedInboxAlerts = false;
     if (!acc.isDev) { devGodModeActive = false; lbDevManageMode = false; }
     reconcileActiveAccountWithPublicState();
     if (!isBiomeUnlockedForAccount(biomeIdx)) { biomeIdx = 0; cachedGradients.key = ''; }
@@ -3701,11 +3549,7 @@ function activateAccountSession(acc) {
 function logoutActiveAccount() {
     if (!activeAccount) return;
     lastLoggedOutUid = activeAccount.uid;
-    lastLoggedOutPreview = {
-        uid: activeAccount.uid, pubId: activeAccount.pubId,
-        name: activeAccount.name, tag: activeAccount.tag,
-        accent: activeAccount.custom.bodySecondary
-    };
+    lastLoggedOutPreview = { uid: activeAccount.uid, pubId: activeAccount.pubId, name: activeAccount.name, tag: activeAccount.tag, accent: activeAccount.custom.bodySecondary };
     lsSet(LS_LAST_OUT_UID, lastLoggedOutUid);
     activeAccount = null; devGodModeActive = false; lbDevManageMode = false; showNewUidBanner = false;
     lsRemove(LS_ACTIVE_UID); resetAllRevealStates();
@@ -3726,9 +3570,7 @@ async function loadLastLoggedOutPreview() {
             return;
         }
     }
-    lastLoggedOutPreview = null;
-    lastLoggedOutUid = '';
-    lsRemove(LS_LAST_OUT_UID);
+    lastLoggedOutPreview = null; lastLoggedOutUid = ''; lsRemove(LS_LAST_OUT_UID);
 }
 
 function syncMenuButtonsLockState(isLoggedIn) {
@@ -3736,7 +3578,6 @@ function syncMenuButtonsLockState(isLoggedIn) {
         const b = document.getElementById(id);
         if (!b) return;
         b.disabled = !isLoggedIn;
-        b.title = isLoggedIn ? '' : 'Create a pilot or sign in with a UID first';
     });
     const hint = document.getElementById('menuLockedHint');
     if (hint) hint.classList.toggle('hidden', isLoggedIn);
@@ -3821,9 +3662,9 @@ async function deleteActiveAccountSelf() {
     if (!activeAccount || activeAccount.isDev) return;
     const acc = activeAccount;
     const ok = await askConfirm({
-        title: 'Delete Your Account?',
-        body: `Permanently delete "${acc.name}" and all scores from Firebase? This cannot be undone.`,
-        okLabel: 'Delete Account'
+        title: 'Delete Account?',
+        body: `Permanently delete "${acc.name}" and all scores?`,
+        okLabel: 'Delete'
     });
     if (!ok) return;
 
@@ -3841,7 +3682,7 @@ async function deleteActiveAccountSelf() {
     });
 
     const res = await fbRootPatch(patch);
-    if (!res.ok) { showToast('Delete failed — check connection.', 'err'); playSfx('hit'); return; }
+    if (!res.ok) { showToast('Delete failed.', 'err'); playSfx('hit'); return; }
 
     delete rosterCache[acc.pubId];
     lbAllCache = lbAllCache.filter(e => e.pubId !== acc.pubId);
@@ -3852,8 +3693,7 @@ async function deleteActiveAccountSelf() {
     activeAccount = null; showNewUidBanner = false; lsRemove(LS_ACTIVE_UID); resetAllRevealStates();
     document.getElementById('pauseSettingsModal').style.display = 'none';
     returnToMainMenu();
-    showToast(`Account "${acc.name}" permanently deleted.`, 'ok');
-    playSfx('pickup');
+    showToast(`Deleted "${acc.name}".`, 'ok'); playSfx('pickup');
 }
 
 function refreshSeasonUI() {
@@ -3863,12 +3703,12 @@ function refreshSeasonUI() {
     if (st.phase === 'ACTIVE') {
         if (pill) { pill.className = 'badge badge-amber mono'; pill.innerText = `🏆 S${st.seasonNum} • ${cd}`; }
         if (stTxt) stTxt.innerText = `🏆 SEASON ${st.seasonNum} • ${cd} LEFT`;
-        if (lbSub) lbSub.innerText = currentLbTab === 'season' ? `Season ${st.seasonNum} • ${cd} remaining` : 'All-Time Hall of Fame';
+        if (lbSub) lbSub.innerText = currentLbTab === 'season' ? `Season ${st.seasonNum} • ${cd} left` : 'All-Time Hall of Fame';
         if (devSsn) { devSsn.className = 'badge badge-amber mono'; devSsn.innerText = `S${st.seasonNum} • ACTIVE (${cd})`; }
     } else {
         if (pill) { pill.className = 'badge badge-sky mono'; pill.innerText = `⏳ GAP • S${st.nextSeasonNum} in ${cd}`; }
-        if (stTxt) stTxt.innerText = `⏳ OFF-SEASON GAP (S${st.nextSeasonNum} in ${cd})`;
-        if (lbSub) lbSub.innerText = currentLbTab === 'season' ? `Off-Season Gap • Season ${st.nextSeasonNum} in ${cd}` : 'All-Time Hall of Fame';
+        if (stTxt) stTxt.innerText = `⏳ OFF-SEASON (S${st.nextSeasonNum} in ${cd})`;
+        if (lbSub) lbSub.innerText = currentLbTab === 'season' ? `Off-Season • S${st.nextSeasonNum} in ${cd}` : 'All-Time Hall of Fame';
         if (devSsn) { devSsn.className = 'badge badge-sky mono'; devSsn.innerText = `S${st.seasonNum} • GAP (${cd})`; }
     }
     updateTopLeaderBanner();
@@ -3914,7 +3754,7 @@ function renderLeaderboardList() {
         const isSelf = activeAccount && activeAccount.pubId === e.pubId, isTop = i === 0;
         const cls = ['lb-card', e.isPrism ? 'lb-card-prism' : (isTop ? 'lb-card-top5' : ''), isSelf ? 'lb-card-self' : ''].join(' ');
         const devActions = (activeAccount && activeAccount.isDev && lbDevManageMode)
-            ? `<div class="row-wrap" style="gap:4px;"><button type="button" class="btn btn-xs btn-amber" onclick="devResetSpecificScore('${escapeHtml(e.pubId)}')">Reset Score</button>${e.pubId === CANONICAL_DEV_PUB_ID ? '' : `<button type="button" class="btn btn-xs btn-danger" onclick="deleteAccountByPubId('${escapeHtml(e.pubId)}')">Del Acc</button>`}</div>` : '';
+            ? `<div class="row-wrap" style="gap:4px;"><button type="button" class="btn btn-xs btn-amber" onclick="devResetSpecificScore('${escapeHtml(e.pubId)}')">Reset</button>${e.pubId === CANONICAL_DEV_PUB_ID ? '' : `<button type="button" class="btn btn-xs btn-danger" onclick="deleteAccountByPubId('${escapeHtml(e.pubId)}')">Del</button>`}</div>` : '';
         const pubSub = (activeAccount && activeAccount.isDev && lbDevManageMode) ? ` &bull; ${escapeHtml(e.pubId)}` : '';
         return `<div class="${cls}"><div class="row" style="min-width:0;flex:1 1 180px;"><span class="badge mono" style="color:#fff;min-width:44px;justify-content:center;">${medals[i] || '#' + (i + 1)}</span><div style="min-width:0;flex:1;"><div class="row-wrap" style="gap:5px;"><span style="width:8px;height:8px;border-radius:50%;background:${escapeHtml(e.accent || '#38bdf8')};"></span><strong class="truncate" style="font-size:12px;color:#fff;">${escapeHtml(e.name)}</strong>${e.isDev ? '<span class="badge badge-cyan mono">DEV</span>' : ''}${isSelf ? '<span class="badge badge-emerald mono">YOU</span>' : ''}</div><div class="mono truncate" style="font-size:9px;color:var(--text-dim);">Ep ${e.epoch || 1}${pubSub}</div></div></div><div class="row-wrap" style="flex-shrink:0;"><span class="mono" style="font-size:14px;font-weight:800;color:#34d399;">${Number(e.score).toLocaleString()}</span>${devActions}</div></div>`;
     }).join('');
@@ -3967,7 +3807,7 @@ function syncDevUiVisibility() {
     document.getElementById('setTabBtn_dev').classList.toggle('hidden', !isDev);
     document.getElementById('hudDevRefillBtn').classList.toggle('hidden', !isDev);
     const gm = document.getElementById('devGodModeBtn');
-    if (gm) { gm.innerText = (devGodModeActive && isDev) ? '⚡ God Mode: ON' : '🛡️ God Mode: OFF'; gm.className = (devGodModeActive && isDev) ? 'btn btn-xs btn-god-active' : 'btn btn-xs btn-sky'; }
+    if (gm) { gm.innerText = (devGodModeActive && isDev) ? '⚡ God: ON' : '🛡️ God: OFF'; gm.className = (devGodModeActive && isDev) ? 'btn btn-xs btn-god-active' : 'btn btn-xs btn-sky'; }
 }
 
 function setDifficulty(key) {
@@ -4047,26 +3887,20 @@ function resetGraphicsSettingsOnly() { globalSettings.graphics = getDefaultGloba
 
 async function clearLocalDeviceCache() {
     const ok = await askConfirm({
-        title: 'Clear Local Device Cache?',
-        body: 'Resets local device graphics/audio/control preferences and removes locally stored custom songs.\nYour cloud account & scores in Firebase are NOT affected.',
+        title: 'Clear Local Cache?',
+        body: 'Resets local settings and clears local custom tracks.\nCloud account & scores are not affected.',
         okLabel: 'Clear Cache'
     });
     if (!ok) return;
-    lsRemove(LS_DEVICE_CFG);
-    lsRemove(LS_LAST_OUT_UID);
+    lsRemove(LS_DEVICE_CFG); lsRemove(LS_LAST_OUT_UID);
     lastLoggedOutUid = ''; lastLoggedOutPreview = null;
     await clearAllLocalSongsStore();
     globalSettings = getDefaultGlobalSettings();
     setDifficulty(globalSettings.difficulty);
-    buildVolumeSlidersUI();
-    buildKeybindGridUI();
-    setMobileControlMode(globalSettings.controls.mobileMode);
-    updateGyroSpeedSetting(65);
-    buildGraphicsUI();
-    applyGraphicsPreset('medium');
-    setVisualFilter('filter-standard');
-    showToast('Local device cache cleared cleanly.', 'ok');
-    playSfx('pickup');
+    buildVolumeSlidersUI(); buildKeybindGridUI();
+    setMobileControlMode(globalSettings.controls.mobileMode); updateGyroSpeedSetting(65);
+    buildGraphicsUI(); applyGraphicsPreset('medium'); setVisualFilter('filter-standard');
+    showToast('Local cache cleared.', 'ok'); playSfx('pickup');
 }
 
 function buildKeybindGridUI() {
@@ -4100,7 +3934,7 @@ function toggleDoubleTapNitro() { globalSettings.controls.doubleTapNitro = !glob
 function resetControlSettingsOnly() { globalSettings.controls = getDefaultGlobalSettings().controls; setMobileControlMode('buttons'); updateGyroSpeedSetting(65); document.getElementById('doubleTapNitroBtn').innerText = 'ON'; refreshKeybindLabels(); saveGlobalSettings(); }
 
 // =========================================================================
-// DEV CONSOLE (100% ZERO-TRUST ATOMIC FIREBASE PATCHES WITH da/$devUid/n)
+// DEV CONSOLE (ZERO-TRUST ATOMIC ADMIN + 1-CLICK FACTORY PURGE DB)
 // =========================================================================
 function showDevFeedback(msg) { const el = document.getElementById('devConsoleFeedback'); if (el) { el.innerText = msg; el.classList.remove('hidden'); } }
 function toggleDevGodMode() { if (!activeAccount || !activeAccount.isDev) return; devGodModeActive = !devGodModeActive; if (devGodModeActive) { gameState.armor = 100; gameState.nitroFuel = 100; gameState.empCharge = 100; updateHudDOM(true); } syncDevUiVisibility(); playSfx('pickup'); showDevFeedback(devGodModeActive ? '⚡ God Mode ON' : 'God Mode OFF'); }
@@ -4110,14 +3944,9 @@ function devStartAtCustomEpoch() { if (!activeAccount || !activeAccount.isDev) r
 function computeRebuiltHofFromCache(bumpResetVer = false) {
     const top = getAllTimeTop1Entry();
     const nextResetVer = Math.max(1, Number(hofMeta.resetVer) || 1) + (bumpResetVer ? 1 : 0);
-    if (!top) {
-        return { champPubId: '', champName: '', champScore: 0, champEpoch: 1, prevChampPubId: '', crownedAt: 0, resetVer: nextResetVer };
-    }
+    if (!top) return { champPubId: '', champName: '', champScore: 0, champEpoch: 1, prevChampPubId: '', crownedAt: 0, resetVer: nextResetVer };
     return {
-        champPubId: top.pubId,
-        champName: top.name,
-        champScore: top.score,
-        champEpoch: top.epoch || 1,
+        champPubId: top.pubId, champName: top.name, champScore: top.score, champEpoch: top.epoch || 1,
         prevChampPubId: (hofMeta.champPubId && hofMeta.champPubId !== top.pubId && rosterCache[hofMeta.champPubId] && !revokedCache[hofMeta.champPubId]) ? hofMeta.champPubId : '',
         crownedAt: (hofMeta.champPubId === top.pubId && hofMeta.crownedAt) ? hofMeta.crownedAt : (top.ts || Date.now()),
         resetVer: nextResetVer
@@ -4131,8 +3960,7 @@ function setSeasonClockTo(targetSeasonNum, targetPhase) {
     const targetElapsed = (sNum - 1) * SEASON_CYCLE_MS + (phase === 'GAP' ? SEASON_ACTIVE_MS : 0) + 1500;
     const origin = Number(seasonStateCache.originTs) || CANONICAL_SEASON_ORIGIN;
     seasonStateCache.devOffsetMs = (origin + targetElapsed) - now;
-    seasonStateCache.anchorSeason = sNum;
-    seasonStateCache.anchorPhase = phase;
+    seasonStateCache.anchorSeason = sNum; seasonStateCache.anchorPhase = phase;
     seasonStateCache.phaseChangedAt = now;
     seasonStateCache.seasonVer = Math.max(1, Number(seasonStateCache.seasonVer) || 1) + 1;
 }
@@ -4152,28 +3980,22 @@ async function devCommitSeasonClockChange(targetSeasonNum, targetPhase, labelMsg
         Object.values(rosterCache).forEach(r => {
             if (!r || !r.pubId || revokedCache[r.pubId]) return;
             const sEntry = nextSeaLb.find(e => e.pubId === r.pubId);
-            patch[`public/roster/${r.pubId}`] = {
-                ...r,
-                seasonNum: targetSeasonNum,
-                seasonBest: sEntry ? sEntry.score : 0
-            };
+            patch[`public/roster/${r.pubId}`] = { ...r, seasonNum: targetSeasonNum, seasonBest: sEntry ? sEntry.score : 0 };
         });
         return patch;
     });
 
-    if (!res.ok) { showToast('Season update failed (check DB rules).', 'err'); playSfx('hit'); return; }
+    if (!res.ok) { showToast('Season update failed.', 'err'); playSfx('hit'); return; }
     oldSeasonKeys.forEach(sk => delete lbSeasonCache[sk]);
     Object.values(rosterCache).forEach(r => {
         if (!r || !r.pubId) return;
         const sEntry = nextSeaLb.find(e => e.pubId === r.pubId);
-        r.seasonNum = targetSeasonNum;
-        r.seasonBest = sEntry ? sEntry.score : 0;
+        r.seasonNum = targetSeasonNum; r.seasonBest = sEntry ? sEntry.score : 0;
     });
     reconcileActiveAccountWithPublicState();
     refreshAllLiveViews(false);
     showDevFeedback(labelMsg);
-    showToast(`🏆 Season ${seasonStatusCache.seasonNum} (${seasonStatusCache.phase})`, 'ok');
-    playSfx('pickup');
+    showToast(`🏆 Season ${seasonStatusCache.seasonNum} (${seasonStatusCache.phase})`, 'ok'); playSfx('pickup');
 }
 
 async function devStepSeasonPhase(dir) {
@@ -4182,26 +4004,21 @@ async function devStepSeasonPhase(dir) {
     seasonStatusCache = computeSeasonStatus();
     const curS = seasonStatusCache.seasonNum, curP = seasonStatusCache.phase;
     let nextS = curS, nextP = curP;
-
-    if (dir >= 0) {
-        if (curP === 'ACTIVE') { nextS = curS; nextP = 'GAP'; }
-        else { nextS = curS + 1; nextP = 'ACTIVE'; }
-    } else {
-        if (curS <= 1 && curP === 'ACTIVE') { showToast('Already at Season 1 (Active).', 'info'); return; }
-        if (curP === 'GAP') { nextS = curS; nextP = 'ACTIVE'; }
-        else { nextS = Math.max(1, curS - 1); nextP = 'GAP'; }
+    if (dir >= 0) { if (curP === 'ACTIVE') { nextS = curS; nextP = 'GAP'; } else { nextS = curS + 1; nextP = 'ACTIVE'; } }
+    else {
+        if (curS <= 1 && curP === 'ACTIVE') { showToast('Already at Season 1.', 'info'); return; }
+        if (curP === 'GAP') { nextS = curS; nextP = 'ACTIVE'; } else { nextS = Math.max(1, curS - 1); nextP = 'GAP'; }
     }
-    await devCommitSeasonClockChange(nextS, nextP, `${dir >= 0 ? '⏩' : '⏪'} Season ${nextS} (${nextP}) synced live.`);
+    await devCommitSeasonClockChange(nextS, nextP, `${dir >= 0 ? '⏩' : '⏪'} Season ${nextS} (${nextP}) live.`);
 }
 
 async function devShiftSeason(delta) {
     if (!activeAccount || !activeAccount.isDev) return;
     await pullPublicState(true);
     seasonStatusCache = computeSeasonStatus();
-    const curS = seasonStatusCache.seasonNum, curP = seasonStatusCache.phase;
-    const targetS = Math.max(1, curS + delta);
-    if (delta < 0 && curS <= 1 && curP === 'ACTIVE') { showToast('Already at Season 1 (Active).', 'info'); return; }
-    await devCommitSeasonClockChange(targetS, 'ACTIVE', `⏪ Jumped to Season ${targetS} (ACTIVE) across all devices.`);
+    const curS = seasonStatusCache.seasonNum, curP = seasonStatusCache.phase, targetS = Math.max(1, curS + delta);
+    if (delta < 0 && curS <= 1 && curP === 'ACTIVE') { showToast('Already at Season 1.', 'info'); return; }
+    await devCommitSeasonClockChange(targetS, 'ACTIVE', `⏪ Season ${targetS} (ACTIVE) live.`);
 }
 
 async function devSyncNaturalSeasonRollover() {
@@ -4213,9 +4030,15 @@ async function devSyncNaturalSeasonRollover() {
     seasonStateCache.phaseChangedAt = st.phaseStartTs;
     const minKeep = Math.max(1, st.seasonNum - 1);
     const oldKeys = Object.keys(lbSeasonCache).map(Number).filter(s => s > 0 && s < minKeep);
+    const curSeaLb = getSeasonLbFor(st.seasonNum);
     await fbDevAtomicPatch(() => {
         const patch = { 'public/meta/seasonState': { ...seasonStateCache } };
         oldKeys.forEach(sk => { patch[`public/leaderboards/season/${sk}`] = null; });
+        Object.values(rosterCache).forEach(r => {
+            if (!r || !r.pubId || revokedCache[r.pubId]) return;
+            const sEntry = curSeaLb.find(e => e.pubId === r.pubId);
+            patch[`public/roster/${r.pubId}`] = { ...r, seasonNum: st.seasonNum, seasonBest: sEntry ? sEntry.score : 0 };
+        });
         return patch;
     });
     oldKeys.forEach(sk => delete lbSeasonCache[sk]);
@@ -4224,9 +4047,9 @@ async function devSyncNaturalSeasonRollover() {
 async function devResetSeasons() {
     if (!activeAccount || !activeAccount.isDev) return;
     const ok = await askConfirm({
-        title: 'Reset Seasons to Season 1?',
-        body: 'Resets Season timer to Season 1 (Active), wipes seasonal leaderboards & seasonal skins across Firebase.\nAll-Time scores are preserved.',
-        okLabel: 'Reset to S1'
+        title: 'Reset Seasons to S1?',
+        body: 'Resets season timer to Season 1 (Active) & clears seasonal leaderboards.\nAll-Time scores are preserved.',
+        okLabel: 'Reset S1'
     });
     if (!ok) return;
 
@@ -4239,10 +4062,8 @@ async function devResetSeasons() {
 
     const res = await fbDevAtomicPatch(() => {
         activeAccount.opNonce = Math.max(1, (Number(activeAccount.opNonce) || 1) + 1);
-        activeAccount.joinedSeason = 1;
-        activeAccount.joinedPhase = 'ACTIVE';
-        activeAccount.stats.seasonScores = {};
-        activeAccount.seasonalSkins = [];
+        activeAccount.joinedSeason = 1; activeAccount.joinedPhase = 'ACTIVE';
+        activeAccount.stats.seasonScores = {}; activeAccount.seasonalSkins = [];
         activeAccount.seasonResetAckVer = nextSeasonState.seasonResetVer;
         if (activeAccount.seen) { activeAccount.seen.live = ''; activeAccount.seen.res = ''; activeAccount.seen.gap = ''; activeAccount.seen.exp = ''; }
 
@@ -4260,31 +4081,27 @@ async function devResetSeasons() {
     });
 
     if (!res.ok) { showToast('Season reset failed.', 'err'); playSfx('hit'); return; }
-    seasonStateCache = nextSeasonState;
-    lbSeasonCache = {};
+    seasonStateCache = nextSeasonState; lbSeasonCache = {};
     Object.values(rosterCache).forEach(r => { if (r) { r.seasonNum = 1; r.seasonBest = 0; } });
     refreshAllLiveViews(false);
-    showDevFeedback('↺ Seasons reset to Season 1 (Active) live.');
-    showToast('Seasons reset to Season 1.', 'ok'); playSfx('pickup');
+    showDevFeedback('↺ Seasons reset to S1 (Active).'); showToast('Seasons reset to S1.', 'ok'); playSfx('pickup');
 }
 
 async function devResetAllCustomSongs() {
     if (!activeAccount || !activeAccount.isDev) return;
-    const ok = await askConfirm({ title: 'Clear Local Custom Songs?', body: 'Delete all custom uploaded tracks stored on this device?', okLabel: 'Clear Songs' });
+    const ok = await askConfirm({ title: 'Clear Local Tracks?', body: 'Delete all custom songs stored on this device?', okLabel: 'Clear' });
     if (!ok) return;
-    await clearAllLocalSongsStore();
-    renderDevCustomSongsList();
-    showDevFeedback('✓ Local custom songs cleared.'); showToast('Local custom songs cleared.', 'ok'); playSfx('pickup');
+    await clearAllLocalSongsStore(); renderDevCustomSongsList();
+    showDevFeedback('✓ Local tracks cleared.'); showToast('Local tracks cleared.', 'ok'); playSfx('pickup');
 }
 
 async function devResetSpecificScore(pubId) {
     if (!activeAccount || !activeAccount.isDev || !pubId) return;
     const target = rosterCache[pubId];
-    const ok = await askConfirm({ title: 'Reset Specific Score?', body: `Reset Season & All-Time scores for "${target ? target.name : pubId}" in Firebase?`, okLabel: 'Reset Score' });
+    const ok = await askConfirm({ title: 'Reset Score?', body: `Reset Season & All-Time scores for "${target ? target.name : pubId}"?`, okLabel: 'Reset' });
     if (!ok) return;
 
-    const now = Date.now();
-    const prevVer = (resetsCache[pubId] && Number(resetsCache[pubId].ver)) || 0;
+    const now = Date.now(), prevVer = (resetsCache[pubId] && Number(resetsCache[pubId].ver)) || 0;
     const nextResetObj = { ver: prevVer + 1, ts: now };
 
     lbAllCache = lbAllCache.filter(e => e.pubId !== pubId);
@@ -4299,9 +4116,7 @@ async function devResetSpecificScore(pubId) {
             'public/pulse': makePulsePayload('reset_score', pubId, seasonStatusCache.seasonNum)
         };
         Object.keys(lbSeasonCache).forEach(sKey => { patch[`public/leaderboards/season/${sKey}/${pubId}`] = null; });
-        if (target) {
-            patch[`public/roster/${pubId}`] = { ...target, allTimeBest: 0, bestEpoch: 1, seasonBest: 0 };
-        }
+        if (target) patch[`public/roster/${pubId}`] = { ...target, allTimeBest: 0, bestEpoch: 1, seasonBest: 0 };
         if (pubId === activeAccount.pubId) {
             activeAccount.opNonce = Math.max(1, (Number(activeAccount.opNonce) || 1) + 1);
             activeAccount.stats.allTimeBest = 0; activeAccount.stats.bestEpoch = 1;
@@ -4313,18 +4128,16 @@ async function devResetSpecificScore(pubId) {
         return patch;
     });
 
-    if (!res.ok) { showToast('Score reset failed.', 'err'); playSfx('hit'); return; }
-    resetsCache[pubId] = nextResetObj;
-    hofMeta = nextHof;
+    if (!res.ok) { showToast('Reset failed.', 'err'); playSfx('hit'); return; }
+    resetsCache[pubId] = nextResetObj; hofMeta = nextHof;
     if (target) { target.allTimeBest = 0; target.bestEpoch = 1; target.seasonBest = 0; }
     refreshAllLiveViews(false);
-    showDevFeedback(`✓ Score reset live for ${target ? target.name : pubId}.`);
-    showToast('Score reset in Firebase.', 'ok'); playSfx('pickup');
+    showDevFeedback(`✓ Score reset for ${target ? target.name : pubId}.`); showToast('Score reset.', 'ok'); playSfx('pickup');
 }
 
 async function devResetAllScores() {
     if (!activeAccount || !activeAccount.isDev) return;
-    const ok = await askConfirm({ title: 'Reset ALL Scores?', body: 'Wipe ALL Season & All-Time leaderboards and reset Hall of Fame across Firebase?', okLabel: 'Reset All Scores' });
+    const ok = await askConfirm({ title: 'Reset ALL Scores?', body: 'Wipe all Season & All-Time leaderboards and Hall of Fame?', okLabel: 'Reset All' });
     if (!ok) return;
 
     const nextGlobalVer = Math.max(1, globalResetVer) + 1;
@@ -4352,30 +4165,22 @@ async function devResetAllScores() {
         return patch;
     });
 
-    if (!res.ok) { showToast('Reset ALL failed.', 'err'); playSfx('hit'); return; }
-    globalResetVer = nextGlobalVer;
-    lbAllCache = []; lbSeasonCache = {}; resetsCache = {}; hofMeta = nextHof;
+    if (!res.ok) { showToast('Reset failed.', 'err'); playSfx('hit'); return; }
+    globalResetVer = nextGlobalVer; lbAllCache = []; lbSeasonCache = {}; resetsCache = {}; hofMeta = nextHof;
     Object.values(rosterCache).forEach(r => { if (r) { r.allTimeBest = 0; r.bestEpoch = 1; r.seasonBest = 0; } });
     refreshAllLiveViews(false);
-    showDevFeedback('✓ All leaderboards & scores wiped cleanly in Firebase.');
-    showToast('All scores wiped live.', 'ok'); playSfx('pickup');
+    showDevFeedback('✓ All scores wiped.'); showToast('All scores wiped.', 'ok'); playSfx('pickup');
 }
 
 async function deleteAccountByPubId(pubId) {
     if (!activeAccount || !activeAccount.isDev || !pubId || pubId === CANONICAL_DEV_PUB_ID) return;
     const target = rosterCache[pubId];
     if (!target || target.isDev) return;
-    const ok = await askConfirm({
-        title: 'Delete & Revoke Pilot?',
-        body: `Revoke pilot "${target.name}" (${pubId})?\nRemoves them from roster & leaderboards and locks out their account immediately.`,
-        okLabel: 'Revoke & Delete'
-    });
+    const ok = await askConfirm({ title: 'Delete Pilot?', body: `Remove "${target.name}" (${pubId}) and wipe their scores?`, okLabel: 'Delete' });
     if (!ok) return;
 
     const now = Date.now();
-    delete rosterCache[pubId];
-    revokedCache[pubId] = { ts: now };
-    delete resetsCache[pubId];
+    delete rosterCache[pubId]; revokedCache[pubId] = { ts: now }; delete resetsCache[pubId];
     lbAllCache = lbAllCache.filter(e => e.pubId !== pubId);
     Object.keys(lbSeasonCache).forEach(k => { lbSeasonCache[k] = (lbSeasonCache[k] || []).filter(e => e.pubId !== pubId); });
     const nextHof = computeRebuiltHofFromCache(false);
@@ -4394,25 +4199,18 @@ async function deleteAccountByPubId(pubId) {
     });
 
     if (!res.ok) { showToast('Delete failed.', 'err'); playSfx('hit'); await pullPublicState(false); return; }
-    hofMeta = nextHof;
-    refreshAllLiveViews(false);
-    showDevFeedback(`✓ Revoked & removed "${target.name}" live.`);
-    showToast(`Removed "${target.name}" live.`, 'ok'); playSfx('pickup');
+    hofMeta = nextHof; refreshAllLiveViews(false);
+    showDevFeedback(`✓ Removed "${target.name}".`); showToast(`Removed "${target.name}".`, 'ok'); playSfx('pickup');
 }
 
 async function devDeleteAllNonDevAccounts() {
     if (!activeAccount || !activeAccount.isDev) return;
     const victims = Object.values(rosterCache).filter(r => r && !r.isDev && r.pubId !== CANONICAL_DEV_PUB_ID);
-    if (!victims.length) { showDevFeedback('No player accounts to delete.'); showToast('No player accounts exist.'); return; }
-    const ok = await askConfirm({
-        title: 'Delete ALL Player Accounts?',
-        body: `Revoke and remove ALL ${victims.length} non-Dev player account(s) and their scores from Firebase?\nYour Dev account is protected.`,
-        okLabel: `Delete ${victims.length} Accounts`
-    });
+    if (!victims.length) { showDevFeedback('No player accounts.'); showToast('No player accounts exist.'); return; }
+    const ok = await askConfirm({ title: 'Delete ALL Players?', body: `Remove all ${victims.length} player account(s) & scores?\nDev account is protected.`, okLabel: `Delete ${victims.length}` });
     if (!ok) return;
 
-    const now = Date.now();
-    const victimSet = new Set(victims.map(v => v.pubId));
+    const now = Date.now(), victimSet = new Set(victims.map(v => v.pubId));
     victims.forEach(v => { delete rosterCache[v.pubId]; revokedCache[v.pubId] = { ts: now }; delete resetsCache[v.pubId]; });
     lbAllCache = lbAllCache.filter(e => !victimSet.has(e.pubId));
     Object.keys(lbSeasonCache).forEach(k => { lbSeasonCache[k] = (lbSeasonCache[k] || []).filter(e => !victimSet.has(e.pubId)); });
@@ -4434,10 +4232,88 @@ async function devDeleteAllNonDevAccounts() {
     });
 
     if (!res.ok) { showToast('Bulk delete failed.', 'err'); playSfx('hit'); await pullPublicState(false); return; }
-    hofMeta = nextHof;
+    hofMeta = nextHof; refreshAllLiveViews(false);
+    showDevFeedback(`✓ Deleted ${victims.length} players.`); showToast(`Deleted ${victims.length} players.`, 'ok'); playSfx('pickup');
+}
+
+// ONE-CLICK TRUE data.json FACTORY PURGE — Physically wipes ALL accounts, po, leaderboards, tombstones & resets S1 cleanly!
+async function devFactoryPurgeDatabase() {
+    if (!activeAccount || !activeAccount.isDev) return;
+    const ok = await askConfirm({
+        title: '☢️ FACTORY PURGE ENTIRE DB?',
+        body: 'Deletes EVERY player account, login mapping, leaderboard, Hall of Fame record, and tombstone from Firebase, and resets Season 1 to a spotless data.json slate.\n\nOnly your Dev account survives (scores reset to 0).',
+        okLabel: '☢️ PURGE ALL'
+    });
+    if (!ok) return;
+
+    const now = Date.now();
+    const nextGlobalVer = Math.max(1, globalResetVer) + 1;
+    const nextSeasonResetVer = Math.max(1, Number(seasonStateCache.seasonResetVer) || 1) + 1;
+    const nextHofResetVer = Math.max(1, Number(hofMeta.resetVer) || 1) + 1;
+
+    const cleanSeasonState = {
+        originTs: now, devOffsetMs: 0, anchorSeason: 1, anchorPhase: 'ACTIVE',
+        phaseChangedAt: now, seasonVer: 1, seasonResetVer: nextSeasonResetVer
+    };
+    const cleanHof = {
+        champPubId: '', champName: '', champScore: 0, champEpoch: 1,
+        prevChampPubId: '', crownedAt: 0, resetVer: nextHofResetVer
+    };
+
+    const buildCleanDevAccount = () => {
+        activeAccount.opNonce = Math.max(1, (Number(activeAccount.opNonce) || 1) + 1);
+        activeAccount.joinedSeason = 1;
+        activeAccount.joinedPhase = 'ACTIVE';
+        activeAccount.resetAckVer = 0;
+        activeAccount.globalResetAckVer = nextGlobalVer;
+        activeAccount.seasonResetAckVer = nextSeasonResetVer;
+        activeAccount.stats = { allTimeBest: 0, bestEpoch: 1, totalFlashes: 0, totalRuns: 0, completedEpoch250: true, seasonScores: {} };
+        activeAccount.custom = { ...DEV_DEFAULT_CUST };
+        activeAccount.seasonalSkins = [];
+        activeAccount.seen = { live: '', res: '', gap: '', hof: '', exp: '' };
+        return packAccount(activeAccount);
+    };
+
+    const cleanDevRoster = () => ({
+        pubId: CANONICAL_DEV_PUB_ID,
+        name: DEFAULT_DEV_NAME,
+        isDev: true,
+        accent: DEV_DEFAULT_CUST.bodySecondary,
+        createdAt: Number(activeAccount.createdAt) || CANONICAL_SEASON_ORIGIN,
+        allTimeBest: 0, bestEpoch: 1, totalRuns: 0, seasonNum: 1, seasonBest: 0
+    });
+
+    const res = await fbDevAtomicPatch(() => ({
+        'accounts': { [CANONICAL_DEV_UID]: buildCleanDevAccount() },
+        'po': { [CANONICAL_DEV_PUB_ID]: CANONICAL_DEV_UID },
+        'public/roster': { [CANONICAL_DEV_PUB_ID]: cleanDevRoster() },
+        'public/leaderboards': null,
+        'public/revoked': null,
+        'public/resets': null,
+        'public/meta/seasonState': cleanSeasonState,
+        'public/meta/hof': cleanHof,
+        'public/meta/globalResetVer': nextGlobalVer,
+        'public/pulse': makePulsePayload('factory_purge', CANONICAL_DEV_PUB_ID, 1)
+    }));
+
+    if (!res.ok) {
+        showDevFeedback('⚠️ Publish latest v7 database.rules.json to enable full DB purge!');
+        showToast('Publish latest v7 Firebase rules first!', 'err');
+        playSfx('hit');
+        return;
+    }
+
+    // Reset all in-memory & local caches cleanly
+    rosterCache = { [CANONICAL_DEV_PUB_ID]: cleanDevRoster() };
+    lbAllCache = []; lbSeasonCache = {}; revokedCache = {}; resetsCache = {};
+    seasonStateCache = cleanSeasonState; hofMeta = cleanHof; globalResetVer = nextGlobalVer;
+    lastLoggedOutUid = ''; lastLoggedOutPreview = null; lsRemove(LS_LAST_OUT_UID);
+    knownNotifiedUnreadSigs.clear(); hasInitializedInboxAlerts = false;
     refreshAllLiveViews(false);
-    showDevFeedback(`✓ Revoked & removed ${victims.length} player accounts in Firebase.`);
-    showToast(`Deleted ${victims.length} player accounts.`, 'ok'); playSfx('pickup');
+    buildGarageUI();
+    showDevFeedback('☢️ Full Firebase DB purged cleanly to fresh Season 1.');
+    showToast('☢️ Database purged cleanly!', 'ok');
+    playSfx('pickup');
 }
 
 function renderDevAccountsList() {
@@ -4446,12 +4322,14 @@ function renderDevAccountsList() {
     const all = Object.values(rosterCache).filter(r => r && r.pubId && !revokedCache[r.pubId]);
     all.sort((a, b) => (b.isDev ? 1 : 0) - (a.isDev ? 1 : 0) || (b.allTimeBest || 0) - (a.allTimeBest || 0));
     setTextCached('devAccCountBadge', String(all.length));
-    const st = seasonStatusCache;
+    const st = seasonStatusCache, curSeaLb = getSeasonLbFor(st.seasonNum);
     const filtered = q ? all.filter(a => (a.name || '').toLowerCase().includes(q) || (a.pubId || '').toLowerCase().includes(q)) : all;
     if (!filtered.length) { el.innerHTML = '<div style="padding:8px;text-align:center;color:var(--text-dim);font-size:10px;">No matching pilots.</div>'; return; }
     el.innerHTML = filtered.map(a => {
-        const sScore = (a.seasonNum === st.seasonNum ? (a.seasonBest || 0) : 0), aScore = a.allTimeBest || 0;
-        return `<div class="recessed-well" style="padding:6px 8px;display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;"><div style="min-width:0;flex:1;"><div class="row-wrap" style="gap:5px;"><span style="width:7px;height:7px;border-radius:50%;background:${escapeHtml(a.accent || '#38bdf8')};"></span><strong style="font-size:11px;color:#fff;">${escapeHtml(a.name)}</strong>${a.isDev ? '<span class="badge badge-cyan mono" style="font-size:8px;">DEV</span>' : ''}<span class="badge mono" style="font-size:8.5px;">${escapeHtml(a.pubId)}</span><button type="button" class="btn btn-xs" style="padding:1px 5px;font-size:9px;" onclick="copyPubIdDirect('${escapeHtml(a.pubId)}')">📋</button></div><div class="mono" style="font-size:9px;color:var(--text-dim);margin-top:2px;">All: <span style="color:#34d399;">${aScore.toLocaleString()}</span> &bull; S${st.seasonNum}: <span style="color:#fcd34d;">${sScore.toLocaleString()}</span> &bull; Runs: ${a.totalRuns || 0}</div></div><div class="row" style="gap:4px;flex-shrink:0;"><button type="button" class="btn btn-xs btn-amber" onclick="devResetSpecificScore('${escapeHtml(a.pubId)}')">Reset Score</button>${a.isDev ? '' : `<button type="button" class="btn btn-xs btn-danger" onclick="deleteAccountByPubId('${escapeHtml(a.pubId)}')">Del</button>`}</div></div>`;
+        const lbEntry = curSeaLb.find(e => e.pubId === a.pubId);
+        const sScore = lbEntry ? lbEntry.score : (a.seasonNum === st.seasonNum ? (a.seasonBest || 0) : 0);
+        const aScore = a.allTimeBest || 0;
+        return `<div class="recessed-well" style="padding:6px 8px;display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;"><div style="min-width:0;flex:1;"><div class="row-wrap" style="gap:5px;"><span style="width:7px;height:7px;border-radius:50%;background:${escapeHtml(a.accent || '#38bdf8')};"></span><strong style="font-size:11px;color:#fff;">${escapeHtml(a.name)}</strong>${a.isDev ? '<span class="badge badge-cyan mono" style="font-size:8px;">DEV</span>' : ''}<span class="badge mono" style="font-size:8.5px;">${escapeHtml(a.pubId)}</span><button type="button" class="btn btn-xs" style="padding:1px 5px;font-size:9px;" onclick="copyPubIdDirect('${escapeHtml(a.pubId)}')">📋</button></div><div class="mono" style="font-size:9px;color:var(--text-dim);margin-top:2px;">All: <span style="color:#34d399;">${aScore.toLocaleString()}</span> &bull; S${st.seasonNum}: <span style="color:#fcd34d;">${sScore.toLocaleString()}</span> &bull; Runs: ${a.totalRuns || 0}</div></div><div class="row" style="gap:4px;flex-shrink:0;"><button type="button" class="btn btn-xs btn-amber" onclick="devResetSpecificScore('${escapeHtml(a.pubId)}')">Reset</button>${a.isDev ? '' : `<button type="button" class="btn btn-xs btn-danger" onclick="deleteAccountByPubId('${escapeHtml(a.pubId)}')">Del</button>`}</div></div>`;
     }).join('');
 }
 
@@ -4489,11 +4367,10 @@ function startGameSession(startEp = 1) {
         empWaveRadius: 0, empFlashAlpha: 0, screenShake: 0,
         ep250WarnTriggered: ep > 250, ep250WarnTimer: 0, hazards: [], pickups: [], FloatingTexts: [], empFX: []
     });
-    spawnAccum = 0; pickupAccum = 0;
-    nextMenuNoteT = 0; nextGameNoteT = 0;
+    spawnAccum = 0; pickupAccum = 0; nextMenuNoteT = 0; nextGameNoteT = 0;
     syncBiomeForEpoch(true);
-    if (ep === 249 || ep === 250) triggerEpoch250Warning();
-    else { syncEpoch250Banners(); spawnFloat('⚡ OVERDRIVE ENGAGED', '#00f5d4', -45); }
+    if (ep === 249) triggerEpoch250Warning();
+    else if (ep !== 250) { syncEpoch250Banners(); spawnFloat('⚡ OVERDRIVE ENGAGED', '#00f5d4', -45); }
     syncExternalTracks(); updateEnginePitch(); updateEqVisuals(true); updateHudDOM(true); renderMiniRadar(); syncCursorVisibility();
 }
 
@@ -4519,8 +4396,7 @@ function cleanupAllResources() {
 function exitGamePortal() {
     if (!activeAccount) { showToast('Sign in or create an account first.', 'err'); return; }
     isPortalExiting = true; gameState.running = false; gameState.paused = true;
-    cleanupAllResources();
-    silenceAllAudio();
+    cleanupAllResources(); silenceAllAudio();
     if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(() => {});
     try { window.open('', '_self', ''); window.close(); } catch (e) {}
     setTimeout(() => { document.body.innerHTML = '<div style="position:fixed;inset:0;background:#05070b;color:#94a3b8;display:flex;align-items:center;justify-content:center;font-family:monospace;">SESSION CLOSED</div>'; }, 80);
@@ -4576,8 +4452,7 @@ function enterFromBootSplash() {
     const actx = ensureAudioEngine();
     nextMenuNoteT = 0;
     if (actx && actx.state === 'running') tickMusicScheduler();
-    playSfx('pickup');
-    syncCursorVisibility();
+    playSfx('pickup'); syncCursorVisibility();
 }
 
 ['pointerdown', 'click'].forEach(evt => document.getElementById('startModal').addEventListener(evt, e => { if (performance.now() < mainMenuSplashGuardUntil) { e.preventDefault(); e.stopPropagation(); } }, true));
@@ -4586,8 +4461,7 @@ document.getElementById('bootEnterBtn').addEventListener('click', e => { e.stopP
 
 canvas.addEventListener('pointerdown', e => {
     if (e.isTrusted) hasTrustedGesture = true;
-    if (!gameState.running || gameState.paused) return;
-    if (!isMobileHardware) return;
+    if (!gameState.running || gameState.paused || !isMobileHardware) return;
     const now = performance.now(), dtTap = now - lastTapTs;
     if (globalSettings.controls.doubleTapNitro && dtTap > 40 && dtTap < 260) {
         setBoosting(true); if (dtBoostTimer) clearTimeout(dtBoostTimer); dtBoostTimer = setTimeout(() => setBoosting(false), 1100);
@@ -4710,9 +4584,7 @@ document.addEventListener('visibilitychange', () => {
         if (gameState.running && !gameState.paused) openSettingsModal('game');
         silenceAllAudio();
     } else {
-        resizeGameCanvas();
-        resumeAudioForeground();
-        pullPublicState(true);
+        resizeGameCanvas(); resumeAudioForeground(); pullPublicState(true);
     }
 });
 
@@ -4734,7 +4606,7 @@ Object.assign(window, {
     applyGraphicsPreset, updateGfxResolution, updateGfxDrawSlices, updateGfxParticles, toggleGfxOption, setVisualFilter, resetGraphicsSettingsOnly, clearLocalDeviceCache,
     toggleDevGodMode, devRefillAllSystems, devStartAtCustomEpoch,
     devShiftSeason, devStepSeasonPhase, devResetSeasons, devResetAllCustomSongs,
-    devResetSpecificScore, devResetAllScores, devDeleteAllNonDevAccounts, renderDevAccountsList,
+    devResetSpecificScore, devResetAllScores, devDeleteAllNonDevAccounts, devFactoryPurgeDatabase, renderDevAccountsList,
     steerLane, setBoosting, setBraking, triggerNeuralEmp
 });
 
@@ -4756,7 +4628,6 @@ async function bootEngine() {
     renderMiniRadar();
     startMusicScheduler();
 
-    // Hydrate fast public tree + saved private account (if any) in parallel!
     const savedUid = lsGet(LS_ACTIVE_UID, '');
     const reqs = [fbRequest('/public', 'GET', null, 6000)];
     const hasSavedUid = /^\d{17}$/.test(savedUid);
@@ -4766,12 +4637,8 @@ async function bootEngine() {
     }
 
     const [pubRes, accRes, daRes] = await Promise.all(reqs);
-    if (pubRes && pubRes.ok) {
-        hydratePublicSnapshot(pubRes.data || {});
-        setRealtimeStatusUI('live');
-    } else {
-        setRealtimeStatusUI('offline');
-    }
+    if (pubRes && pubRes.ok) { hydratePublicSnapshot(pubRes.data || {}); setRealtimeStatusUI('live'); }
+    else setRealtimeStatusUI('offline');
 
     if (daRes && daRes.ok && typeof daRes.data === 'number') devNonce = Math.max(devNonce, daRes.data);
 
@@ -4829,4 +4696,3 @@ function mainLoop(now) {
 requestAnimationFrame(mainLoop);
 
 })();
-
