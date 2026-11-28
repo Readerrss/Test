@@ -334,6 +334,17 @@ body.is-pc .hardware-panel { backdrop-filter: blur(10px); }
 .pilot-name-lg { font-size: clamp(12px, 1.55vmin, 15px); color: #fff; }
 .prev-acc-card { border-color: #2b364d; }
 .prev-acc-label { font-size: 8.5px; color: var(--text-dim); letter-spacing: 0.1em; margin-bottom: 4px; }
+.new-uid-banner {
+    margin-top: 9px;
+    padding: 8px 10px;
+    background: rgba(6, 78, 59, 0.25);
+    border-color: rgba(16, 185, 129, 0.50);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+}
 .auth-feedback { margin-top: 7px; font-size: 10.5px; padding: 5px 9px; border-radius: 7px; }
 .menu-lock-hint {
     padding: 8px 11px;
@@ -536,8 +547,24 @@ header.hud-header {
 .hud-pill { pointer-events: auto; display: flex; align-items: center; gap: clamp(3.5px, 0.75vmin, 7px); padding: clamp(3px, 0.6vmin, 4.5px) clamp(5px, 1vmin, 10px); border-radius: 11px; min-width: 0; }
 .hud-center-pill { font-size: clamp(9.5px, 1.1vmin, 10.5px); flex-shrink: 1; }
 .hud-chip { background: var(--surface-well); border: 1px solid #1b202b; padding: 2px clamp(4px, 0.7vmin, 6px); border-radius: 6px; font-size: clamp(9px, 1.1vmin, 11px); white-space: nowrap; }
+.epoch-chip { display: flex; flex-direction: column; gap: 2px; padding: 2px 6px; }
+.epoch-prog-track { width: 100%; min-width: 34px; height: 2.5px; background: #162033; border-radius: 999px; overflow: hidden; }
+.epoch-prog-fill { height: 100%; background: linear-gradient(90deg, #38bdf8, #00f5d4); transition: width 0.1s linear; }
+
 .hull-track { width: clamp(28px, 4.5vw, 52px); height: 6px; background: #1a202c; border-radius: 999px; overflow: hidden; }
 .hull-fill { height: 100%; background: #34d399; transition: width 0.12s ease, background 0.18s ease; }
+
+@keyframes hullDangerPulse {
+    0%, 100% { border-color: rgba(239, 68, 68, 0.85); box-shadow: 0 0 10px rgba(239, 68, 68, 0.45); }
+    50% { border-color: #1b202b; box-shadow: none; }
+}
+.hull-low-alert { animation: hullDangerPulse 0.75s ease-in-out infinite; }
+
+@keyframes empReadyGlow {
+    0%, 100% { filter: drop-shadow(0 0 6px rgba(56, 189, 248, 0.75)); }
+    50% { filter: drop-shadow(0 0 1px rgba(56, 189, 248, 0.15)); }
+}
+.emp-ready-pulse { animation: empReadyGlow 1.1s ease-in-out infinite; }
 
 .hud-left-dock { position: absolute; top: clamp(38px, 7.2%, 54px); left: max(7px, env(safe-area-inset-left)); z-index: 20; display: flex; flex-direction: column; gap: 5px; pointer-events: none; }
 .radar-panel { width: clamp(72px, 10.5vmin, 98px); padding: 5px; border-radius: 12px; display: flex; flex-direction: column; align-items: center; gap: 3px; }
@@ -627,12 +654,33 @@ footer.hud-footer {
 .truncate { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .hidden { display: none !important; }
 
-/* Static Inbox Slots */
-.mail-item { background: #0d111a; border: 1px solid #1f2636; border-radius: 10px; padding: 10px 12px; cursor: pointer; transition: border-color 0.12s ease, opacity 0.15s ease; }
+/* Google Messages-Style Comms Inbox Stream */
+.inbox-stream {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+.mail-item {
+    background: #0d111a;
+    border: 1px solid #1f2636;
+    border-radius: 11px;
+    padding: 10px 12px;
+    cursor: pointer;
+    transition: border-color 0.14s ease, opacity 0.15s ease, transform 0.12s ease, background 0.14s ease;
+}
 .mail-item:hover { border-color: #38bdf8; }
-.mail-item.unread { border-left: 3px solid #38bdf8; background: #101726; }
-.mail-item.alert-overtaken { border-left: 3px solid #ef4444; background: rgba(45, 10, 18, 0.72); border-color: rgba(239, 68, 68, 0.45); }
-.mail-item.is-seen { opacity: 0.72; border-left: 3px solid #334155; }
+.mail-item.unread {
+    border-left: 3.5px solid #38bdf8;
+    background: linear-gradient(90deg, rgba(56, 189, 248, 0.08) 0%, #101726 42%);
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35);
+}
+.mail-item.alert-overtaken {
+    border-left: 3.5px solid #ef4444;
+    background: linear-gradient(90deg, rgba(239, 68, 68, 0.14) 0%, rgba(45, 10, 18, 0.72) 55%);
+    border-color: rgba(239, 68, 68, 0.45);
+}
+.mail-item.is-seen { opacity: 0.74; border-left: 3px solid #334155; }
+.mail-time { font-size: 9px; color: var(--text-dim); font-weight: 600; }
 .mail-body { margin-top: 6px; display: flex; flex-direction: column; gap: 4px; font-size: 11.5px; color: #cbd5e1; line-height: 1.42; }
 .mail-kv { display: flex; flex-wrap: wrap; gap: 5px; align-items: baseline; }
 .mail-k { font-size: 9.5px; font-weight: 700; color: #7dd3fc; letter-spacing: 0.04em; }
