@@ -7,8 +7,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cinzel+Decorative:wght@700&family=DM+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=5">
-<script src="script.js?v=5" defer></script>
+<link rel="stylesheet" href="style.css?v=6">
+<script src="script.js?v=6" defer></script>
 </head>
 <body class="is-pc">
 <div id="gameViewportWrapper">
@@ -25,13 +25,13 @@
         </div>
     </div>
     <div id="singularityBanner" class="hud-collapsible">
-        <div class="singularity-pill mono">🌌 EPOCH 250 SINGULARITY &mdash; VOID MAX (800M)</div>
+        <div id="singularityDistText" class="singularity-pill mono">🌌 EPOCH 250 SINGULARITY &mdash; 800M REMAINING</div>
     </div>
 
     <!-- Boot Splash -->
     <div id="bootSplashModal" class="modal-backdrop boot-backdrop" style="display:flex;z-index:95;">
         <div class="hardware-panel modal-card boot-card">
-            <div class="row-center"><span class="badge badge-emerald mono">⚡ SYSTEM READY</span></div>
+            <div class="row-center"><span class="badge badge-emerald mono">⚡ SYSTEM READY // SECURE LINK</span></div>
             <h1 class="title-cinzel boot-title">ROADSENSE: OVERDRIVE</h1>
             <p class="mono boot-hint">NEURAL HIGHWAY OVERDRIVE</p>
             <button type="button" id="bootEnterBtn" class="btn btn-launch boot-enter-btn">▶ ENTER OVERDRIVE</button>
@@ -47,7 +47,7 @@
                     <h1 class="title-cinzel truncate menu-brand-title">ROADSENSE: OVERDRIVE</h1>
                 </div>
                 <div class="row-wrap" style="flex-shrink:0;justify-content:flex-end;">
-                    <span id="rtSyncStatusBadge" class="badge badge-amber mono" title="Real-time Firebase database status">🟡 SYNC</span>
+                    <span id="rtSyncStatusBadge" class="badge badge-amber mono" title="Zero-Trust Real-time Firebase DB">🟡 SYNC</span>
                     <span id="menuSeasonPill" class="badge badge-amber mono">🏆 S1 &bull; 3d 00h</span>
                 </div>
             </div>
@@ -76,6 +76,17 @@
                                 <div class="row-wrap">
                                     <button type="button" class="btn btn-xs" onclick="openSettingsModal('profile')">👤 Profile</button>
                                     <button type="button" class="btn btn-xs btn-danger" onclick="logoutActiveAccount()">⏻ Logout</button>
+                                </div>
+                            </div>
+
+                            <!-- New Account Save-UID Reminder -->
+                            <div id="menuNewUidBanner" class="recessed-well hidden new-uid-banner">
+                                <div class="mono" style="font-size:9.5px;color:#6ee7b7;line-height:1.38;">
+                                    🔑 <strong>SAVE YOUR 17-DIGIT UID!</strong> Your UID is your only private login key across devices.
+                                </div>
+                                <div class="row" style="gap:5px;flex-shrink:0;">
+                                    <button type="button" id="menuNewUidCopyBtn" class="btn btn-xs btn-emerald active" onclick="copyCurrentAccountUid('menuNewUidCopyBtn')">📋 Copy UID</button>
+                                    <button type="button" class="btn btn-xs" onclick="dismissNewUidBanner()">✓ Saved</button>
                                 </div>
                             </div>
                         </div>
@@ -179,7 +190,10 @@
     <!-- GAME OVER -->
     <div id="gameOverModal" class="modal-backdrop" style="z-index:55;">
         <div class="hardware-panel modal-card gameover-card">
-            <div class="row-center"><span class="badge badge-red mono">💥 HULL 0%</span></div>
+            <div class="row-center" style="gap:6px;">
+                <span class="badge badge-red mono">💥 HULL 0%</span>
+                <span id="gameOverNewRecordBadge" class="badge badge-amber mono hidden">👑 NEW RECORD!</span>
+            </div>
             <h2 class="title-cinzel" style="font-size:clamp(15px,3vmin,20px);color:#fff;">RUN COMPLETE</h2>
             <div id="gameOverSeasonNote" class="mono" style="font-size:10px;color:var(--text-muted);"></div>
             <div class="grid-2 mono" style="text-align:left;">
@@ -197,33 +211,39 @@
         </div>
     </div>
 
-    <!-- STATIC CONDITIONAL INBOX (5 Auto-Updating Slots, Zero Delete, Zero Expiry, Auto-Hide on Read/Claim) -->
+    <!-- GOOGLE MESSAGES-STYLE SMART COMMS INBOX (5 Static Conditional Slots, Zero DB Bloat, Zero Delete, Zero Expiry) -->
     <div id="inboxModal" class="modal-backdrop" style="z-index:72;">
-        <div class="hardware-panel modal-card" style="max-width:650px;">
+        <div class="hardware-panel modal-card" style="max-width:660px;">
             <div class="modal-header">
                 <div class="row-wrap" style="gap:6px;">
-                    <h2 style="font-size:13px;font-weight:800;letter-spacing:0.04em;">📬 INBOX</h2>
-                    <span id="inboxUnreadCountBadge" class="badge badge-sky mono">0 Active</span>
+                    <h2 style="font-size:13px;font-weight:800;letter-spacing:0.04em;">📬 COMMS INBOX</h2>
+                    <span id="inboxUnreadCountBadge" class="badge badge-sky mono">0 New</span>
                 </div>
                 <div class="row-wrap">
-                    <button type="button" id="inboxShowReadBtn" class="btn btn-xs" onclick="toggleInboxShowRead()">👁 Show Read</button>
                     <button type="button" id="inboxMarkAllBtn" class="btn btn-xs btn-sky" onclick="markAllInboxRead()">✓ Read All</button>
                     <button type="button" class="btn btn-sm" onclick="closeInboxModal()">← Back</button>
                 </div>
             </div>
-            <div class="modal-body modal-scroll stack-xs">
-                <div id="inboxEmptyState" class="recessed-well hidden" style="padding:26px;text-align:center;color:var(--text-muted);">
-                    ✨ All caught up — season alerts, Top 5 rewards &amp; #1 Hall of Fame crown notices appear automatically here.
+            <div class="tab-bar" style="padding:6px 12px;">
+                <button type="button" id="inboxTabNew" class="tab-btn active" onclick="switchInboxTab('new')">📥 New / Unread</button>
+                <button type="button" id="inboxTabAll" class="tab-btn" onclick="switchInboxTab('all')">🗂️ All / Archive</button>
+            </div>
+            <div id="inboxSlotsContainer" class="modal-body modal-scroll inbox-stream">
+                <div id="inboxEmptyState" class="recessed-well hidden" style="padding:28px 18px;text-align:center;color:var(--text-muted);order:99;">
+                    ✨ All caught up — new season alerts, Top 5 rewards &amp; live Hall of Fame updates arrive here automatically.
                 </div>
 
                 <!-- STATIC SLOT 1: SEASON RESULTS & TOP 5 REWARD CLAIM -->
                 <div id="mailSlot_seasonResults" class="mail-item unread hidden" onclick="acknowledgeStaticSlot('seasonResults')">
-                    <div class="row-between" style="gap:6px;">
+                    <div class="row-between" style="gap:6px;flex-wrap:wrap;">
                         <div class="row-wrap" style="gap:5px;min-width:0;">
                             <span class="badge badge-amber mono" style="font-size:8px;">🏆 SEASON RESULTS</span>
                             <strong id="slotResTitle" style="font-size:12px;color:#fff;">Season Results</strong>
                         </div>
-                        <span id="slotResStateBadge" class="badge badge-sky mono" style="font-size:8px;">NEW</span>
+                        <div class="row" style="gap:5px;">
+                            <span id="slotResTime" class="mono mail-time">Just now</span>
+                            <span id="slotResStateBadge" class="badge badge-sky mono" style="font-size:8px;">NEW</span>
+                        </div>
                     </div>
                     <div class="mail-body">
                         <div class="mail-kv"><span class="mono mail-k">SEASON #1 CHAMPION:</span><span id="slotResChamp" class="mail-v">-</span></div>
@@ -239,28 +259,34 @@
 
                 <!-- STATIC SLOT 2: OFF-SEASON GAP INTERMISSION -->
                 <div id="mailSlot_seasonGap" class="mail-item unread hidden" onclick="acknowledgeStaticSlot('seasonGap')">
-                    <div class="row-between" style="gap:6px;">
+                    <div class="row-between" style="gap:6px;flex-wrap:wrap;">
                         <div class="row-wrap" style="gap:5px;min-width:0;">
                             <span class="badge badge-sky mono" style="font-size:8px;">⏳ OFF-SEASON GAP</span>
                             <strong id="slotGapTitle" style="font-size:12px;color:#fff;">Off-Season Intermission</strong>
                         </div>
-                        <span id="slotGapStateBadge" class="badge badge-sky mono" style="font-size:8px;">TAP TO READ</span>
+                        <div class="row" style="gap:5px;">
+                            <span id="slotGapTime" class="mono mail-time">Live</span>
+                            <span id="slotGapStateBadge" class="badge badge-sky mono" style="font-size:8px;">NEW</span>
+                        </div>
                     </div>
                     <div class="mail-body">
                         <div class="mail-kv"><span class="mono mail-k">TIME UNTIL NEXT SEASON:</span><span id="slotGapTimer" class="mail-v">-</span></div>
                         <div class="mail-kv"><span class="mono mail-k">NEXT TOP 5 REWARD:</span><span id="slotGapNextReward" class="mail-v">-</span></div>
-                        <div class="mail-kv"><span class="mono mail-k">ALL-TIME HALL OF FAME:</span><span class="mail-v">Active during gap — runs still count toward #1 All-Time Void Prismatic FX</span></div>
+                        <div class="mail-kv"><span class="mono mail-k">ALL-TIME HALL OF FAME:</span><span class="mail-v">Active during gap &mdash; runs still count toward #1 All-Time Void Prismatic FX</span></div>
                     </div>
                 </div>
 
                 <!-- STATIC SLOT 3: CURRENT SEASON START / LIVE -->
                 <div id="mailSlot_seasonLive" class="mail-item unread hidden" onclick="acknowledgeStaticSlot('seasonLive')">
-                    <div class="row-between" style="gap:6px;">
+                    <div class="row-between" style="gap:6px;flex-wrap:wrap;">
                         <div class="row-wrap" style="gap:5px;min-width:0;">
                             <span class="badge badge-emerald mono" style="font-size:8px;">🔥 SEASON LIVE</span>
                             <strong id="slotLiveTitle" style="font-size:12px;color:#fff;">Season 1 Live</strong>
                         </div>
-                        <span id="slotLiveStateBadge" class="badge badge-sky mono" style="font-size:8px;">TAP TO READ</span>
+                        <div class="row" style="gap:5px;">
+                            <span id="slotLiveTime" class="mono mail-time">Live</span>
+                            <span id="slotLiveStateBadge" class="badge badge-sky mono" style="font-size:8px;">NEW</span>
+                        </div>
                     </div>
                     <div class="mail-body">
                         <div class="mail-kv"><span class="mono mail-k">WINDOW:</span><span id="slotLiveStatus" class="mail-v">-</span></div>
@@ -270,14 +296,17 @@
                     </div>
                 </div>
 
-                <!-- STATIC SLOT 4: HALL OF FAME ALL-TIME #1 VOID CROWN (CLAIMED / REPLACED / GLOBAL) -->
+                <!-- STATIC SLOT 4: HALL OF FAME ALL-TIME #1 VOID CROWN (CLAIMED / REPLACED / LIVE) -->
                 <div id="mailSlot_hofCrown" class="mail-item unread hidden" onclick="acknowledgeStaticSlot('hofCrown')">
-                    <div class="row-between" style="gap:6px;">
+                    <div class="row-between" style="gap:6px;flex-wrap:wrap;">
                         <div class="row-wrap" style="gap:5px;min-width:0;">
                             <span id="slotHofKindBadge" class="badge badge-violet mono" style="font-size:8px;">👑 HALL OF FAME</span>
                             <strong id="slotHofTitle" style="font-size:12px;color:#fff;">All-Time #1 Crown</strong>
                         </div>
-                        <span id="slotHofStateBadge" class="badge badge-sky mono" style="font-size:8px;">TAP TO READ</span>
+                        <div class="row" style="gap:5px;">
+                            <span id="slotHofTime" class="mono mail-time">-</span>
+                            <span id="slotHofStateBadge" class="badge badge-sky mono" style="font-size:8px;">NEW</span>
+                        </div>
                     </div>
                     <div class="mail-body">
                         <div class="mail-kv"><span class="mono mail-k">ALL-TIME #1 CHAMPION:</span><span id="slotHofChamp" class="mail-v">-</span></div>
@@ -291,12 +320,15 @@
 
                 <!-- STATIC SLOT 5: SEASONAL SKIN EXPIRED NOTICE -->
                 <div id="mailSlot_skinExpired" class="mail-item unread hidden" onclick="acknowledgeStaticSlot('skinExpired')">
-                    <div class="row-between" style="gap:6px;">
+                    <div class="row-between" style="gap:6px;flex-wrap:wrap;">
                         <div class="row-wrap" style="gap:5px;min-width:0;">
                             <span class="badge badge-red mono" style="font-size:8px;">⌛ SKIN EXPIRED</span>
                             <strong id="slotExpTitle" style="font-size:12px;color:#fff;">Seasonal Skin Ended</strong>
                         </div>
-                        <span id="slotExpStateBadge" class="badge badge-sky mono" style="font-size:8px;">TAP TO READ</span>
+                        <div class="row" style="gap:5px;">
+                            <span id="slotExpTime" class="mono mail-time">-</span>
+                            <span id="slotExpStateBadge" class="badge badge-sky mono" style="font-size:8px;">NEW</span>
+                        </div>
                     </div>
                     <div class="mail-body">
                         <div class="mail-kv"><span class="mono mail-k">EXPIRED REWARD:</span><span id="slotExpDesc" class="mail-v">-</span></div>
@@ -328,7 +360,7 @@
         </div>
     </div>
 
-    <!-- PAUSE / SETTINGS HUB (Mail Notification Button Removed) -->
+    <!-- PAUSE / SETTINGS HUB -->
     <div id="pauseSettingsModal" class="modal-backdrop" style="z-index:65;">
         <div class="hardware-panel modal-card" style="max-width:780px;">
             <div class="modal-header">
@@ -457,7 +489,7 @@
                     </div>
                 </div>
 
-                <!-- PROFILE (Name & ID permanently locked) -->
+                <!-- PROFILE (Name & ID permanently locked by DB rules) -->
                 <div id="setTab_profile" class="stack-sm hidden">
                     <div class="recessed-well stack-sm" style="padding:11px 13px;">
                         <div class="row-between" style="flex-wrap:wrap;">
@@ -473,14 +505,15 @@
                         <div class="recessed-well" style="padding:9px 11px;background:#07090e;border-color:rgba(56,189,248,0.32);">
                             <div class="row-between" style="flex-wrap:wrap;gap:6px;">
                                 <div>
-                                    <div class="mono" style="font-size:9px;color:#7dd3fc;font-weight:700;">🔑 UNIQUE 17-DIGIT UID</div>
+                                    <div class="mono" style="font-size:9px;color:#7dd3fc;font-weight:700;">🔑 PRIVATE 17-DIGIT LOGIN UID (NEVER SHARED)</div>
                                     <button type="button" id="profUidRevealBtn" class="reveal-pill" style="margin-top:5px;font-size:13px;padding:4px 10px;" onclick="toggleRevealField('profUid')">•••• •••• •••• ••••• 👁</button>
                                 </div>
                                 <button type="button" id="copyUidBtn" class="btn btn-xs btn-emerald hidden" onclick="copyCurrentAccountUid('copyUidBtn')">📋 Copy UID</button>
                             </div>
                         </div>
 
-                        <div class="grid-3 mono">
+                        <div class="grid-4 mono">
+                            <div class="recessed-well" style="padding:7px 9px;"><div style="font-size:8.5px;color:var(--text-dim);">🪪 PUBLIC ID</div><div id="profPubIdDisplay" class="truncate" style="font-size:10px;color:#7dd3fc;margin-top:2px;">-</div></div>
                             <div class="recessed-well" style="padding:7px 9px;"><div style="font-size:8.5px;color:var(--text-dim);">📅 CREATED</div><div id="profCreatedDisplay" style="font-size:11px;margin-top:2px;">-</div></div>
                             <div class="recessed-well" style="padding:7px 9px;"><div style="font-size:8.5px;color:var(--text-dim);">✨ ACTIVE SKINS</div><div id="profRewardsDisplay" class="truncate" style="font-size:11px;color:#fcd34d;margin-top:2px;">None</div></div>
                             <div class="recessed-well" style="padding:7px 9px;"><div style="font-size:8.5px;color:var(--text-dim);">🏁 RUNS</div><div id="profRunsDisplay" style="font-size:11px;color:#34d399;margin-top:2px;">0</div></div>
@@ -578,9 +611,12 @@
 
                 <!-- GRAPHICS -->
                 <div id="setTab_graphics" class="stack-sm hidden">
-                    <div class="row-between">
+                    <div class="row-between" style="flex-wrap:wrap;">
                         <span class="mono" style="font-size:10px;color:#34d399;font-weight:700;">🖥️ GRAPHICS &amp; OPTICS</span>
-                        <button type="button" class="btn btn-xs btn-sky" onclick="resetGraphicsSettingsOnly()">↺ Reset</button>
+                        <div class="row-wrap">
+                            <button type="button" class="btn btn-xs" onclick="clearLocalDeviceCache()">🧹 Clear Local Cache</button>
+                            <button type="button" class="btn btn-xs btn-sky" onclick="resetGraphicsSettingsOnly()">↺ Reset</button>
+                        </div>
                     </div>
                     <div class="recessed-well stack-xs" style="padding:9px 11px;">
                         <div class="row-between">
@@ -615,11 +651,11 @@
                     </div>
                 </div>
 
-                <!-- DEV CONSOLE (Pure Firebase, Zero Broadcast/Mail Bloat) -->
+                <!-- DEV CONSOLE (Zero-Trust Atomic Firebase Admin) -->
                 <div id="setTab_dev" class="stack-sm hidden">
                     <div class="recessed-well stack-sm" style="padding:11px;border-color:rgba(0,245,212,0.4);">
                         <div class="row-between" style="border-bottom:1px solid #1b202b;padding-bottom:7px;flex-wrap:wrap;">
-                            <span class="mono" style="font-size:11px;font-weight:800;color:#67e8f9;">🛠️ DEV CONSOLE // FIREBASE RTDB</span>
+                            <span class="mono" style="font-size:11px;font-weight:800;color:#67e8f9;">🛠️ DEV CONSOLE // ZERO-TRUST RTDB</span>
                             <div class="row-wrap">
                                 <span id="devRtBadge" class="badge badge-amber mono">🟡 SYNC</span>
                                 <button type="button" class="btn btn-xs btn-sky" onclick="forceManualCloudSync()">↻ Sync Now</button>
@@ -638,7 +674,7 @@
                         <!-- SEASON ENGINE -->
                         <div class="recessed-well stack-xs" style="padding:8px 9px;">
                             <div class="row-between" style="flex-wrap:wrap;gap:6px;">
-                                <span class="mono" style="font-size:10px;font-weight:700;color:#fcd34d;">🏆 SEASON ENGINE (PURE FIREBASE)</span>
+                                <span class="mono" style="font-size:10px;font-weight:700;color:#fcd34d;">🏆 SEASON ENGINE (ATOMIC FIREBASE)</span>
                                 <span id="devSeasonStateLabel" class="badge badge-amber mono">S1 &bull; ACTIVE</span>
                             </div>
                             <div class="grid-4">
@@ -657,14 +693,14 @@
                         <div class="recessed-well stack-xs" style="padding:8px 9px;">
                             <div class="row-between" style="flex-wrap:wrap;gap:6px;">
                                 <div class="row">
-                                    <span class="mono" style="font-size:10px;font-weight:700;color:#cbd5e1;">👥 ACCOUNTS &amp; SCORES</span>
+                                    <span class="mono" style="font-size:10px;font-weight:700;color:#cbd5e1;">👥 PUBLIC PILOT ROSTER</span>
                                     <span id="devAccCountBadge" class="badge mono">0</span>
                                 </div>
                                 <div class="row-wrap">
-                                    <input type="text" id="devAccSearchInput" placeholder="Filter name / ID / UID" style="width:145px;padding:3px 7px;font-size:10px;" oninput="renderDevAccountsList()">
-                                    <button type="button" id="devRevealAllIdsBtn" class="btn btn-xs" onclick="toggleDevRevealAllIds()">👁 Show All IDs</button>
+                                    <input type="text" id="devAccSearchInput" placeholder="Filter name or pubId" style="width:155px;padding:3px 7px;font-size:10px;" oninput="renderDevAccountsList()">
                                 </div>
                             </div>
+                            <div class="mono" style="font-size:9px;color:#5eead4;">🔒 Private UIDs &amp; #tags are cryptographically isolated by DB rules.</div>
                             <div id="devAccountsList" class="stack-xs modal-scroll" style="max-height:165px;"></div>
                         </div>
 
@@ -707,9 +743,12 @@
                     <span id="hudPilotCallsign" class="truncate" style="font-size:clamp(9.5px,1.15vmin,11px);font-weight:700;max-width:95px;">PILOT</span>
                 </div>
                 <span class="hud-chip mono"><strong id="hudScore" style="color:#34d399;">000000</strong></span>
-                <span class="hud-chip mono" id="hudEpoch" style="color:#7dd3fc;font-weight:700;">EP 1</span>
+                <div class="hud-chip epoch-chip mono">
+                    <span id="hudEpoch" style="color:#7dd3fc;font-weight:700;">EP 1</span>
+                    <div class="epoch-prog-track"><div id="hudEpochProgFill" class="epoch-prog-fill" style="width:0%;"></div></div>
+                </div>
                 <span class="hud-chip mono" id="hudCombo" style="color:#fcd34d;font-weight:700;">1.0x</span>
-                <div class="hud-chip row" style="gap:4px;">
+                <div id="hudHullChip" class="hud-chip row" style="gap:4px;">
                     <span class="mono hide-sm" style="font-size:8.5px;color:var(--text-muted);">🛡️</span>
                     <div class="hull-track"><div id="hudArmorBar" class="hull-fill" style="width:100%;"></div></div>
                     <span id="hudArmorPct" class="mono" style="font-size:9.5px;font-weight:700;color:#34d399;">100%</span>
@@ -756,7 +795,7 @@
                 <div class="meter-head" style="color:#fcd34d;"><span>🔥 NITRO</span><span id="hudNitroPct">100%</span></div>
                 <div class="meter-track"><div id="hudNitroBar" style="height:100%;background:#fbbf24;width:100%;"></div></div>
             </div>
-            <div>
+            <div id="hudEmpMeterBox">
                 <div class="meter-head" style="color:#7dd3fc;"><span>⚡ EMP</span><span id="hudEmpPct">READY!</span></div>
                 <div class="meter-track"><div id="hudEmpBar" style="height:100%;background:#38bdf8;width:100%;"></div></div>
             </div>
@@ -794,7 +833,7 @@
                 <span style="font-size:clamp(12px,1.9vmin,15px);line-height:1;">🔥</span>
                 <span class="mono" style="font-size:8px;margin-top:2px;color:#fde68a;">NITRO</span>
             </button>
-            <button type="button" class="touch-paddle touch-paddle-emp" onpointerdown="triggerNeuralEmp();this.classList.add('active-press')" onpointerup="this.classList.remove('active-press')" onpointerleave="this.classList.remove('active-press')" onpointercancel="this.classList.remove('active-press')">
+            <button type="button" id="mobileEmpPaddle" class="touch-paddle touch-paddle-emp" onpointerdown="triggerNeuralEmp();this.classList.add('active-press')" onpointerup="this.classList.remove('active-press')" onpointerleave="this.classList.remove('active-press')" onpointercancel="this.classList.remove('active-press')">
                 <span style="font-size:clamp(12px,1.9vmin,15px);line-height:1;">⚡</span>
                 <span class="mono" style="font-size:8px;margin-top:2px;color:#bae6fd;">EMP</span>
             </button>
