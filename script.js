@@ -2512,7 +2512,11 @@ function updateGamePhysics(dt, now) {
     else { gameState.egoLaneX += laneDiff * (1 - Math.exp(-18 * dt)); gameState.egoRoll += (Math.max(-0.16, Math.min(0.16, laneDiff * 0.14)) - gameState.egoRoll) * (1 - Math.exp(-16 * dt)); }
 
     if (gameState.screenShake > 0) gameState.screenShake = Math.max(0, gameState.screenShake - dt * 28);
-    if (gameState.empWaveRadius > 0) { gameState.empWaveRadius += dt * 1400; if (gameState.empWaveRadius > 1500) gameState.empWaveRadius = 0; }
+    if (gameState.empWaveRadius > 0) {
+        const maxEmpR = Math.hypot(gameState.viewW, gameState.viewH) * 0.95;
+        gameState.empWaveRadius += dt * (maxEmpR * 2.2);
+        if (gameState.empWaveRadius > maxEmpR) gameState.empWaveRadius = 0;
+    }
     if (gameState.empFlashAlpha > 0) gameState.empFlashAlpha = Math.max(0, gameState.empFlashAlpha - dt * 1.35);
 
     if (gameState.launchGraceTimer <= 0) {
@@ -3285,14 +3289,22 @@ function renderSceneFrame(now) {
     }
 
     if (gameState.empWaveRadius > 0) {
-        const ox = carCenterX, oy = rearY - carH * 0.45, r1 = gameState.empWaveRadius, fade = Math.max(0.12, 1 - (r1 / 1500));
+        const maxEmpR = Math.hypot(W, H) * 0.95;
+        const ox = carCenterX, oy = rearY - carH * 0.45, r1 = gameState.empWaveRadius, fade = Math.max(0.08, 1 - (r1 / maxEmpR));
         ctx.save(); ctx.globalAlpha = fade;
         if (gameState.empFlashAlpha > 0) { ctx.fillStyle = chroma.empFlash; if (!chroma.isAllInOne) ctx.globalAlpha = gameState.empFlashAlpha * 0.22; ctx.fillRect(0, 0, W, H); ctx.globalAlpha = fade; }
-        if (globalSettings.graphics.bloom) { ctx.shadowBlur = 18; ctx.shadowColor = chroma.empPrimary; }
+        if (globalSettings.graphics.bloom) {
+            ctx.save();
+            ctx.globalAlpha = fade * 0.28;
+            ctx.strokeStyle = chroma.empPrimary; ctx.lineWidth = 18;
+            ctx.beginPath(); ctx.ellipse(ox, oy, r1, r1 * 0.44, 0, 0, Math.PI * 2); ctx.stroke();
+            ctx.strokeStyle = chroma.empSecondary; ctx.lineWidth = 12;
+            ctx.beginPath(); ctx.arc(ox, oy, r1 * 0.85, 0, Math.PI * 2); ctx.stroke();
+            ctx.restore();
+        }
         ctx.strokeStyle = chroma.empPrimary; ctx.lineWidth = 6; ctx.beginPath(); ctx.ellipse(ox, oy, r1, r1 * 0.44, 0, 0, Math.PI * 2); ctx.stroke();
         ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2.8; ctx.beginPath(); ctx.ellipse(ox, oy, r1 * 0.72, r1 * 0.32, 0, 0, Math.PI * 2); ctx.stroke();
         ctx.strokeStyle = chroma.empSecondary; ctx.lineWidth = 3.2; ctx.beginPath(); ctx.arc(ox, oy, r1 * 0.85, 0, Math.PI * 2); ctx.stroke();
-        ctx.shadowBlur = 0;
         const arcCount = isMobileHardware ? 6 : 10; ctx.strokeStyle = '#e0f2fe'; ctx.lineWidth = 1.8; ctx.beginPath();
         for (let a = 0; a < arcCount; a++) { const ba = (a / arcCount) * Math.PI * 2 + now * 0.008, j1 = Math.sin(now * 0.03 + a * 4.1) * 0.14, j2 = Math.cos(now * 0.04 + a * 2.7) * 0.14; ctx.moveTo(ox + Math.cos(ba) * r1 * 0.25, oy + Math.sin(ba) * r1 * 0.25 * 0.48); ctx.lineTo(ox + Math.cos(ba + j1) * r1 * 0.62, oy + Math.sin(ba + j1) * r1 * 0.62 * 0.48); ctx.lineTo(ox + Math.cos(ba + j2) * r1 * 0.96, oy + Math.sin(ba + j2) * r1 * 0.96 * 0.48); }
         ctx.stroke(); ctx.restore();
