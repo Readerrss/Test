@@ -56,7 +56,7 @@
                 <div class="menu-grid">
                     <!-- LEFT COLUMN: ACCOUNT / AUTH -->
                     <div class="menu-col stack-sm">
-                        <!-- Active Account Strip (Shown when Logged In) -->
+                        <!-- Active Account Strip -->
                         <div id="menuAccountActiveCard" class="recessed-well hidden menu-card-pad">
                             <div class="row-between" style="flex-wrap:wrap;gap:8px;">
                                 <div class="row" style="min-width:0;flex:1 1 180px;">
@@ -197,22 +197,79 @@
         </div>
     </div>
 
-    <!-- GLOBAL INBOX (Shared Across All Devices, 24h Auto-Delete, Per-User Read/Delete) -->
+    <!-- STATIC CONDITIONAL INBOX (Auto-Updates In-Place, Auto-Hides When Read/Claimed, Zero Delete/Expiry) -->
     <div id="inboxModal" class="modal-backdrop" style="z-index:72;">
         <div class="hardware-panel modal-card" style="max-width:650px;">
             <div class="modal-header">
                 <div class="row-wrap" style="gap:6px;">
-                    <h2 style="font-size:13px;font-weight:800;letter-spacing:0.04em;">📬 GLOBAL INBOX</h2>
-                    <span id="inboxUnreadCountBadge" class="badge badge-sky mono">0 Unread</span>
-                    <span class="badge mono" style="font-size:8.5px;color:var(--text-dim);" title="All messages automatically delete after 24 hours">⏳ 24h Auto-Clean</span>
+                    <h2 style="font-size:13px;font-weight:800;letter-spacing:0.04em;">📬 INBOX</h2>
+                    <span id="inboxUnreadCountBadge" class="badge badge-sky mono">0 Active</span>
                 </div>
                 <div class="row-wrap">
-                    <button type="button" class="btn btn-xs" onclick="markAllInboxRead()">✓ Read All</button>
-                    <button type="button" class="btn btn-xs btn-danger" onclick="clearReadInboxMail()">🗑️ Clear Read</button>
+                    <button type="button" id="inboxShowReadBtn" class="btn btn-xs" onclick="toggleInboxShowRead()">👁 Show Read</button>
+                    <button type="button" id="inboxMarkAllBtn" class="btn btn-xs btn-sky" onclick="markAllInboxRead()">✓ Read All</button>
                     <button type="button" class="btn btn-sm" onclick="closeInboxModal()">← Back</button>
                 </div>
             </div>
-            <div id="inboxListContainer" class="modal-body modal-scroll stack-xs"></div>
+            <div class="modal-body modal-scroll stack-xs">
+                <!-- Static Empty State -->
+                <div id="inboxEmptyState" class="recessed-well hidden" style="padding:26px;text-align:center;color:var(--text-muted);">
+                    ✨ All caught up — new season notices, Top 5 rewards &amp; #1 crown alerts appear automatically here.
+                </div>
+
+                <!-- STATIC SLOT 1: SEASON RESULTS & TOP 5 CLAIM -->
+                <div id="mailSlot_seasonResults" class="mail-item unread hidden" onclick="acknowledgeStaticSlot('seasonResults')">
+                    <div class="row-between" style="gap:6px;">
+                        <div class="row-wrap" style="gap:5px;min-width:0;">
+                            <span class="badge badge-amber mono" style="font-size:8px;">🏆 SEASON RESULTS</span>
+                            <strong id="slotResTitle" style="font-size:12px;color:#fff;">Season Results</strong>
+                        </div>
+                        <span id="slotResStateBadge" class="badge badge-sky mono" style="font-size:8px;">NEW</span>
+                    </div>
+                    <div class="mail-body">
+                        <div class="mail-kv"><span class="mono mail-k">SEASON #1 CHAMPION:</span><span id="slotResChamp" class="mail-v">-</span></div>
+                        <div class="mail-kv"><span class="mono mail-k">TOP 5 STANDINGS:</span><span id="slotResTop5" class="mail-v">-</span></div>
+                        <div class="mail-kv"><span class="mono mail-k">YOUR RESULT:</span><span id="slotResYourRank" class="mail-v">-</span></div>
+                        <div class="mail-kv"><span class="mono mail-k">NEXT PHASE:</span><span id="slotResNext" class="mail-v">-</span></div>
+                    </div>
+                    <div id="slotResRewardBar" class="recessed-well row-between" style="padding:7px 9px;margin-top:8px;">
+                        <span id="slotResRewardLabel" class="mono" style="font-size:10px;color:#fcd34d;">🎁 Reward</span>
+                        <div id="slotResRewardAction" class="row" style="gap:6px;"></div>
+                    </div>
+                </div>
+
+                <!-- STATIC SLOT 2: CURRENT SEASON LIVE -->
+                <div id="mailSlot_seasonLive" class="mail-item unread hidden" onclick="acknowledgeStaticSlot('seasonLive')">
+                    <div class="row-between" style="gap:6px;">
+                        <div class="row-wrap" style="gap:5px;min-width:0;">
+                            <span class="badge badge-emerald mono" style="font-size:8px;">🔥 SEASON LIVE</span>
+                            <strong id="slotLiveTitle" style="font-size:12px;color:#fff;">Season 1 Live</strong>
+                        </div>
+                        <span id="slotLiveStateBadge" class="badge badge-sky mono" style="font-size:8px;">TAP TO READ</span>
+                    </div>
+                    <div class="mail-body">
+                        <div class="mail-kv"><span class="mono mail-k">STATUS:</span><span id="slotLiveStatus" class="mail-v">-</span></div>
+                        <div class="mail-kv"><span class="mono mail-k">TOP 5 REWARD:</span><span id="slotLiveReward" class="mail-v">-</span></div>
+                        <div class="mail-kv"><span class="mono mail-k">ALL-TIME #1:</span><span class="mail-v">Void Prismatic FX (All-in-One Chroma)</span></div>
+                        <div class="mail-kv"><span class="mono mail-k">SCHEDULE:</span><span id="slotLiveNext" class="mail-v">-</span></div>
+                    </div>
+                </div>
+
+                <!-- STATIC SLOT 3: ALL-TIME #1 HALL OF FAME CROWN -->
+                <div id="mailSlot_hofCrown" class="mail-item unread hidden" onclick="acknowledgeStaticSlot('hofCrown')">
+                    <div class="row-between" style="gap:6px;">
+                        <div class="row-wrap" style="gap:5px;min-width:0;">
+                            <span class="badge badge-violet mono" style="font-size:8px;">👑 HALL OF FAME</span>
+                            <strong id="slotHofTitle" style="font-size:12px;color:#fff;">All-Time #1 Crown</strong>
+                        </div>
+                        <span id="slotHofStateBadge" class="badge badge-sky mono" style="font-size:8px;">TAP TO READ</span>
+                    </div>
+                    <div class="mail-body">
+                        <div class="mail-kv"><span class="mono mail-k">CHAMPION:</span><span id="slotHofChamp" class="mail-v">-</span></div>
+                        <div class="mail-kv"><span class="mono mail-k">MYTHIC REWARD:</span><span id="slotHofReward" class="mail-v">Void Prismatic FX (All-in-One Chroma)</span></div>
+                    </div>
+                </div>
+            </div>
         </div>
     </div>
 
@@ -237,7 +294,7 @@
         </div>
     </div>
 
-    <!-- PAUSE / SETTINGS HUB -->
+    <!-- PAUSE / SETTINGS HUB (Mail Notification Button Removed) -->
     <div id="pauseSettingsModal" class="modal-backdrop" style="z-index:65;">
         <div class="hardware-panel modal-card" style="max-width:780px;">
             <div class="modal-header">
@@ -248,7 +305,6 @@
                 <div class="row-wrap" style="justify-content:flex-end;">
                     <button type="button" id="inGameRestartBtn" class="btn btn-xs btn-amber hidden" onclick="startGameSession()">↻ Restart</button>
                     <button type="button" id="inGameMenuBtn" class="btn btn-xs btn-danger hidden" onclick="returnToMainMenu()">🏠 Main Menu</button>
-                    <button type="button" class="btn btn-xs btn-sky" onclick="openInboxModal()">📬 Mail</button>
                     <button type="button" id="resumeOrCloseSettingsBtn" class="btn btn-sm btn-emerald active" onclick="resumeFromSettings()">← Back</button>
                 </div>
             </div>
@@ -291,7 +347,7 @@
                     </div>
                 </div>
 
-                <!-- GARAGE -->
+                <!-- GARAGE (PRO MODULAR COLOR STUDIO FOR PC & MOBILE) -->
                 <div id="setTab_garage" class="stack-sm hidden">
                     <div class="row-between" style="flex-wrap:wrap;">
                         <span class="mono" style="font-size:10px;color:var(--text-muted);font-weight:700;">🏎️ VEHICLE CUSTOMIZER</span>
@@ -314,28 +370,49 @@
                         </div>
                     </div>
 
-                    <div class="grid-2">
-                        <div class="recessed-well stack-xs" style="padding:8px 10px;">
-                            <div class="row-between"><span class="mono" style="font-size:10px;font-weight:700;">🎨 BODY PAINT</span><input type="color" id="custColor_bodyPrimary" oninput="setCustomVehicleColor('bodyPrimary',this.value)"></div>
-                            <div id="swatch_bodyPrimary" class="swatch-row"></div>
+                    <!-- Modular Pro Color Studio -->
+                    <div class="recessed-well color-studio">
+                        <div id="garageChannelTabs" class="color-channel-tabs">
+                            <button type="button" id="chanTab_bodyPrimary" class="chan-tab active" onclick="selectGarageColorChannel('bodyPrimary')"><span id="chanDot_bodyPrimary" class="chan-dot"></span>🎨 Body</button>
+                            <button type="button" id="chanTab_bodySecondary" class="chan-tab" onclick="selectGarageColorChannel('bodySecondary')"><span id="chanDot_bodySecondary" class="chan-dot"></span>✨ Trim</button>
+                            <button type="button" id="chanTab_canopyColor" class="chan-tab" onclick="selectGarageColorChannel('canopyColor')"><span id="chanDot_canopyColor" class="chan-dot"></span>🪟 Canopy</button>
+                            <button type="button" id="chanTab_empColor" class="chan-tab" onclick="selectGarageColorChannel('empColor')"><span id="chanDot_empColor" class="chan-dot"></span>⚡ EMP/Rail</button>
+                            <button type="button" id="chanTab_boostColor" class="chan-tab" onclick="selectGarageColorChannel('boostColor')"><span id="chanDot_boostColor" class="chan-dot"></span>🔥 Nitro</button>
                         </div>
-                        <div class="recessed-well stack-xs" style="padding:8px 10px;">
-                            <div class="row-between"><span class="mono" style="font-size:10px;font-weight:700;">✨ TRIM &amp; AERO</span><input type="color" id="custColor_bodySecondary" oninput="setCustomVehicleColor('bodySecondary',this.value)"></div>
-                            <div id="swatch_bodySecondary" class="swatch-row"></div>
-                        </div>
-                        <div class="recessed-well stack-xs" style="padding:8px 10px;">
-                            <div class="row-between"><span class="mono" style="font-size:10px;font-weight:700;">🪟 CANOPY GLASS</span><input type="color" id="custColor_canopyColor" oninput="setCustomVehicleColor('canopyColor',this.value)"></div>
-                            <div id="swatch_canopyColor" class="swatch-row"></div>
-                        </div>
-                        <div class="recessed-well stack-xs" style="padding:8px 10px;">
-                            <div class="row-between"><span class="mono" style="font-size:10px;font-weight:700;">⚡ EMP &amp; LANE RAIL</span><input type="color" id="custColor_empColor" oninput="setCustomVehicleColor('empColor',this.value)"></div>
-                            <div id="swatch_empColor" class="swatch-row"></div>
-                        </div>
-                    </div>
 
-                    <div class="recessed-well stack-xs" style="padding:8px 10px;">
-                        <div class="row-between"><span class="mono" style="font-size:10px;font-weight:700;">🔥 BASE NITRO &amp; UNDER-RING</span><input type="color" id="custColor_boostColor" oninput="setCustomVehicleColor('boostColor',this.value)"></div>
-                        <div id="swatch_boostColor" class="swatch-row"></div>
+                        <div class="color-studio-body">
+                            <div class="row-between" style="flex-wrap:wrap;gap:6px;">
+                                <div class="row" style="gap:7px;">
+                                    <span id="colorActiveSwatch" class="color-active-preview"></span>
+                                    <span id="colorActiveLabel" class="mono" style="font-size:10.5px;font-weight:800;color:#fff;">BODY PAINT</span>
+                                </div>
+                                <div class="row" style="gap:5px;">
+                                    <span class="mono" style="font-size:9.5px;color:var(--text-dim);">HEX</span>
+                                    <input type="text" id="colorHexInput" maxlength="7" autocomplete="off" spellcheck="false" class="mono color-hex-input" value="#475569" oninput="handleColorHexInput(this.value)">
+                                </div>
+                            </div>
+
+                            <!-- Pointer-Captured Precision HSL Tracks (Zero Native Popup Glitches) -->
+                            <div class="color-sliders-stack mono">
+                                <div class="color-slider-row">
+                                    <span class="color-slider-k">HUE</span>
+                                    <div id="colorTrack_h" class="color-track color-track-hue" data-hsl="h"><div id="colorThumb_h" class="color-thumb"></div></div>
+                                    <span id="colorVal_h" class="color-slider-v">215°</span>
+                                </div>
+                                <div class="color-slider-row">
+                                    <span class="color-slider-k">SAT</span>
+                                    <div id="colorTrack_s" class="color-track" data-hsl="s"><div id="colorThumb_s" class="color-thumb"></div></div>
+                                    <span id="colorVal_s" class="color-slider-v">19%</span>
+                                </div>
+                                <div class="color-slider-row">
+                                    <span class="color-slider-k">LIT</span>
+                                    <div id="colorTrack_l" class="color-track" data-hsl="l"><div id="colorThumb_l" class="color-thumb"></div></div>
+                                    <span id="colorVal_l" class="color-slider-v">34%</span>
+                                </div>
+                            </div>
+
+                            <div id="garageSwatchesGrid" class="swatch-row"></div>
+                        </div>
                     </div>
 
                     <div class="recessed-well stack-xs" style="padding:9px 11px;">
@@ -505,7 +582,7 @@
                     </div>
                 </div>
 
-                <!-- DEV CONSOLE -->
+                <!-- DEV CONSOLE (No Broadcast, No Mail Delete) -->
                 <div id="setTab_dev" class="stack-sm hidden">
                     <div class="recessed-well stack-sm" style="padding:11px;border-color:rgba(0,245,212,0.4);">
                         <div class="row-between" style="border-bottom:1px solid #1b202b;padding-bottom:7px;flex-wrap:wrap;">
@@ -536,19 +613,6 @@
                                 <button type="button" class="btn btn-xs btn-amber" onclick="devStepSeasonPhase(-1)">◀ - Phase</button>
                                 <button type="button" class="btn btn-xs btn-amber" onclick="devStepSeasonPhase(1)">▶ + Phase</button>
                                 <button type="button" class="btn btn-xs btn-danger" onclick="devResetSeasons()">↺ Reset S1</button>
-                            </div>
-                        </div>
-
-                        <!-- BROADCAST MAIL & RESET ALL MAIL -->
-                        <div class="recessed-well stack-xs" style="padding:8px 9px;">
-                            <div class="row-between" style="flex-wrap:wrap;gap:6px;">
-                                <span class="mono" style="font-size:10px;font-weight:700;color:#7dd3fc;">📢 GLOBAL BROADCAST MAIL</span>
-                                <!-- <button type="button" class="btn btn-xs btn-danger" onclick="devResetAllMessages()">🗑️ Reset All Mail</button> -->
-                            </div>
-                            <input type="text" id="devBroadcastTitle" maxlength="64" autocomplete="off" placeholder="Broadcast Subject">
-                            <textarea id="devBroadcastBody" rows="2" maxlength="500" placeholder="Global announcement message (auto-deletes after 24h)..."></textarea>
-                            <div class="row" style="justify-content:flex-end;">
-                                <button type="button" class="btn btn-xs btn-sky active" onclick="devSendBroadcastMail()">📤 Send Broadcast</button>
                             </div>
                         </div>
 
