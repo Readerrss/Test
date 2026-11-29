@@ -3310,7 +3310,7 @@ function renderSceneFrame(now) {
             const bhX = W * 0.5, bhY = horizonY - 22, uMin = Math.min(W, H);
             const bhR = uMin * 0.115, eventR = bhR * 0.92;
             const maxR = Math.hypot(W * 0.56, horizonY * 1.12);
-            const flowSpd = (globalSettings.graphics.transitions ? 0.00014 : 0.000038) * (isCarBoosting ? 1.42 : 1.0);
+            const flowSpd = globalSettings.graphics.transitions ? 0.00014 : 0.000038;
             const tilt = -0.14 + Math.sin(now * 0.0008) * 0.04;
             const cosT = Math.cos(tilt), sinT = Math.sin(tilt);
             const nebHues = [272, 318, 192, 236, 294, 336];
@@ -3354,7 +3354,7 @@ function renderSceneFrame(now) {
 
             // 2. Curved nebula gas filaments spiraling into the accretion plane
             const wispCnt = Math.max(4, Math.round((isMobileHardware ? 8 : 16) * pScale));
-            const lenMul = (globalSettings.graphics.speedLines || isCarBoosting) ? 1.42 : 1.0;
+            const lenMul = globalSettings.graphics.speedLines ? 1.42 : 1.0;
             for (let w = 0; w < wispCnt; w++) {
                 const u1 = hash(w * 151.7 + 91.3), u2 = hash(w * 311.3 + 27.9), u3 = hash(w * 523.1 + 61.7);
                 const prog = (now * flowSpd * (0.85 + u3 * 0.65) + u1) % 1;
