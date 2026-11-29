@@ -1,834 +1,722 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-<title>RoadSense: Overdrive</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Cinzel+Decorative:wght@700&family=DM+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=8">
-<script src="script.js?v=8" defer></script>
-</head>
-<body class="is-pc">
-<div id="gameViewportWrapper">
-    <canvas id="gameCanvas" class="filter-standard"></canvas>
-    <div id="atmosphereOverlay"></div>
-    <div id="toastContainer"></div>
+:root {
+    --bg-canvas: #05070b;
+    --surface-panel-solid: rgba(13, 16, 24, 0.96);
+    --surface-well: rgba(9, 12, 19, 0.92);
+    --surface-btn: #141925;
+    --border-subtle: #232836;
+    --border-hi: rgba(255, 255, 255, 0.09);
+    --text-main: #e2e8f0;
+    --text-muted: #94a3b8;
+    --text-dim: #64748b;
+}
 
-    <!-- Epoch 250 Alerts -->
-    <div id="epoch250Alert">
-        <div class="holo-top-klaxon">
-            <div class="mono alert-kicker">⚠️ ANOMALY // SINGULARITY BREACH</div>
-            <div class="title-cinzel alert-title">EPOCH 250 INBOUND</div>
-            <div class="mono alert-sub">VOID MAX &bull; 800M HORIZON</div>
-        </div>
-    </div>
-    <div id="singularityBanner" class="hud-collapsible">
-        <div id="singularityDistText" class="singularity-pill mono">🌌 EPOCH 250 SINGULARITY &mdash; 800M REMAINING</div>
-    </div>
+* {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+}
 
-    <!-- Boot Splash -->
-    <div id="bootSplashModal" class="modal-backdrop boot-backdrop" style="display:flex;z-index:95;">
-        <div class="hardware-panel modal-card boot-card">
-            <div class="row-center"><span class="badge badge-emerald mono">⚡ ONLINE</span></div>
-            <h1 class="title-cinzel boot-title">ROADSENSE: OVERDRIVE</h1>
-            <p class="mono boot-hint">NEURAL HIGHWAY RACER</p>
-            <button type="button" id="bootEnterBtn" class="btn btn-launch boot-enter-btn">▶ ENTER</button>
-        </div>
-    </div>
+html, body {
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: var(--bg-canvas);
+    color: var(--text-main);
+    font-family: 'DM Sans', system-ui, -apple-system, sans-serif;
+    touch-action: manipulation;
+    -webkit-font-smoothing: antialiased;
+    font-size: clamp(11px, 1.35vmin, 14px);
+}
 
-    <!-- FULL-SCREEN MAIN MENU -->
-    <div id="startModal" class="modal-backdrop menu-fullscreen-backdrop" style="z-index:50;">
-        <div class="hardware-panel menu-shell">
-            <div class="modal-header menu-top-bar">
-                <div class="row" style="min-width:0;">
-                    <span class="status-dot-live"></span>
-                    <h1 class="title-cinzel truncate menu-brand-title">ROADSENSE: OVERDRIVE</h1>
-                </div>
-                <div class="row-wrap" style="flex-shrink:0;justify-content:flex-end;">
-                    <span id="rtSyncStatusBadge" class="badge badge-amber mono">🟡 SYNC</span>
-                    <span id="menuSeasonPill" class="badge badge-amber mono">🏆 S1 &bull; 3d 00h</span>
-                </div>
-            </div>
+canvas#gameCanvas, header.hud-header, footer.hud-footer, .touch-paddle, .color-track {
+    touch-action: none !important;
+}
 
-            <div class="menu-content modal-scroll">
-                <div class="menu-grid">
-                    <!-- LEFT COLUMN: ACCOUNT / AUTH -->
-                    <div class="menu-col stack-sm">
-                        <div id="menuAccountActiveCard" class="recessed-well hidden menu-card-pad">
-                            <div class="row-between" style="flex-wrap:wrap;gap:8px;">
-                                <div class="row" style="min-width:0;flex:1 1 180px;">
-                                    <span id="menuPilotColorDot" class="pilot-dot-lg"></span>
-                                    <div style="min-width:0;flex:1;">
-                                        <div class="row-wrap" style="gap:6px;">
-                                            <strong id="menuPilotName" class="truncate pilot-name-lg">Pilot</strong>
-                                            <button type="button" id="menuPilotTagRevealBtn" class="reveal-pill" onclick="toggleRevealField('menuTag')">#•••• 👁</button>
-                                            <span id="menuPilotRoleBadge" class="badge hidden mono"></span>
-                                        </div>
-                                        <div class="row-wrap" style="margin-top:5px;gap:6px;">
-                                            <button type="button" id="menuPilotUidRevealBtn" class="reveal-pill" onclick="toggleRevealField('menuUid')">UID: •••• •••• •••• ••••• 👁</button>
-                                            <button type="button" id="menuCopyUidBtn" class="btn btn-xs btn-emerald hidden" onclick="copyCurrentAccountUid('menuCopyUidBtn')">📋 Copy</button>
-                                        </div>
-                                    </div>
-                                </div>
-                                <div class="row-wrap">
-                                    <button type="button" class="btn btn-xs" onclick="openSettingsModal('profile')">👤 Profile</button>
-                                    <button type="button" class="btn btn-xs btn-danger" onclick="logoutActiveAccount()">⏻ Logout</button>
-                                </div>
-                            </div>
+.modal-scroll {
+    overflow-y: auto;
+    overflow-x: hidden;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior: contain;
+    touch-action: pan-y;
+}
+#gameViewportWrapper.is-rotated-portrait .modal-scroll,
+body.is-mobile input[type="range"] {
+    touch-action: none !important;
+}
 
-                            <div id="menuNewUidBanner" class="recessed-well hidden new-uid-banner">
-                                <div class="mono" style="font-size:9.5px;color:#6ee7b7;line-height:1.35;">
-                                    🔑 <strong>Save your 17-digit UID</strong> &mdash; it's your only login key.
-                                </div>
-                                <div class="row" style="gap:5px;flex-shrink:0;">
-                                    <button type="button" id="menuNewUidCopyBtn" class="btn btn-xs btn-emerald active" onclick="copyCurrentAccountUid('menuNewUidCopyBtn')">📋 Copy</button>
-                                    <button type="button" class="btn btn-xs" onclick="dismissNewUidBanner()">✓ Done</button>
-                                </div>
-                            </div>
-                        </div>
+input[type="range"] {
+    width: 100%;
+    accent-color: #38bdf8;
+    cursor: pointer;
+    min-height: 22px;
+}
+input[type="text"], input[type="number"], textarea {
+    touch-action: manipulation !important;
+    user-select: text !important;
+    -webkit-user-select: text !important;
+    background: #07090e;
+    border: 1px solid #2e384f;
+    color: #fff;
+    border-radius: 8px;
+    padding: clamp(5px, 0.9vmin, 8px) clamp(8px, 1.2vmin, 11px);
+    font-size: clamp(11px, 1.3vmin, 13px);
+    font-family: inherit;
+    outline: none;
+    transition: border-color 0.12s ease, box-shadow 0.12s ease;
+}
+input[type="text"]:focus, input[type="number"]:focus, textarea:focus {
+    border-color: #38bdf8;
+    box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.2);
+}
+input::placeholder, textarea::placeholder { color: #4b5563; opacity: 1; }
 
-                        <div id="menuPrevAccountCard" class="recessed-well hidden menu-card-pad prev-acc-card">
-                            <div class="mono prev-acc-label">🕒 PREVIOUS PILOT</div>
-                            <div class="row-wrap" style="gap:6px;">
-                                <span id="prevPilotColorDot" class="pilot-dot-md"></span>
-                                <strong id="prevPilotName" class="truncate pilot-name-lg">Pilot</strong>
-                                <button type="button" id="prevPilotTagRevealBtn" class="reveal-pill" onclick="toggleRevealField('prevTag')">#•••• 👁</button>
-                            </div>
-                            <div class="row-wrap" style="margin-top:6px;gap:6px;">
-                                <button type="button" id="prevPilotUidRevealBtn" class="reveal-pill" onclick="toggleRevealField('prevUid')">UID: •••• •••• •••• ••••• 👁</button>
-                                <button type="button" id="prevCopyUidBtn" class="btn btn-xs btn-emerald hidden" onclick="copyPrevAccountUid('prevCopyUidBtn')">📋 Copy</button>
-                            </div>
-                        </div>
+body.is-pc.gameplay-active,
+body.is-pc.gameplay-active * { cursor: none !important; }
+body.is-pc .mobile-only { display: none !important; }
+body.is-mobile .pc-only { display: none !important; }
 
-                        <div id="menuAuthCard" class="recessed-well menu-card-pad">
-                            <div class="row-between" style="margin-bottom:8px;flex-wrap:wrap;">
-                                <div class="row-wrap" style="gap:6px;">
-                                    <button type="button" id="authTabCreate" class="btn btn-xs btn-sky active" onclick="switchAuthSubTab('create')">➕ New Pilot</button>
-                                    <button type="button" id="authTabLogin" class="btn btn-xs" onclick="switchAuthSubTab('login')">🔑 Sign In (UID)</button>
-                                </div>
-                            </div>
+.mono { font-family: 'JetBrains Mono', ui-monospace, monospace; font-variant-numeric: tabular-nums; }
+.title-cinzel { font-family: 'Cinzel Decorative', Georgia, serif; }
 
-                            <div id="authCreatePane" class="row-wrap">
-                                <input type="text" id="regNameInput" maxlength="28" autocomplete="off" placeholder="Pilot Name" style="flex:2 1 125px;min-width:105px;" onkeydown="if(event.key==='Enter')createNewPilotAccount()">
-                                <input type="text" id="regTagInput" maxlength="10" autocomplete="off" placeholder="ID / Tag" style="flex:1 1 90px;min-width:80px;" class="mono" onkeydown="if(event.key==='Enter')createNewPilotAccount()">
-                                <button type="button" class="btn btn-emerald active" style="flex:0 0 auto;" onclick="createNewPilotAccount()">✓ Create</button>
-                            </div>
+* { scrollbar-width: thin; scrollbar-color: #263044 #090b10; }
+::-webkit-scrollbar { width: 5px; height: 5px; }
+::-webkit-scrollbar-track { background: #090b10; }
+::-webkit-scrollbar-thumb { background: #263044; border-radius: 4px; }
 
-                            <div id="authLoginPane" class="stack-xs hidden">
-                                <div class="row-wrap">
-                                    <input type="text" id="loginUidInput" maxlength="40" inputmode="numeric" autocomplete="off" placeholder="Enter 17-Digit UID" class="mono" style="flex:1 1 155px;min-width:135px;letter-spacing:0.06em;" onkeydown="if(event.key==='Enter')signInWithUid()">
-                                    <button type="button" class="btn btn-sky active" style="flex:0 0 auto;" onclick="signInWithUid()">→ Sign In</button>
-                                </div>
-                            </div>
+#gameViewportWrapper {
+    position: fixed;
+    top: 0; left: 0;
+    width: 100%; height: 100%;
+    overflow: hidden;
+    background: #05070b;
+}
+canvas#gameCanvas {
+    position: absolute;
+    inset: 0;
+    width: 100%; height: 100%;
+    display: block;
+    z-index: 1;
+}
 
-                            <div id="authFeedback" class="hidden mono auth-feedback"></div>
-                        </div>
+/* Optic Color Grade Filters */
+.filter-standard  { filter: none !important; }
+.filter-bw        { filter: grayscale(100%) contrast(145%) brightness(96%) !important; }
+.filter-negative  { filter: invert(100%) hue-rotate(180deg) contrast(108%) !important; }
+.filter-warm      { filter: sepia(52%) saturate(310%) hue-rotate(-22deg) contrast(124%) brightness(106%) !important; }
+.filter-vintage   { filter: sepia(82%) saturate(72%) contrast(120%) brightness(88%) !important; }
+.filter-cinematic { filter: contrast(142%) saturate(168%) brightness(94%) hue-rotate(-14deg) !important; }
+.filter-nightvis  { filter: grayscale(100%) sepia(100%) hue-rotate(74deg) saturate(260%) contrast(128%) brightness(92%) !important; }
+.filter-blueprint { filter: grayscale(100%) sepia(100%) hue-rotate(178deg) saturate(225%) contrast(130%) brightness(95%) !important; }
 
-                        <div id="menuLockedHint" class="recessed-well mono menu-lock-hint">
-                            🔒 Sign in or create a pilot to unlock Play, Garage, Ranks &amp; Settings.
-                        </div>
-                    </div>
+#atmosphereOverlay {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    z-index: 5;
+    background: radial-gradient(circle at center, transparent 65%, rgba(0, 0, 0, 0.55) 100%);
+    transition: box-shadow 0.14s ease;
+}
+#atmosphereOverlay.hit-flash { box-shadow: inset 0 0 95px rgba(239, 68, 68, 0.72) !important; }
+#atmosphereOverlay.atmo-warm {
+    background: radial-gradient(circle at 50% 42%, rgba(251, 146, 60, 0.20) 0%, rgba(225, 29, 72, 0.24) 58%, rgba(28, 6, 4, 0.68) 100%) !important;
+}
+#atmosphereOverlay.atmo-vintage {
+    background: radial-gradient(circle at center, rgba(217, 119, 6, 0.10) 40%, rgba(28, 16, 6, 0.80) 100%) !important;
+    box-shadow: inset 0 0 55px rgba(0, 0, 0, 0.75) !important;
+}
+#atmosphereOverlay.atmo-cinematic {
+    background: linear-gradient(180deg, rgba(2, 4, 10, 0.75) 0%, rgba(14, 165, 233, 0.10) 14%, rgba(0, 0, 0, 0) 50%, rgba(249, 115, 22, 0.14) 86%, rgba(2, 4, 10, 0.78) 100%), radial-gradient(circle at center, transparent 45%, rgba(2, 6, 18, 0.80) 100%) !important;
+    box-shadow: inset 0 0 45px rgba(0, 0, 0, 0.8) !important;
+}
+#atmosphereOverlay.atmo-nightvis { background: radial-gradient(circle at center, rgba(16, 185, 129, 0.08) 38%, rgba(2, 16, 8, 0.72) 100%) !important; }
+#atmosphereOverlay.atmo-blueprint { background: radial-gradient(circle at center, rgba(56, 189, 248, 0.08) 40%, rgba(3, 12, 28, 0.70) 100%) !important; }
+#atmosphereOverlay.scanlines-active::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: repeating-linear-gradient(to bottom, rgba(0, 0, 0, 0) 0px, rgba(0, 0, 0, 0) 2px, rgba(0, 0, 0, 0.45) 3px, rgba(0, 0, 0, 0.45) 4px),
+                repeating-linear-gradient(to right, rgba(255, 0, 128, 0.03) 0px, rgba(0, 255, 255, 0.03) 2px, transparent 4px);
+    box-shadow: inset 0 0 40px rgba(0, 245, 212, 0.10);
+}
 
-                    <!-- RIGHT COLUMN: SEASON + STATS + LOADOUT -->
-                    <div class="menu-col stack-sm">
-                        <div class="recessed-well row-between mono menu-season-strip">
-                            <span id="menuSeasonStatusText" style="color:#fcd34d;font-weight:700;">🏆 SEASON 1</span>
-                            <span>👑 #1: <strong id="menuTopLeaderName" style="color:#fcd34d;">Unclaimed</strong> <span id="menuTopLeaderScore" style="color:#34d399;"></span></span>
-                        </div>
+/* Panels & Buttons */
+.hardware-panel {
+    background-color: var(--surface-panel-solid);
+    border: 1px solid var(--border-subtle);
+    border-top-color: var(--border-hi);
+    box-shadow: 0 10px 28px -6px rgba(0, 0, 0, 0.88);
+}
+body.is-pc .hardware-panel { backdrop-filter: blur(10px); }
 
-                        <div class="grid-2 mono menu-stats-grid">
-                            <div class="recessed-well stat-tile">
-                                <div class="stat-k">🏆 SEASON BEST</div>
-                                <div id="menuStatSeasonBest" class="stat-v" style="color:#fcd34d;">0</div>
-                            </div>
-                            <div class="recessed-well stat-tile">
-                                <div class="stat-k">👑 ALL-TIME BEST</div>
-                                <div id="menuStatAllBest" class="stat-v" style="color:#34d399;">0</div>
-                            </div>
-                            <div class="recessed-well stat-tile">
-                                <div class="stat-k">🚀 MAX EPOCH</div>
-                                <div id="menuStatBestEpoch" class="stat-v" style="color:#7dd3fc;">Ep 1</div>
-                            </div>
-                            <div class="recessed-well stat-tile">
-                                <div class="stat-k">⚡ FLASHES</div>
-                                <div id="menuStatFlashes" class="stat-v" style="color:#c084fc;">0</div>
-                            </div>
-                        </div>
+.recessed-well {
+    background-color: var(--surface-well);
+    border: 1px solid #1c2230;
+    border-radius: 10px;
+}
 
-                        <div class="recessed-well row-between mono menu-loadout-strip">
-                            <span class="truncate">🎯 <strong id="menuQuickDiff" style="color:#34d399;">Easy</strong></span>
-                            <span style="color:#334155;">|</span>
-                            <span class="truncate">🌍 <strong id="menuQuickBiome" style="color:#7dd3fc;">Cyber Void</strong></span>
-                            <span style="color:#334155;">|</span>
-                            <span class="truncate">🏎️ <strong id="menuQuickSkin" style="color:#fcd34d;">Standard</strong></span>
-                        </div>
-                    </div>
-                </div>
-            </div>
+.btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    padding: clamp(5.5px, 0.95vmin, 8px) clamp(9px, 1.35vmin, 14px);
+    border-radius: 9px;
+    font-size: clamp(10px, 1.2vmin, 12.5px);
+    font-weight: 700;
+    background: var(--surface-btn);
+    color: var(--text-main);
+    border: 1px solid #262f45;
+    cursor: pointer;
+    transition: background 0.1s ease, border-color 0.1s ease, transform 0.07s ease, filter 0.1s ease, opacity 0.12s ease;
+    white-space: nowrap;
+}
+.btn:hover:not(:disabled):not(.active):not(.btn-sky):not(.btn-emerald):not(.btn-amber):not(.btn-violet):not(.btn-danger):not(.btn-purge):not(.btn-launch) {
+    background: #1e2638;
+    border-color: #384664;
+}
+.btn-sky:hover:not(:disabled),
+.btn-emerald:hover:not(:disabled),
+.btn-amber:hover:not(:disabled),
+.btn-violet:hover:not(:disabled),
+.btn-purge:hover:not(:disabled),
+.btn.active:hover:not(:disabled) {
+    filter: brightness(1.14);
+}
+.btn:active:not(:disabled) { transform: scale(0.97); }
+.btn:disabled { opacity: 0.36; cursor: not-allowed; filter: grayscale(0.45); pointer-events: none; }
 
-            <!-- BOTTOM ACTION DOCK -->
-            <div class="menu-action-dock">
-                <button type="button" id="engageLaunchBtn" class="btn btn-launch menu-play-btn" onclick="startGameSession()">▶ PLAY</button>
-                <div class="menu-secondary-actions">
-                    <button type="button" id="menuMailBtn" class="btn btn-sky menu-dock-btn" onclick="openInboxModal()">📬 Mail <span id="menuInboxBadge" class="badge badge-red mono hidden" style="padding:1px 5px;font-size:9px;">0</span></button>
-                    <button type="button" id="menuRanksBtn" class="btn btn-amber menu-dock-btn" onclick="openLeaderboardModal()">🏆 Ranks</button>
-                    <button type="button" id="menuGarageBtn" class="btn menu-dock-btn" onclick="openSettingsModal('garage')">🏎️ Garage</button>
-                    <button type="button" id="menuSettingsBtn" class="btn menu-dock-btn" onclick="openSettingsModal('game')">⚙️ Settings</button>
-                    <button type="button" id="menuExitBtn" class="btn btn-danger menu-dock-btn" onclick="exitGamePortal()">🚪 Exit</button>
-                </div>
-            </div>
-        </div>
-    </div>
+.btn-launch {
+    background: linear-gradient(135deg, #059669 0%, #10b981 50%, #0284c7 100%);
+    color: #03150e;
+    font-weight: 800;
+    border: 1px solid rgba(255, 255, 255, 0.28);
+    box-shadow: 0 6px 22px rgba(16, 185, 129, 0.34);
+}
+.btn-launch:hover:not(:disabled) { filter: brightness(1.09); }
 
-    <!-- GAME OVER -->
-    <div id="gameOverModal" class="modal-backdrop" style="z-index:55;">
-        <div class="hardware-panel modal-card gameover-card">
-            <div class="row-center" style="gap:6px;">
-                <span class="badge badge-red mono">💥 HULL 0%</span>
-                <span id="gameOverNewRecordBadge" class="badge badge-amber mono hidden">👑 NEW RECORD!</span>
-            </div>
-            <h2 class="title-cinzel" style="font-size:clamp(15px,3vmin,20px);color:#fff;">RUN COMPLETE</h2>
-            <div id="gameOverSeasonNote" class="mono" style="font-size:10px;color:var(--text-muted);"></div>
-            <div class="grid-2 mono" style="text-align:left;">
-                <div class="recessed-well" style="padding:8px 10px;"><div style="font-size:9px;color:var(--text-dim);">🏁 SCORE</div><div id="finalScoreVal" style="font-size:16px;font-weight:800;color:#34d399;">0</div></div>
-                <div class="recessed-well" style="padding:8px 10px;"><div style="font-size:9px;color:var(--text-dim);">👑 BEST</div><div id="finalBestVal" style="font-size:12px;font-weight:800;color:#fcd34d;margin-top:2px;">0</div></div>
-                <div class="recessed-well" style="padding:8px 10px;"><div style="font-size:9px;color:var(--text-dim);">🚀 EPOCH</div><div id="finalEpochVal" class="truncate" style="font-size:11.5px;font-weight:700;color:#7dd3fc;margin-top:2px;">Ep 1</div></div>
-                <div class="recessed-well" style="padding:8px 10px;"><div style="font-size:9px;color:var(--text-dim);">⚡ FLASHES</div><div id="finalNearMissVal" style="font-size:14px;font-weight:800;color:#c084fc;margin-top:2px;">0</div></div>
-            </div>
-            <div class="row-wrap" style="justify-content:center;">
-                <button type="button" class="btn btn-launch" style="flex:1 1 110px;padding:9px;" onclick="startGameSession()">↻ Retry</button>
-                <button type="button" class="btn btn-amber" style="padding:9px 11px;" onclick="openLeaderboardModal()">🏆 Ranks</button>
-                <button type="button" class="btn" style="padding:9px 11px;" onclick="openSettingsModal('garage')">🏎️ Garage</button>
-                <button type="button" class="btn" style="padding:9px 11px;" onclick="returnToMainMenu()">🏠 Menu</button>
-            </div>
-        </div>
-    </div>
+.btn-sky { background: rgba(56, 189, 248, 0.16); color: #7dd3fc; border-color: rgba(56, 189, 248, 0.38); }
+.btn-sky.active { background: #38bdf8; color: #04131c; border-color: #7dd3fc; font-weight: 800; }
+.btn-emerald { background: rgba(16, 185, 129, 0.16); color: #6ee7b7; border-color: rgba(16, 185, 129, 0.38); }
+.btn-emerald.active { background: #10b981; color: #03150e; border-color: #34d399; font-weight: 800; }
+.btn-amber { background: rgba(245, 158, 11, 0.15); color: #fcd34d; border-color: rgba(245, 158, 11, 0.38); }
+.btn-violet { background: rgba(168, 85, 247, 0.16); color: #d8b4fe; border-color: rgba(168, 85, 247, 0.40); }
+.btn-danger { background: rgba(220, 38, 38, 0.22); color: #fca5a5; border-color: rgba(239, 68, 68, 0.42); }
+.btn-danger:hover:not(:disabled) { background: rgba(220, 38, 38, 0.38); color: #fff; }
+.btn-purge {
+    background: linear-gradient(135deg, rgba(153, 27, 27, 0.85), rgba(124, 45, 18, 0.85));
+    color: #fef08a;
+    border-color: rgba(248, 113, 113, 0.72);
+    font-weight: 800;
+}
+.btn-sm { padding: clamp(4.5px, 0.8vmin, 6px) clamp(8px, 1.15vmin, 11px); font-size: clamp(9.5px, 1.1vmin, 11.5px); border-radius: 7px; }
+.btn-xs { padding: clamp(3px, 0.6vmin, 4.5px) clamp(6.5px, 0.95vmin, 9px); font-size: clamp(9px, 1.05vmin, 10.5px); border-radius: 6px; }
 
-    <!-- SMART INBOX -->
-    <div id="inboxModal" class="modal-backdrop" style="z-index:72;">
-        <div class="hardware-panel modal-card" style="max-width:650px;">
-            <div class="modal-header">
-                <div class="row-wrap" style="gap:6px;">
-                    <h2 style="font-size:13px;font-weight:800;letter-spacing:0.04em;">📬 INBOX</h2>
-                    <span id="inboxUnreadCountBadge" class="badge badge-sky mono">0 New</span>
-                </div>
-                <div class="row-wrap">
-                    <button type="button" id="inboxMarkAllBtn" class="btn btn-xs btn-sky" onclick="markAllInboxRead()">✓ Read All</button>
-                    <button type="button" class="btn btn-sm" onclick="closeInboxModal()">← Back</button>
-                </div>
-            </div>
-            <div class="tab-bar" style="padding:6px 12px;">
-                <button type="button" id="inboxTabNew" class="tab-btn active" onclick="switchInboxTab('new')">📥 New</button>
-                <button type="button" id="inboxTabAll" class="tab-btn" onclick="switchInboxTab('all')">🗂️ All</button>
-            </div>
-            <div id="inboxSlotsContainer" class="modal-body modal-scroll inbox-stream">
-                <div id="inboxEmptyState" class="recessed-well hidden" style="padding:26px 16px;text-align:center;color:var(--text-muted);order:99;">
-                    ✨ All caught up.
-                </div>
+/* Click-to-Reveal Pill */
+.reveal-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 2.5px 8px;
+    border-radius: 6px;
+    background: rgba(15, 23, 42, 0.92);
+    border: 1px dashed #334155;
+    color: #94a3b8;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: clamp(9px, 1.05vmin, 10.5px);
+    font-weight: 700;
+    cursor: pointer;
+    transition: border-color 0.12s ease, color 0.12s ease, background 0.12s ease;
+}
+.reveal-pill:hover { border-color: #38bdf8; color: #e2e8f0; background: rgba(56, 189, 248, 0.12); }
+.reveal-pill.revealed { border-style: solid; border-color: rgba(56, 189, 248, 0.48); color: #e0f2fe; background: rgba(56, 189, 248, 0.10); }
 
-                <!-- SLOT 1: SEASON RESULTS -->
-                <div id="mailSlot_seasonResults" class="mail-item unread hidden" onclick="acknowledgeStaticSlot('seasonResults')">
-                    <div class="row-between" style="gap:6px;flex-wrap:wrap;">
-                        <div class="row-wrap" style="gap:5px;min-width:0;">
-                            <span class="badge badge-amber mono" style="font-size:8px;">🏆 RESULTS</span>
-                            <strong id="slotResTitle" style="font-size:12px;color:#fff;">Season Results</strong>
-                        </div>
-                        <div class="row" style="gap:5px;">
-                            <span id="slotResTime" class="mono mail-time">Just now</span>
-                            <span id="slotResStateBadge" class="badge badge-sky mono" style="font-size:8px;">NEW</span>
-                        </div>
-                    </div>
-                    <div class="mail-body">
-                        <div class="mail-kv"><span class="mono mail-k">#1 CHAMPION:</span><span id="slotResChamp" class="mail-v">-</span></div>
-                        <div class="mail-kv"><span class="mono mail-k">TOP 5:</span><span id="slotResTop5" class="mail-v">-</span></div>
-                        <div class="mail-kv"><span class="mono mail-k">YOUR RANK:</span><span id="slotResYourRank" class="mail-v">-</span></div>
-                        <div class="mail-kv"><span class="mono mail-k">STATUS:</span><span id="slotResNext" class="mail-v">-</span></div>
-                    </div>
-                    <div id="slotResRewardBar" class="recessed-well row-between" style="padding:7px 9px;margin-top:8px;">
-                        <span id="slotResRewardLabel" class="mono" style="font-size:10px;color:#fcd34d;">🎁 Reward</span>
-                        <div id="slotResRewardAction" class="row" style="gap:6px;"></div>
-                    </div>
-                </div>
+@keyframes godPulse {
+    0%, 100% { box-shadow: 0 0 14px rgba(0, 245, 212, 0.7); border-color: #00f5d4; }
+    50% { box-shadow: 0 0 22px rgba(251, 191, 36, 0.85); border-color: #fbbf24; }
+}
+.btn-god-active {
+    background: linear-gradient(135deg, #064e3b 0%, #0f172a 50%, #581c87 100%) !important;
+    color: #fff !important;
+    border: 1.5px solid #00f5d4 !important;
+    animation: godPulse 1.4s ease-in-out infinite !important;
+}
 
-                <!-- SLOT 2: OFF-SEASON GAP -->
-                <div id="mailSlot_seasonGap" class="mail-item unread hidden" onclick="acknowledgeStaticSlot('seasonGap')">
-                    <div class="row-between" style="gap:6px;flex-wrap:wrap;">
-                        <div class="row-wrap" style="gap:5px;min-width:0;">
-                            <span class="badge badge-sky mono" style="font-size:8px;">⏳ OFF-SEASON</span>
-                            <strong id="slotGapTitle" style="font-size:12px;color:#fff;">Off-Season Gap</strong>
-                        </div>
-                        <div class="row" style="gap:5px;">
-                            <span id="slotGapTime" class="mono mail-time">Live</span>
-                            <span id="slotGapStateBadge" class="badge badge-sky mono" style="font-size:8px;">NEW</span>
-                        </div>
-                    </div>
-                    <div class="mail-body">
-                        <div class="mail-kv"><span class="mono mail-k">NEXT SEASON:</span><span id="slotGapTimer" class="mail-v">-</span></div>
-                        <div class="mail-kv"><span class="mono mail-k">NEXT TOP 5:</span><span id="slotGapNextReward" class="mail-v">-</span></div>
-                        <div class="mail-kv"><span class="mono mail-k">HALL OF FAME:</span><span class="mail-v">All-Time #1 Void Prismatic FX remains live</span></div>
-                    </div>
-                </div>
+.badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 2px 7px;
+    border-radius: 999px;
+    font-size: clamp(8.5px, 1.0vmin, 10px);
+    font-weight: 700;
+    border: 1px solid #262f45;
+    background: #0d121d;
+    color: var(--text-muted);
+    white-space: nowrap;
+}
+.badge-emerald { background: rgba(16, 185, 129, 0.15); border-color: rgba(16, 185, 129, 0.38); color: #6ee7b7; }
+.badge-sky     { background: rgba(56, 189, 248, 0.15); border-color: rgba(56, 189, 248, 0.38); color: #7dd3fc; }
+.badge-amber   { background: rgba(245, 158, 11, 0.15); border-color: rgba(245, 158, 11, 0.38); color: #fcd34d; }
+.badge-red     { background: rgba(239, 68, 68, 0.18); border-color: rgba(239, 68, 68, 0.42); color: #fca5a5; }
+.badge-cyan    { background: rgba(0, 245, 212, 0.14); border-color: rgba(0, 245, 212, 0.42); color: #5eead4; }
+.badge-violet  { background: rgba(168, 85, 247, 0.16); border-color: rgba(168, 85, 247, 0.42); color: #d8b4fe; }
 
-                <!-- SLOT 3: SEASON LIVE -->
-                <div id="mailSlot_seasonLive" class="mail-item unread hidden" onclick="acknowledgeStaticSlot('seasonLive')">
-                    <div class="row-between" style="gap:6px;flex-wrap:wrap;">
-                        <div class="row-wrap" style="gap:5px;min-width:0;">
-                            <span class="badge badge-emerald mono" style="font-size:8px;">🔥 SEASON LIVE</span>
-                            <strong id="slotLiveTitle" style="font-size:12px;color:#fff;">Season 1 Live</strong>
-                        </div>
-                        <div class="row" style="gap:5px;">
-                            <span id="slotLiveTime" class="mono mail-time">Live</span>
-                            <span id="slotLiveStateBadge" class="badge badge-sky mono" style="font-size:8px;">NEW</span>
-                        </div>
-                    </div>
-                    <div class="mail-body">
-                        <div class="mail-kv"><span class="mono mail-k">TIME LEFT:</span><span id="slotLiveStatus" class="mail-v">-</span></div>
-                        <div class="mail-kv"><span class="mono mail-k">TOP 5 REWARD:</span><span id="slotLiveReward" class="mail-v">-</span></div>
-                        <div class="mail-kv"><span class="mono mail-k">ALL-TIME #1:</span><span class="mail-v">Void Prismatic FX</span></div>
-                        <div class="mail-kv"><span class="mono mail-k">NEXT:</span><span id="slotLiveNext" class="mail-v">-</span></div>
-                    </div>
-                </div>
+@keyframes voidShift {
+    0%, 100% { background-position: 0% 50%; border-color: #00f5d4; }
+    50% { background-position: 100% 50%; border-color: #ff007f; }
+}
+.lb-card-prism {
+    background: linear-gradient(120deg, rgba(10, 14, 26, 0.96) 0%, rgba(36, 12, 58, 0.85) 45%, rgba(8, 45, 62, 0.85) 85%, rgba(10, 14, 26, 0.96) 100%);
+    background-size: 220% 220%;
+    border: 1.5px solid #00f5d4;
+    animation: voidShift 3.5s ease-in-out infinite;
+}
+.skin-card-void { background: linear-gradient(135deg, rgba(18, 10, 38, 0.92), rgba(7, 36, 48, 0.88)) !important; border-color: rgba(0, 245, 212, 0.55) !important; }
+.skin-card-aether { background: linear-gradient(135deg, rgba(8, 28, 48, 0.92), rgba(22, 16, 48, 0.88)) !important; border-color: rgba(56, 189, 248, 0.50) !important; }
+.skin-card-solar { background: linear-gradient(135deg, rgba(44, 20, 6, 0.92), rgba(40, 8, 18, 0.88)) !important; border-color: rgba(245, 158, 11, 0.50) !important; }
+.skin-card-chrono { background: linear-gradient(135deg, rgba(6, 36, 26, 0.92), rgba(8, 28, 34, 0.88)) !important; border-color: rgba(16, 185, 129, 0.50) !important; }
 
-                <!-- SLOT 4: HALL OF FAME #1 -->
-                <div id="mailSlot_hofCrown" class="mail-item unread hidden" onclick="acknowledgeStaticSlot('hofCrown')">
-                    <div class="row-between" style="gap:6px;flex-wrap:wrap;">
-                        <div class="row-wrap" style="gap:5px;min-width:0;">
-                            <span id="slotHofKindBadge" class="badge badge-violet mono" style="font-size:8px;">👑 HALL OF FAME</span>
-                            <strong id="slotHofTitle" style="font-size:12px;color:#fff;">All-Time #1 Crown</strong>
-                        </div>
-                        <div class="row" style="gap:5px;">
-                            <span id="slotHofTime" class="mono mail-time">-</span>
-                            <span id="slotHofStateBadge" class="badge badge-sky mono" style="font-size:8px;">NEW</span>
-                        </div>
-                    </div>
-                    <div class="mail-body">
-                        <div class="mail-kv"><span class="mono mail-k">#1 HOLDER:</span><span id="slotHofChamp" class="mail-v">-</span></div>
-                        <div class="mail-kv"><span class="mono mail-k">REWARD:</span><span id="slotHofReward" class="mail-v">-</span></div>
-                    </div>
-                    <div id="slotHofActionBar" class="recessed-well row-between hidden" style="padding:7px 9px;margin-top:8px;border-color:rgba(0,245,212,0.45);">
-                        <span class="mono" style="font-size:10px;color:#5eead4;">🌌 Void Prismatic FX Unlocked</span>
-                        <button type="button" id="slotHofEquipBtn" class="btn btn-xs btn-emerald" onclick="event.stopPropagation();equipVoidFromInbox()">✨ Equip</button>
-                    </div>
-                </div>
+/* Boot Splash */
+.boot-backdrop { background: radial-gradient(circle at 50% 45%, rgba(12, 22, 42, 0.78), rgba(3, 5, 10, 0.94)); }
+.boot-card { max-width: min(92%, 420px); padding: clamp(14px, 3vmin, 26px); text-align: center; gap: clamp(8px, 1.6vmin, 14px); overflow-y: auto; }
+.boot-title { font-size: clamp(16px, 3.2vmin, 24px); color: #fff; letter-spacing: 0.06em; }
+.boot-hint { font-size: clamp(9.5px, 1.15vmin, 11px); color: #7dd3fc; letter-spacing: 0.14em; }
+.boot-enter-btn { width: 100%; padding: clamp(10px, 1.8vmin, 14px) 16px; font-size: clamp(12px, 1.6vmin, 14px); letter-spacing: 0.08em; }
 
-                <!-- SLOT 5: SKIN EXPIRED -->
-                <div id="mailSlot_skinExpired" class="mail-item unread hidden" onclick="acknowledgeStaticSlot('skinExpired')">
-                    <div class="row-between" style="gap:6px;flex-wrap:wrap;">
-                        <div class="row-wrap" style="gap:5px;min-width:0;">
-                            <span class="badge badge-red mono" style="font-size:8px;">⌛ EXPIRED</span>
-                            <strong id="slotExpTitle" style="font-size:12px;color:#fff;">Seasonal Skin Ended</strong>
-                        </div>
-                        <div class="row" style="gap:5px;">
-                            <span id="slotExpTime" class="mono mail-time">-</span>
-                            <span id="slotExpStateBadge" class="badge badge-sky mono" style="font-size:8px;">NEW</span>
-                        </div>
-                    </div>
-                    <div class="mail-body">
-                        <div class="mail-kv"><span class="mono mail-k">SKIN:</span><span id="slotExpDesc" class="mail-v">-</span></div>
-                        <div class="mail-kv"><span class="mono mail-k">RE-EARN:</span><span id="slotExpTip" class="mail-v">-</span></div>
-                    </div>
-                </div>
-            </div>
-        </div>
-    </div>
+/* Full-Screen Dynamic Main Menu */
+.menu-fullscreen-backdrop {
+    padding: 0 !important;
+    background: linear-gradient(180deg, rgba(4, 7, 14, 0.70) 0%, rgba(4, 7, 14, 0.36) 48%, rgba(4, 7, 14, 0.84) 100%);
+}
+.menu-shell {
+    width: 100%;
+    height: 100%;
+    border-radius: 0;
+    border: none;
+    background-color: rgba(8, 12, 20, 0.52);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    padding-top: env(safe-area-inset-top);
+    padding-bottom: env(safe-area-inset-bottom);
+    padding-left: env(safe-area-inset-left);
+    padding-right: env(safe-area-inset-right);
+}
+.menu-top-bar {
+    padding: clamp(7px, 1.4vmin, 14px) clamp(11px, 2.2vmin, 26px);
+    background: rgba(9, 13, 22, 0.86);
+    border-bottom: 1px solid rgba(56, 189, 248, 0.22);
+}
+.status-dot-live {
+    width: 9px; height: 9px; border-radius: 50%; background: #00f5d4;
+    box-shadow: 0 0 10px #00f5d4; flex-shrink: 0;
+}
+.menu-brand-title { font-size: clamp(12.5px, 2.2vmin, 21px); color: #fff; letter-spacing: 0.06em; }
+.menu-content {
+    flex: 1;
+    min-height: 0;
+    padding: clamp(8px, 1.8vmin, 22px) clamp(10px, 2.4vmin, 28px);
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+}
+.menu-grid {
+    width: 100%;
+    max-width: 1160px;
+    margin: 0 auto;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 295px), 1fr));
+    gap: clamp(9px, 1.8vmin, 20px);
+    align-items: start;
+}
+.menu-card-pad { padding: clamp(8px, 1.4vmin, 14px); }
+.pilot-dot-lg { width: 11px; height: 11px; border-radius: 50%; background: #38bdf8; flex-shrink: 0; }
+.pilot-dot-md { width: 9px; height: 9px; border-radius: 50%; background: #38bdf8; flex-shrink: 0; }
+.pilot-name-lg { font-size: clamp(12px, 1.55vmin, 15px); color: #fff; }
+.prev-acc-card { border-color: #2b364d; }
+.prev-acc-label { font-size: 8.5px; color: var(--text-dim); letter-spacing: 0.1em; margin-bottom: 4px; }
+.new-uid-banner {
+    margin-top: 9px;
+    padding: 8px 10px;
+    background: rgba(6, 78, 59, 0.25);
+    border-color: rgba(16, 185, 129, 0.50);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+.auth-feedback { margin-top: 7px; font-size: 10.5px; padding: 5px 9px; border-radius: 7px; }
+.menu-lock-hint {
+    padding: 8px 11px;
+    font-size: clamp(9.5px, 1.15vmin, 11px);
+    color: #fcd34d;
+    border-color: rgba(245, 158, 11, 0.35);
+    background: rgba(245, 158, 11, 0.07);
+    line-height: 1.4;
+}
+.menu-season-strip { padding: clamp(7px, 1.3vmin, 12px) clamp(9px, 1.5vmin, 14px); flex-wrap: wrap; gap: 6px; font-size: clamp(9.5px, 1.15vmin, 12px); }
+.menu-loadout-strip { padding: clamp(6px, 1.1vmin, 10px) clamp(9px, 1.4vmin, 13px); gap: 6px; font-size: clamp(9px, 1.05vmin, 11px); color: var(--text-muted); flex-wrap: wrap; }
+.menu-stats-grid { gap: clamp(6px, 1.1vmin, 12px); }
+.stat-tile { padding: clamp(7px, 1.4vmin, 14px) clamp(9px, 1.5vmin, 14px); }
+.stat-k { font-size: clamp(8px, 0.95vmin, 9.5px); color: var(--text-dim); letter-spacing: 0.06em; }
+.stat-v { font-size: clamp(12.5px, 2.1vmin, 20px); font-weight: 800; margin-top: 3px; }
 
-    <!-- LEADERBOARD -->
-    <div id="leaderboardModal" class="modal-backdrop" style="z-index:75;">
-        <div class="hardware-panel modal-card" style="max-width:660px;">
-            <div class="modal-header">
-                <div>
-                    <h2 style="font-size:13px;font-weight:800;letter-spacing:0.04em;">🏆 LEADERBOARD</h2>
-                    <div id="lbSeasonHeaderSub" class="mono" style="font-size:10px;color:#fcd34d;margin-top:2px;">Season 1</div>
-                </div>
-                <div class="row-wrap">
-                    <button type="button" id="lbDevManageBtn" class="btn btn-xs btn-sky hidden" onclick="toggleLbDevManage()">🛠️ Manage</button>
-                    <button type="button" class="btn btn-sm" onclick="closeLeaderboardModal()">← Back</button>
-                </div>
-            </div>
-            <div class="tab-bar" style="padding:6px 12px;">
-                <button type="button" id="lbTabSeason" class="tab-btn active" onclick="switchLeaderboardTab('season')">🔥 Season</button>
-                <button type="button" id="lbTabAllTime" class="tab-btn" onclick="switchLeaderboardTab('alltime')">👑 All-Time</button>
-            </div>
-            <div id="leaderboardListContainer" class="modal-body modal-scroll stack-xs"></div>
-        </div>
-    </div>
+.menu-action-dock {
+    flex-shrink: 0;
+    padding: clamp(7px, 1.3vmin, 14px) clamp(10px, 2.2vmin, 26px);
+    background: rgba(9, 13, 22, 0.90);
+    border-top: 1px solid rgba(56, 189, 248, 0.22);
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: clamp(6px, 1.1vmin, 12px);
+}
+.menu-play-btn {
+    flex: 1 1 170px;
+    max-width: 340px;
+    padding: clamp(8px, 1.5vmin, 13px) clamp(12px, 1.8vmin, 22px);
+    font-size: clamp(11.5px, 1.45vmin, 14.5px);
+    letter-spacing: 0.06em;
+}
+.menu-secondary-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: clamp(5px, 0.9vmin, 9px);
+    flex: 2 1 260px;
+    justify-content: flex-end;
+}
+.menu-dock-btn { padding: clamp(7px, 1.3vmin, 11px) clamp(9px, 1.4vmin, 14px); }
 
-    <!-- PAUSE / SETTINGS HUB -->
-    <div id="pauseSettingsModal" class="modal-backdrop" style="z-index:65;">
-        <div class="hardware-panel modal-card" style="max-width:780px;">
-            <div class="modal-header">
-                <div class="row">
-                    <span style="width:8px;height:8px;border-radius:50%;background:#38bdf8;"></span>
-                    <h2 id="settingsModalTitle" style="font-size:13px;font-weight:800;letter-spacing:0.04em;">SETTINGS</h2>
-                </div>
-                <div class="row-wrap" style="justify-content:flex-end;">
-                    <button type="button" id="inGameRestartBtn" class="btn btn-xs btn-amber hidden" onclick="startGameSession()">↻ Restart</button>
-                    <button type="button" id="inGameMenuBtn" class="btn btn-xs btn-danger hidden" onclick="returnToMainMenu()">🏠 Menu</button>
-                    <button type="button" id="resumeOrCloseSettingsBtn" class="btn btn-sm btn-emerald active" onclick="resumeFromSettings()">← Back</button>
-                </div>
-            </div>
+/* Garage Preview Stage & Modular Pro Color Studio */
+.garage-stage {
+    padding: clamp(6px, 1.1vmin, 11px);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 7px;
+}
+.garage-canvas {
+    width: 100%;
+    max-width: 580px;
+    height: clamp(104px, 20vh, 168px);
+    border-radius: 8px;
+    background: #05070c;
+    border: 1px solid #1e2638;
+    display: block;
+}
 
-            <div class="tab-bar">
-                <button type="button" id="setTabBtn_game" class="tab-btn active" onclick="switchSettingsTab('game')">🎮 Game</button>
-                <button type="button" id="setTabBtn_garage" class="tab-btn" onclick="switchSettingsTab('garage')">🏎️ Garage</button>
-                <button type="button" id="setTabBtn_profile" class="tab-btn" onclick="switchSettingsTab('profile')">👤 Profile</button>
-                <button type="button" id="setTabBtn_sounds" class="tab-btn" onclick="switchSettingsTab('sounds')">🔊 Audio</button>
-                <button type="button" id="setTabBtn_controls" class="tab-btn" onclick="switchSettingsTab('controls')">🕹️ Controls</button>
-                <button type="button" id="setTabBtn_graphics" class="tab-btn" onclick="switchSettingsTab('graphics')">🖥️ Graphics</button>
-                <button type="button" id="setTabBtn_dev" class="tab-btn hidden" onclick="switchSettingsTab('dev')" style="color:#67e8f9;">🛠️ Dev</button>
-            </div>
+.color-studio {
+    padding: 0;
+    overflow: hidden;
+    border-color: rgba(56, 189, 248, 0.24);
+}
+.color-channel-tabs {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 4px;
+    padding: 6px;
+    background: #070a11;
+    border-bottom: 1px solid #1b2232;
+}
+.chan-tab {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    padding: 6px 5px;
+    border-radius: 7px;
+    background: #101522;
+    border: 1px solid #222b3f;
+    color: #94a3b8;
+    font-size: clamp(9px, 1.08vmin, 11px);
+    font-weight: 700;
+    cursor: pointer;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    transition: background 0.1s ease, border-color 0.1s ease, color 0.1s ease;
+}
+.chan-tab:hover { background: #182033; color: #e2e8f0; }
+.chan-tab.active {
+    background: rgba(56, 189, 248, 0.18);
+    border-color: #38bdf8;
+    color: #fff;
+    box-shadow: inset 0 0 0 1px rgba(56, 189, 248, 0.35);
+}
+.chan-dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    border: 1.5px solid rgba(255, 255, 255, 0.45);
+    flex-shrink: 0;
+}
+.color-studio-body {
+    padding: 10px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+}
+.color-active-preview {
+    width: 24px;
+    height: 24px;
+    border-radius: 7px;
+    border: 2px solid rgba(255, 255, 255, 0.55);
+    box-shadow: 0 0 12px rgba(0, 0, 0, 0.6);
+    flex-shrink: 0;
+}
+.color-hex-input {
+    width: 82px !important;
+    padding: 4px 8px !important;
+    font-size: 11px !important;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    text-align: center;
+}
+.color-sliders-stack {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+.color-slider-row {
+    display: grid;
+    grid-template-columns: 32px 1fr 40px;
+    align-items: center;
+    gap: 8px;
+}
+.color-slider-k { font-size: 9.5px; font-weight: 800; color: var(--text-muted); letter-spacing: 0.05em; }
+.color-slider-v { font-size: 10px; font-weight: 700; color: #7dd3fc; text-align: right; }
+.color-track {
+    position: relative;
+    height: 20px;
+    border-radius: 999px;
+    border: 1.5px solid rgba(255, 255, 255, 0.22);
+    cursor: ew-resize;
+    box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.5);
+}
+.color-track-hue {
+    background: linear-gradient(90deg, #ff0000 0%, #ffff00 17%, #00ff00 33%, #00ffff 50%, #0000ff 67%, #ff00ff 83%, #ff0000 100%);
+}
+.color-thumb {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    background: #ffffff;
+    border: 2.5px solid #090d16;
+    box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.9), 0 2px 8px rgba(0, 0, 0, 0.85);
+    transform: translate(-50%, -50%);
+    pointer-events: none;
+}
 
-            <div class="modal-body modal-scroll stack-sm">
-                <!-- GAME -->
-                <div id="setTab_game" class="stack-sm">
-                    <div class="row-between">
-                        <span class="mono" style="font-size:10px;color:var(--text-muted);font-weight:700;">🎯 DIFFICULTY &amp; DIMENSIONS</span>
-                        <button type="button" class="btn btn-xs btn-sky" onclick="resetGameSettingsOnly()">↺ Reset</button>
-                    </div>
-                    <div class="recessed-well stack-xs" style="padding:9px 11px;">
-                        <div class="row-between">
-                            <span class="mono" style="font-size:11px;font-weight:700;">🎯 DIFFICULTY</span>
-                            <span id="diffCurrentLabel" class="mono" style="font-size:10px;color:#34d399;font-weight:700;">Easy</span>
-                        </div>
-                        <div class="grid-4">
-                            <button type="button" id="diffBtn_easy" class="btn btn-sm" onclick="setDifficulty('easy')">🟢 Easy (1.0x)</button>
-                            <button type="button" id="diffBtn_normal" class="btn btn-sm" onclick="setDifficulty('normal')">🔵 Normal (1.2x)</button>
-                            <button type="button" id="diffBtn_hard" class="btn btn-sm" onclick="setDifficulty('hard')">🟠 Hard (1.5x)</button>
-                            <button type="button" id="diffBtn_void" class="btn btn-sm" onclick="setDifficulty('void')">🟣 Void (2.0x)</button>
-                        </div>
-                    </div>
-                    <div class="recessed-well stack-xs" style="padding:9px 11px;">
-                        <div class="row-between" style="flex-wrap:wrap;">
-                            <span class="mono" style="font-size:11px;font-weight:700;">🌍 DIMENSIONS</span>
-                            <button type="button" id="autoBiomeToggleBtn" class="btn btn-xs btn-emerald" onclick="toggleAutoBiomeCycle()">🔄 Auto-Cycle: ON</button>
-                        </div>
-                        <div id="biomeGridSelector" class="grid-3"></div>
-                    </div>
-                </div>
+.swatch-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    align-items: center;
+}
+.swatch-btn {
+    width: clamp(23px, 3.2vmin, 28px);
+    height: clamp(23px, 3.2vmin, 28px);
+    border-radius: 7px;
+    border: 1.5px solid rgba(255, 255, 255, 0.24);
+    cursor: pointer;
+    transition: transform 0.08s ease, border-color 0.1s ease, box-shadow 0.1s ease;
+}
+.swatch-btn:hover { transform: scale(1.08); border-color: rgba(255, 255, 255, 0.7); }
+.swatch-btn.active { border-color: #fff; box-shadow: 0 0 0 2.5px rgba(56, 189, 248, 0.75); transform: scale(1.06); }
 
-                <!-- GARAGE -->
-                <div id="setTab_garage" class="stack-sm hidden">
-                    <div class="row-between" style="flex-wrap:wrap;">
-                        <span class="mono" style="font-size:10px;color:var(--text-muted);font-weight:700;">🏎️ GARAGE STUDIO</span>
-                        <div class="row-wrap">
-                            <button type="button" id="garageNitroPreviewBtn" class="btn btn-xs btn-amber" onclick="toggleGarageNitroPreview()">🔥 Nitro: ON</button>
-                            <button type="button" class="btn btn-xs btn-sky" onclick="triggerGarageEmpPreview()">⚡ EMP</button>
-                            <button type="button" class="btn btn-xs" onclick="resetVehicleCustomization()">↺ Reset</button>
-                        </div>
-                    </div>
+/* HUD */
+.hud-collapsible { transition: opacity 0.15s ease, transform 0.15s ease; }
+#gameViewportWrapper.hud-hidden .hud-collapsible { opacity: 0 !important; pointer-events: none !important; transform: translateY(-4px); }
+#gameViewportWrapper.hud-hidden #mobilePauseBtn { display: none !important; }
+#gameViewportWrapper.hud-hidden #mobileTopRightPill { background: transparent !important; border-color: transparent !important; box-shadow: none !important; padding: 0 !important; }
 
-                    <div class="recessed-well garage-stage">
-                        <canvas id="garagePreviewCanvas" width="560" height="184" class="garage-canvas"></canvas>
-                        <div class="row-wrap" style="justify-content:center;">
-                            <button type="button" class="btn btn-xs" onclick="applyGaragePreset('steel')">⚙️ Steel</button>
-                            <button type="button" class="btn btn-xs" onclick="applyGaragePreset('cobalt')">💠 Cobalt</button>
-                            <button type="button" class="btn btn-xs" onclick="applyGaragePreset('crimson')">🩸 Crimson</button>
-                            <button type="button" class="btn btn-xs" onclick="applyGaragePreset('emerald')">🟢 Emerald</button>
-                            <button type="button" class="btn btn-xs" onclick="applyGaragePreset('solar')">☀️ Solar</button>
-                            <button type="button" class="btn btn-xs" onclick="applyGaragePreset('amethyst')">🔮 Amethyst</button>
-                        </div>
-                    </div>
+header.hud-header {
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    z-index: 30;
+    padding: max(5px, env(safe-area-inset-top)) max(7px, env(safe-area-inset-right)) 4px max(7px, env(safe-area-inset-left));
+    pointer-events: none;
+}
+.hud-wrap { max-width: 1460px; margin: 0 auto; display: flex; align-items: center; justify-content: space-between; gap: 5px; flex-wrap: nowrap; }
+.hud-pill { pointer-events: auto; display: flex; align-items: center; gap: clamp(3.5px, 0.75vmin, 7px); padding: clamp(3px, 0.6vmin, 4.5px) clamp(5px, 1vmin, 10px); border-radius: 11px; min-width: 0; }
+.hud-center-pill { font-size: clamp(9.5px, 1.1vmin, 10.5px); flex-shrink: 1; }
+.hud-chip { background: var(--surface-well); border: 1px solid #1b202b; padding: 2px clamp(4px, 0.7vmin, 6px); border-radius: 6px; font-size: clamp(9px, 1.1vmin, 11px); white-space: nowrap; }
+.epoch-chip { display: flex; flex-direction: column; gap: 2px; padding: 2px 6px; }
+.epoch-prog-track { width: 100%; min-width: 34px; height: 2.5px; background: #162033; border-radius: 999px; overflow: hidden; }
+.epoch-prog-fill { height: 100%; background: linear-gradient(90deg, #38bdf8, #00f5d4); transition: width 0.1s linear; }
 
-                    <!-- Modular Pro Color Studio -->
-                    <div class="recessed-well color-studio">
-                        <div id="garageChannelTabs" class="color-channel-tabs">
-                            <button type="button" id="chanTab_bodyPrimary" class="chan-tab active" onclick="selectGarageColorChannel('bodyPrimary')"><span id="chanDot_bodyPrimary" class="chan-dot"></span>🎨 Body</button>
-                            <button type="button" id="chanTab_bodySecondary" class="chan-tab" onclick="selectGarageColorChannel('bodySecondary')"><span id="chanDot_bodySecondary" class="chan-dot"></span>✨ Trim</button>
-                            <button type="button" id="chanTab_canopyColor" class="chan-tab" onclick="selectGarageColorChannel('canopyColor')"><span id="chanDot_canopyColor" class="chan-dot"></span>🪟 Canopy</button>
-                            <button type="button" id="chanTab_empColor" class="chan-tab" onclick="selectGarageColorChannel('empColor')"><span id="chanDot_empColor" class="chan-dot"></span>⚡ EMP/Rail</button>
-                            <button type="button" id="chanTab_boostColor" class="chan-tab" onclick="selectGarageColorChannel('boostColor')"><span id="chanDot_boostColor" class="chan-dot"></span>🔥 Nitro</button>
-                        </div>
+.hull-track { width: clamp(28px, 4.5vw, 52px); height: 6px; background: #1a202c; border-radius: 999px; overflow: hidden; }
+.hull-fill { height: 100%; background: #34d399; transition: width 0.12s ease, background 0.18s ease; }
 
-                        <div class="color-studio-body">
-                            <div class="row-between" style="flex-wrap:wrap;gap:6px;">
-                                <div class="row" style="gap:7px;">
-                                    <span id="colorActiveSwatch" class="color-active-preview"></span>
-                                    <span id="colorActiveLabel" class="mono" style="font-size:10.5px;font-weight:800;color:#fff;">🎨 BODY PAINT</span>
-                                </div>
-                                <div class="row" style="gap:5px;">
-                                    <span class="mono" style="font-size:9.5px;color:var(--text-dim);">HEX</span>
-                                    <input type="text" id="colorHexInput" maxlength="7" autocomplete="off" spellcheck="false" class="mono color-hex-input" value="#475569" oninput="handleColorHexInput(this.value)">
-                                </div>
-                            </div>
+@keyframes hullDangerPulse {
+    0%, 100% { border-color: rgba(239, 68, 68, 0.85); box-shadow: 0 0 10px rgba(239, 68, 68, 0.45); }
+    50% { border-color: #1b202b; box-shadow: none; }
+}
+.hull-low-alert { animation: hullDangerPulse 0.75s ease-in-out infinite; }
 
-                            <div class="color-sliders-stack mono">
-                                <div class="color-slider-row">
-                                    <span class="color-slider-k">HUE</span>
-                                    <div id="colorTrack_h" class="color-track color-track-hue" data-hsl="h"><div id="colorThumb_h" class="color-thumb"></div></div>
-                                    <span id="colorVal_h" class="color-slider-v">215°</span>
-                                </div>
-                                <div class="color-slider-row">
-                                    <span class="color-slider-k">SAT</span>
-                                    <div id="colorTrack_s" class="color-track" data-hsl="s"><div id="colorThumb_s" class="color-thumb"></div></div>
-                                    <span id="colorVal_s" class="color-slider-v">19%</span>
-                                </div>
-                                <div class="color-slider-row">
-                                    <span class="color-slider-k">LIT</span>
-                                    <div id="colorTrack_l" class="color-track" data-hsl="l"><div id="colorThumb_l" class="color-thumb"></div></div>
-                                    <span id="colorVal_l" class="color-slider-v">34%</span>
-                                </div>
-                            </div>
+@keyframes empReadyGlow {
+    0%, 100% { filter: drop-shadow(0 0 6px rgba(56, 189, 248, 0.75)); }
+    50% { filter: drop-shadow(0 0 1px rgba(56, 189, 248, 0.15)); }
+}
+.emp-ready-pulse { animation: empReadyGlow 1.1s ease-in-out infinite; }
 
-                            <div id="garageSwatchesGrid" class="swatch-row"></div>
-                        </div>
-                    </div>
+.hud-left-dock { position: absolute; top: clamp(38px, 7.2%, 54px); left: max(7px, env(safe-area-inset-left)); z-index: 20; display: flex; flex-direction: column; gap: 5px; pointer-events: none; }
+.radar-panel { width: clamp(72px, 10.5vmin, 98px); padding: 5px; border-radius: 12px; display: flex; flex-direction: column; align-items: center; gap: 3px; }
+.radar-well { width: clamp(58px, 8.8vmin, 82px); height: clamp(58px, 8.8vmin, 82px); border-radius: 8px; overflow: hidden; }
+.meter-panel { width: clamp(72px, 10.5vmin, 98px); padding: 5px 7px; border-radius: 11px; display: flex; flex-direction: column; gap: 4px; pointer-events: auto; }
+.meter-head { display: flex; justify-content: space-between; font-size: 8px; font-weight: 700; }
+.meter-track { width: 100%; height: 5px; background: #090b10; border-radius: 999px; overflow: hidden; margin-top: 2px; }
 
-                    <div class="recessed-well stack-xs" style="padding:9px 11px;">
-                        <div class="row-between" style="flex-wrap:wrap;">
-                            <span class="mono" style="font-size:10.5px;font-weight:700;">🌌 CHROMA &amp; FX SKINS</span>
-                            <span id="nitroSkinAccessHint" class="mono" style="font-size:9.5px;color:#fcd34d;">All-Time #1 &amp; Top 5</span>
-                        </div>
-                        <div id="nitroSkinSelectorGrid" class="grid-2"></div>
-                    </div>
-                </div>
+footer.hud-footer {
+    position: absolute; bottom: 0; left: 0; right: 0; z-index: 30;
+    padding: 4px max(8px, env(safe-area-inset-right)) max(7px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left));
+    pointer-events: none; display: flex; align-items: flex-end; justify-content: space-between; gap: 6px;
+}
+.lead-bar { margin: 0 auto; padding: clamp(4px, 0.7vmin, 6px) clamp(8px, 1.3vmin, 13px); border-radius: 10px; display: flex; align-items: center; gap: clamp(5px, 0.9vmin, 8px); font-size: clamp(9px, 1.1vmin, 11px); min-width: 0; max-width: 100%; }
+.touch-group { pointer-events: auto; padding: clamp(3.5px, 0.65vmin, 5px); border-radius: 13px; display: flex; align-items: center; gap: clamp(4px, 0.75vmin, 6px); flex-shrink: 0; }
+.touch-paddle {
+    background: linear-gradient(180deg, rgba(24, 31, 46, 0.96) 0%, rgba(12, 16, 25, 0.96) 100%);
+    border: 1px solid rgba(56, 189, 248, 0.42); border-radius: 10px;
+    min-width: clamp(42px, 7.8vw, 64px); min-height: clamp(36px, 9.2vh, 52px); padding: 3px 6px;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    color: #fff; cursor: pointer; box-shadow: 0 4px 10px rgba(0, 0, 0, 0.6);
+    transition: transform 0.05s ease, background 0.05s ease;
+}
+.touch-paddle:active, .touch-paddle.active-press { transform: scale(0.93); background: rgba(56, 189, 248, 0.34); border-color: #38bdf8; }
+.touch-paddle-brake { border-color: rgba(239, 68, 68, 0.45); }
+.touch-paddle-nitro { border-color: rgba(245, 158, 11, 0.55); background: rgba(245, 158, 11, 0.14); }
+.touch-paddle-emp   { border-color: rgba(56, 189, 248, 0.60); background: rgba(56, 189, 248, 0.18); }
 
-                <!-- PROFILE -->
-                <div id="setTab_profile" class="stack-sm hidden">
-                    <div class="recessed-well stack-sm" style="padding:11px 13px;">
-                        <div class="row-between" style="flex-wrap:wrap;">
-                            <div class="row-wrap">
-                                <span id="profColorDot" class="pilot-dot-md"></span>
-                                <strong id="profNameDisplay" style="font-size:15px;color:#fff;">Pilot</strong>
-                                <button type="button" id="profTagRevealBtn" class="reveal-pill" onclick="toggleRevealField('profTag')">ID: #•••• 👁</button>
-                                <span id="profRoleDisplay" class="badge mono">PILOT</span>
-                            </div>
-                            <button type="button" class="btn btn-xs btn-danger" onclick="logoutFromProfile()">⏻ Logout</button>
-                        </div>
+/* Epoch 250 Alerts */
+@keyframes holoHudPulse {
+    0%, 100% { border-color: rgba(244, 63, 94, 0.80); box-shadow: 0 0 18px rgba(244, 63, 94, 0.28); transform: scale(1); }
+    50% { border-color: rgba(0, 245, 212, 0.90); box-shadow: 0 0 28px rgba(0, 245, 212, 0.38); transform: scale(1.015); }
+}
+@keyframes bannerSlideIn { from { opacity: 0; transform: translateY(-8px); } to { opacity: 1; transform: translateY(0); } }
+#epoch250Alert { position: absolute; top: clamp(42px, 8%, 58px); left: 0; right: 0; z-index: 45; display: none; justify-content: center; pointer-events: none; padding: 0 12px; animation: bannerSlideIn 0.2s ease-out; }
+.holo-top-klaxon {
+    background: linear-gradient(180deg, rgba(24, 6, 14, 0.76), rgba(8, 20, 34, 0.64));
+    border: 1.2px solid rgba(244, 63, 94, 0.78); border-radius: 12px; padding: 7px 16px; text-align: center;
+    max-width: 380px; width: 100%; animation: holoHudPulse 0.6s ease-in-out infinite; text-shadow: 0 0 8px rgba(0, 0, 0, 0.95);
+}
+.alert-kicker { font-size: 9px; font-weight: 800; color: #67e8f9; letter-spacing: 0.12em; }
+.alert-title { font-size: clamp(12.5px, 2.1vmin, 16px); color: #fff; margin-top: 2px; }
+.alert-sub { font-size: 8.5px; color: #fcd34d; margin-top: 2px; }
+#singularityBanner { position: absolute; top: clamp(42px, 8%, 58px); left: 0; right: 0; z-index: 25; display: none; justify-content: center; pointer-events: none; padding: 0 12px; animation: bannerSlideIn 0.22s ease-out; }
+.singularity-pill { padding: 4.5px 14px; border-radius: 9px; background: rgba(20, 8, 38, 0.82); border: 1px solid rgba(0, 245, 212, 0.68); color: #a5f3fc; font-size: clamp(9px, 1.05vmin, 10px); font-weight: 800; box-shadow: 0 4px 16px rgba(0, 245, 212, 0.18); }
 
-                        <div class="recessed-well" style="padding:9px 11px;background:#07090e;border-color:rgba(56,189,248,0.32);">
-                            <div class="row-between" style="flex-wrap:wrap;gap:6px;">
-                                <div>
-                                    <div class="mono" style="font-size:9px;color:#7dd3fc;font-weight:700;">🔑 17-DIGIT LOGIN UID</div>
-                                    <button type="button" id="profUidRevealBtn" class="reveal-pill" style="margin-top:5px;font-size:13px;padding:4px 10px;" onclick="toggleRevealField('profUid')">•••• •••• •••• ••••• 👁</button>
-                                </div>
-                                <button type="button" id="copyUidBtn" class="btn btn-xs btn-emerald hidden" onclick="copyCurrentAccountUid('copyUidBtn')">📋 Copy UID</button>
-                            </div>
-                        </div>
+/* Toast Notifications */
+#toastContainer { position: absolute; bottom: clamp(12px, 2vmin, 20px); right: clamp(12px, 2vmin, 20px); z-index: 120; display: flex; flex-direction: column; gap: 6px; pointer-events: none; max-width: min(86%, 340px); }
+.toast-pill {
+    padding: 8px 12px; border-radius: 10px; background: rgba(11, 15, 24, 0.96);
+    border: 1px solid rgba(56, 189, 248, 0.48); color: #e2e8f0; font-size: 11px; font-weight: 600;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.75); animation: bannerSlideIn 0.16s ease-out;
+}
+.toast-pill.toast-ok { border-color: rgba(16, 185, 129, 0.58); color: #a7f3d0; }
+.toast-pill.toast-err { border-color: rgba(239, 68, 68, 0.60); color: #fecaca; }
 
-                        <div class="grid-4 mono">
-                            <div class="recessed-well" style="padding:7px 9px;"><div style="font-size:8.5px;color:var(--text-dim);">🪪 PUBLIC ID</div><div id="profPubIdDisplay" class="truncate" style="font-size:10px;color:#7dd3fc;margin-top:2px;">-</div></div>
-                            <div class="recessed-well" style="padding:7px 9px;"><div style="font-size:8.5px;color:var(--text-dim);">📅 JOINED</div><div id="profCreatedDisplay" style="font-size:11px;margin-top:2px;">-</div></div>
-                            <div class="recessed-well" style="padding:7px 9px;"><div style="font-size:8.5px;color:var(--text-dim);">✨ SKINS</div><div id="profRewardsDisplay" class="truncate" style="font-size:11px;color:#fcd34d;margin-top:2px;">None</div></div>
-                            <div class="recessed-well" style="padding:7px 9px;"><div style="font-size:8.5px;color:var(--text-dim);">🏁 RUNS</div><div id="profRunsDisplay" style="font-size:11px;color:#34d399;margin-top:2px;">0</div></div>
-                        </div>
+@keyframes eqBounce { 0%, 100% { height: 4px; } 50% { height: 11px; } }
+.eq-wrap { display: flex; align-items: flex-end; gap: 2px; height: 12px; }
+.eq-bar { width: 3px; border-radius: 2px; }
+.eq-1 { background: #34d399; animation: eqBounce 0.48s ease-in-out infinite; }
+.eq-2 { background: #38bdf8; animation: eqBounce 0.35s ease-in-out infinite 0.12s; }
+.eq-3 { background: #fbbf24; animation: eqBounce 0.58s ease-in-out infinite 0.24s; }
+.eq-paused { animation: none !important; height: 4px !important; }
 
-                        <div id="profDeleteSection" class="row-between" style="padding-top:8px;border-top:1px solid #1b202b;flex-wrap:wrap;">
-                            <div>
-                                <div style="font-size:11.5px;font-weight:700;color:#fca5a5;">🗑️ Delete Account</div>
-                                <div style="font-size:10px;color:var(--text-dim);">Permanently erases your account &amp; scores.</div>
-                            </div>
-                            <button type="button" class="btn btn-xs btn-danger" onclick="deleteActiveAccountSelf()">🗑️ Delete</button>
-                        </div>
-                    </div>
-                </div>
+/* Modals */
+.modal-backdrop { position: absolute; inset: 0; background: rgba(4, 6, 10, 0.84); display: none; align-items: center; justify-content: center; padding: clamp(5px, 1.3vmin, 16px); }
+.modal-card { border-radius: 15px; width: 100%; max-height: min(94%, 94dvh); display: flex; flex-direction: column; overflow: hidden; animation: modalPop 0.14s cubic-bezier(0.16, 1, 0.3, 1); }
+.gameover-card { max-width: min(94%, 480px); padding: clamp(10px, 2vmin, 18px); text-align: center; gap: clamp(6px, 1.4vmin, 10px); border-color: rgba(239, 68, 68, 0.45); overflow-y: auto; }
+@keyframes modalPop { from { opacity: 0; transform: scale(0.97) translateY(4px); } to { opacity: 1; transform: scale(1) translateY(0); } }
+.modal-header { padding: clamp(7px, 1.2vmin, 11px) clamp(10px, 1.7vmin, 16px); background: #0c0f16; border-bottom: 1px solid var(--border-subtle); display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-shrink: 0; flex-wrap: wrap; }
+.modal-body { padding: clamp(8px, 1.4vmin, 14px) clamp(10px, 1.7vmin, 16px); flex: 1; min-height: 0; }
 
-                <!-- AUDIO -->
-                <div id="setTab_sounds" class="stack-sm hidden">
-                    <div class="row-between">
-                        <span class="mono" style="font-size:10px;color:var(--text-muted);font-weight:700;">🔊 AUDIO MIXER</span>
-                        <button type="button" class="btn btn-xs btn-sky" onclick="resetSoundSettingsOnly()">↺ Reset</button>
-                    </div>
-                    <div class="recessed-well stack-xs" style="padding:9px 11px;">
-                        <div class="row-between">
-                            <span class="mono" style="font-size:10.5px;font-weight:700;">🎵 SOUNDTRACK</span>
-                            <span id="ostLockStatus" class="mono" style="font-size:10px;color:#7dd3fc;">Cyber-Synth</span>
-                        </div>
-                        <div id="ostButtonsGrid" class="grid-3">
-                            <button type="button" id="ostBtn_synth" class="recessed-well" style="padding:8px;text-align:left;cursor:pointer;" onclick="selectOstMode('synth')">
-                                <div style="font-weight:700;font-size:11.5px;color:#fff;">🎹 Cyber-Synth</div>
-                                <div style="font-size:9.5px;color:var(--text-muted);">128 BPM</div>
-                            </button>
-                            <button type="button" id="ostBtn_mitadru" class="recessed-well" style="padding:8px;text-align:left;cursor:pointer;" onclick="selectOstMode('mitadru')">
-                                <div class="row-between"><span style="font-weight:700;font-size:11.5px;color:#fff;">🎧 Mixtape</span><span class="badge badge-cyan mono" style="font-size:8px;">DEV</span></div>
-                                <div style="font-size:9.5px;color:var(--text-muted);">Mitadru.m4a</div>
-                            </button>
-                            <button type="button" id="ostBtn_custom" class="recessed-well" style="padding:8px;text-align:left;cursor:pointer;" onclick="selectOstMode('custom')">
-                                <div style="font-weight:700;font-size:11.5px;color:#fff;" class="truncate">📂 Custom</div>
-                                <div id="customOstBtnSub" style="font-size:9.5px;color:var(--text-muted);" class="truncate">None</div>
-                            </button>
-                        </div>
-                        <div class="row-between" style="padding-top:6px;border-top:1px solid #1b202b;flex-wrap:wrap;">
-                            <span id="customSongStatusText" class="mono truncate" style="font-size:10px;color:var(--text-muted);max-width:280px;">Custom Track (&le; 20 MB)</span>
-                            <div class="row-wrap">
-                                <input type="file" id="customSongFileInput" accept="audio/*,*/*" class="hidden" onchange="handleCustomSongUpload(this.files)">
-                                <button type="button" class="btn btn-xs btn-emerald" onclick="document.getElementById('customSongFileInput').click()">📤 Upload</button>
-                                <button type="button" id="removeMyCustomSongBtn" class="btn btn-xs btn-danger hidden" onclick="removeCurrentPilotCustomSong()">✕</button>
-                            </div>
-                        </div>
-                    </div>
-                    <div id="volumeSlidersGrid" class="recessed-well grid-2 mono" style="padding:9px 11px;row-gap:8px;column-gap:14px;"></div>
-                </div>
+.tab-bar { display: flex; gap: 5px; padding: clamp(5px, 0.9vmin, 7px) clamp(9px, 1.5vmin, 12px); background: #090b10; border-bottom: 1px solid var(--border-subtle); flex-shrink: 0; overflow-x: auto; }
+.tab-btn { flex: 1 0 auto; min-width: 58px; padding: clamp(4.5px, 0.85vmin, 6.5px) clamp(7px, 1.1vmin, 10px); border-radius: 7px; font-size: clamp(9.5px, 1.15vmin, 11.5px); font-weight: 600; background: #131722; color: #cbd5e1; border: 1px solid #232836; cursor: pointer; text-align: center; white-space: nowrap; }
+.tab-btn.active { background: #38bdf8; color: #04131c; border-color: #7dd3fc; font-weight: 800; }
 
-                <!-- CONTROLS -->
-                <div id="setTab_controls" class="stack-sm hidden">
-                    <div class="row-between" style="flex-wrap:wrap;">
-                        <span id="ctrlPlatformHeaderLabel" class="mono" style="font-size:10px;color:var(--text-muted);font-weight:700;">🕹️ CONTROLS</span>
-                        <button type="button" class="btn btn-xs btn-sky" onclick="resetControlSettingsOnly()">↺ Reset</button>
-                    </div>
+.row { display: flex; align-items: center; gap: 6px; }
+.row-center { display: flex; align-items: center; justify-content: center; gap: 6px; }
+.row-between { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.row-wrap { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.stack-xs { display: flex; flex-direction: column; gap: 6px; }
+.stack-sm { display: flex; flex-direction: column; gap: 8px; }
+.grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 165px), 1fr)); gap: 8px; }
+.grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 145px), 1fr)); gap: 7px; }
+.grid-4 { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 115px), 1fr)); gap: 6px; }
+.gameover-card .grid-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.truncate { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hidden { display: none !important; }
 
-                    <div class="mobile-only recessed-well stack-xs" style="padding:9px 11px;">
-                        <div class="grid-3">
-                            <button type="button" id="mobCtrl_buttons" class="btn btn-sm" onclick="setMobileControlMode('buttons')">◀▶ Paddles</button>
-                            <button type="button" id="mobCtrl_drag" class="btn btn-sm" onclick="setMobileControlMode('drag')">👆 Tap Lane</button>
-                            <button type="button" id="mobCtrl_tilt" class="btn btn-sm" onclick="setMobileControlMode('tilt')">📲 Gyro</button>
-                        </div>
-                        <div id="gyroCalibrationBox" class="recessed-well stack-xs" style="padding:8px 10px;opacity:0.4;pointer-events:none;">
-                            <div class="row-between" style="flex-wrap:wrap;">
-                                <div class="row"><span class="mono" style="font-size:10px;color:var(--text-muted);">📐 ANGLE</span><span id="gyroLiveAngleLabel" class="badge badge-sky mono">0.0°</span></div>
-                                <div class="row-wrap">
-                                    <button type="button" id="invertGyroBtn" class="btn btn-xs" onclick="toggleInvertGyro()">⇄ Flip: OFF</button>
-                                    <button type="button" class="btn btn-xs btn-sky active" onclick="calibrateTiltSensor(false)">🎯 Center</button>
-                                </div>
-                            </div>
-                            <div class="mono">
-                                <div class="row-between" style="font-size:10px;"><span style="color:var(--text-muted);">Sensitivity</span><span id="gyroSpeedLabel" style="color:#7dd3fc;">65%</span></div>
-                                <input type="range" id="gyroSpeedSlider" min="20" max="100" value="65" oninput="updateGyroSpeedSetting(this.value)">
-                            </div>
-                        </div>
-                        <div class="row-between" style="padding-top:5px;border-top:1px solid #1b202b;flex-wrap:wrap;">
-                            <span style="font-size:11px;color:var(--text-muted);">🔥 Double-Tap Nitro</span>
-                            <button type="button" id="doubleTapNitroBtn" class="btn btn-xs btn-emerald" onclick="toggleDoubleTapNitro()">ON</button>
-                        </div>
-                    </div>
+/* Smart Inbox Stream */
+.inbox-stream {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+.mail-item {
+    background: #0d111a;
+    border: 1px solid #1f2636;
+    border-radius: 11px;
+    padding: 10px 12px;
+    cursor: pointer;
+    transition: border-color 0.14s ease, opacity 0.15s ease, background 0.14s ease;
+}
+.mail-item:hover { border-color: #38bdf8; }
+.mail-item.unread {
+    border-left: 3.5px solid #38bdf8;
+    background: linear-gradient(90deg, rgba(56, 189, 248, 0.08) 0%, #101726 42%);
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35);
+}
+.mail-item.alert-overtaken {
+    border-left: 3.5px solid #ef4444;
+    background: linear-gradient(90deg, rgba(239, 68, 68, 0.14) 0%, rgba(45, 10, 18, 0.72) 55%);
+    border-color: rgba(239, 68, 68, 0.45);
+}
+.mail-item.is-seen { opacity: 0.74; border-left: 3px solid #334155; }
+.mail-time { font-size: 9px; color: var(--text-dim); font-weight: 600; }
+.mail-body { margin-top: 6px; display: flex; flex-direction: column; gap: 4px; font-size: 11.5px; color: #cbd5e1; line-height: 1.42; }
+.mail-kv { display: flex; flex-wrap: wrap; gap: 5px; align-items: baseline; }
+.mail-k { font-size: 9.5px; font-weight: 700; color: #7dd3fc; letter-spacing: 0.04em; }
+.mail-v { color: #e2e8f0; }
 
-                    <div class="pc-only recessed-well stack-xs" style="padding:9px 11px;">
-                        <div class="row-between" style="flex-wrap:wrap;">
-                            <span class="mono" style="font-size:10.5px;font-weight:700;">⌨️ KEYBINDS</span>
-                            <span class="mono" style="font-size:9.5px;color:var(--text-dim);">Click to rebind &bull; ESC = Pause</span>
-                        </div>
-                        <div id="pcKeybindGrid" class="grid-3 mono"></div>
-                    </div>
-                </div>
+.lb-card { background: #0e131e; border: 1px solid #1f2738; border-radius: 10px; padding: 8px 11px; display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.lb-card-top5 { border-color: rgba(245, 158, 11, 0.45); background: linear-gradient(90deg, rgba(245, 158, 11, 0.08), #0e131e 42%); }
+.lb-card-self { box-shadow: inset 0 0 0 1px rgba(16, 185, 129, 0.55); }
 
-                <!-- GRAPHICS -->
-                <div id="setTab_graphics" class="stack-sm hidden">
-                    <div class="row-between" style="flex-wrap:wrap;">
-                        <span class="mono" style="font-size:10px;color:#34d399;font-weight:700;">🖥️ GRAPHICS &amp; OPTICS</span>
-                        <div class="row-wrap">
-                            <!-- <button type="button" class="btn btn-xs" onclick="clearLocalDeviceCache()">🧹 Clear Cache</button> -->
-                            <button type="button" class="btn btn-xs btn-sky" onclick="resetGraphicsSettingsOnly()">↺ Reset</button>
-                        </div>
-                    </div>
-                    <div class="recessed-well stack-xs" style="padding:9px 11px;">
-                        <div class="row-between">
-                            <span class="mono" style="font-size:10.5px;font-weight:700;">⚡ PRESET</span>
-                            <span id="gfxPresetActiveLabel" class="mono" style="font-size:10px;color:#7dd3fc;font-weight:700;">MEDIUM</span>
-                        </div>
-                        <div id="gfxPresetButtonsGrid" class="grid-4"></div>
-                    </div>
-                    <div class="recessed-well stack-xs mono" style="padding:9px 11px;">
-                        <div class="grid-3">
-                            <div>
-                                <div class="row-between" style="font-size:10px;"><span style="color:var(--text-muted);">🔍 Scale</span><span id="gfxResLabel" style="color:#34d399;">1.00x</span></div>
-                                <input type="range" id="gfxResSlider" min="60" max="150" step="5" value="100" oninput="updateGfxResolution(this.value)">
-                            </div>
-                            <div>
-                                <div class="row-between" style="font-size:10px;"><span style="color:var(--text-muted);">🛣️ Distance</span><span id="gfxSlicesLabel" style="color:#7dd3fc;">26 Seg</span></div>
-                                <input type="range" id="gfxSlicesSlider" min="16" max="48" step="2" value="26" oninput="updateGfxDrawSlices(this.value)">
-                            </div>
-                            <div>
-                                <div class="row-between" style="font-size:10px;"><span style="color:var(--text-muted);">🌧️ Weather</span><span id="gfxParticleLabel" style="color:#c084fc;">65%</span></div>
-                                <input type="range" id="gfxParticleSlider" min="0" max="150" step="1" value="65" oninput="updateGfxParticles(this.value)">
-                            </div>
-                        </div>
-                        <div id="gfxTogglesGrid" class="grid-3" style="padding-top:4px;"></div>
-                    </div>
-                    <div class="recessed-well stack-xs" style="padding:9px 11px;">
-                        <div class="row-between">
-                            <span class="mono" style="font-size:10.5px;font-weight:700;">🎞️ COLOR GRADE</span>
-                            <button type="button" id="deactivateOpticFilterBtn" class="btn btn-xs btn-danger hidden" onclick="setVisualFilter('filter-standard')">✕ Clear</button>
-                        </div>
-                        <div id="gfxFilterButtonsGrid" class="grid-4"></div>
-                    </div>
-                </div>
-
-                <!-- DEV CONSOLE -->
-                <div id="setTab_dev" class="stack-sm hidden">
-                    <div class="recessed-well stack-sm" style="padding:11px;border-color:rgba(0,245,212,0.4);">
-                        <div class="row-between" style="border-bottom:1px solid #1b202b;padding-bottom:7px;flex-wrap:wrap;">
-                            <span class="mono" style="font-size:11px;font-weight:800;color:#67e8f9;">🛠️ DEV CONSOLE</span>
-                            <div class="row-wrap">
-                                <span id="devRtBadge" class="badge badge-amber mono">🟡 SYNC</span>
-                                <button type="button" class="btn btn-xs btn-sky" onclick="forceManualCloudSync()">↻ Sync</button>
-                            </div>
-                        </div>
-
-                        <div class="row-between recessed-well" style="padding:7px 9px;flex-wrap:wrap;">
-                            <span class="mono" style="font-size:10.5px;font-weight:700;">🚀 WARP EPOCH</span>
-                            <div class="row-wrap">
-                                <input type="number" id="devEpochInput" min="1" max="99999" value="250" class="mono" style="width:80px;text-align:center;">
-                                <button type="button" class="btn btn-xs btn-sky active" onclick="devStartAtCustomEpoch()">▶ Warp</button>
-                                <button type="button" id="devGodModeBtn" class="btn btn-xs btn-sky" onclick="toggleDevGodMode()">🛡️ God: OFF</button>
-                            </div>
-                        </div>
-
-                        <div class="recessed-well stack-xs" style="padding:8px 9px;">
-                            <div class="row-between" style="flex-wrap:wrap;gap:6px;">
-                                <span class="mono" style="font-size:10px;font-weight:700;color:#fcd34d;">🏆 SEASONS</span>
-                                <span id="devSeasonStateLabel" class="badge badge-amber mono">S1 &bull; ACTIVE</span>
-                            </div>
-                            <div class="grid-4">
-                                <button type="button" class="btn btn-xs btn-amber" onclick="devShiftSeason(-1)">⏪ -1 Ssn</button>
-                                <button type="button" class="btn btn-xs btn-amber" onclick="devStepSeasonPhase(-1)">◀ -Phase</button>
-                                <button type="button" class="btn btn-xs btn-amber" onclick="devStepSeasonPhase(1)">▶ +Phase</button>
-                                <button type="button" class="btn btn-xs btn-danger" onclick="devResetSeasons()">↺ Reset S1</button>
-                            </div>
-                        </div>
-
-                        <div class="grid-3">
-                            <button type="button" class="btn btn-xs btn-danger" onclick="devResetAllScores()">↺ Reset Scores</button>
-                            <button type="button" class="btn btn-xs btn-danger" onclick="devDeleteAllNonDevAccounts()">🗑️ Delete Players</button>
-                            <button type="button" class="btn btn-xs btn-purge" onclick="devFactoryPurgeDatabase()">☢️ Purge All DB</button>
-                        </div>
-
-                        <div class="recessed-well stack-xs" style="padding:8px 9px;">
-                            <div class="row-between" style="flex-wrap:wrap;gap:6px;">
-                                <div class="row">
-                                    <span class="mono" style="font-size:10px;font-weight:700;color:#cbd5e1;">👥 PILOTS</span>
-                                    <span id="devAccCountBadge" class="badge mono">0</span>
-                                </div>
-                                <input type="text" id="devAccSearchInput" placeholder="Filter name / ID" style="width:150px;padding:3px 7px;font-size:10px;" oninput="renderDevAccountsList()">
-                            </div>
-                            <div id="devAccountsList" class="stack-xs modal-scroll" style="max-height:165px;"></div>
-                        </div>
-
-                        <div class="recessed-well stack-xs" style="padding:8px 9px;">
-                            <div class="row-between" style="flex-wrap:wrap;gap:6px;">
-                                <span class="mono" style="font-size:10px;font-weight:700;color:#cbd5e1;">🎵 LOCAL TRACKS</span>
-                                <button type="button" class="btn btn-xs btn-danger" onclick="devResetAllCustomSongs()">🗑️ Clear</button>
-                            </div>
-                            <div id="devCustomSongsList" class="stack-xs" style="font-size:10px;color:var(--text-muted);"></div>
-                        </div>
-
-                        <div id="devConsoleFeedback" class="hidden mono badge-cyan" style="padding:5px 9px;border-radius:7px;font-size:10px;"></div>
-                    </div>
-                </div>
-            </div>
-        </div>
-    </div>
-
-    <!-- CONFIRMATION MODAL -->
-    <div id="confirmModal" class="modal-backdrop" style="z-index:110;">
-        <div class="hardware-panel modal-card" style="max-width:380px;padding:16px;gap:12px;border-color:rgba(239,68,68,0.45);">
-            <div class="row-between">
-                <strong id="confirmModalTitle" style="font-size:13.5px;color:#fff;">Confirm Action</strong>
-                <span class="badge badge-red mono">⚠️ CONFIRM</span>
-            </div>
-            <div id="confirmModalBody" style="font-size:12px;color:#cbd5e1;line-height:1.45;white-space:pre-line;"></div>
-            <div class="row" style="justify-content:flex-end;">
-                <button type="button" class="btn btn-sm" onclick="resolveConfirmModal(false)">Cancel</button>
-                <button type="button" id="confirmModalOkBtn" class="btn btn-sm btn-danger" onclick="resolveConfirmModal(true)">Confirm</button>
-            </div>
-        </div>
-    </div>
-
-    <!-- HUD HEADER -->
-    <header class="hud-header">
-        <div class="hud-wrap">
-            <div class="hud-collapsible hardware-panel hud-pill">
-                <div class="row" style="gap:5px;">
-                    <span id="hudPilotDot" style="width:8px;height:8px;border-radius:50%;background:#34d399;flex-shrink:0;"></span>
-                    <span id="hudPilotCallsign" class="truncate" style="font-size:clamp(9.5px,1.15vmin,11px);font-weight:700;max-width:95px;">PILOT</span>
-                </div>
-                <span class="hud-chip mono"><strong id="hudScore" style="color:#34d399;">000000</strong></span>
-                <div class="hud-chip epoch-chip mono">
-                    <span id="hudEpoch" style="color:#7dd3fc;font-weight:700;">EP 1</span>
-                    <div class="epoch-prog-track"><div id="hudEpochProgFill" class="epoch-prog-fill" style="width:0%;"></div></div>
-                </div>
-                <span class="hud-chip mono" id="hudCombo" style="color:#fcd34d;font-weight:700;">1.0x</span>
-                <div id="hudHullChip" class="hud-chip row" style="gap:4px;">
-                    <span class="mono hide-sm" style="font-size:8.5px;color:var(--text-muted);">🛡️</span>
-                    <div class="hull-track"><div id="hudArmorBar" class="hull-fill" style="width:100%;"></div></div>
-                    <span id="hudArmorPct" class="mono" style="font-size:9.5px;font-weight:700;color:#34d399;">100%</span>
-                </div>
-            </div>
-
-            <div class="hud-collapsible hardware-panel hud-pill mono hud-center-pill">
-                <span id="hudBiomeName" class="truncate" style="color:#7dd3fc;font-weight:700;max-width:130px;">🌌 Cyber Void</span>
-                <span style="color:#334155;">|</span>
-                <span id="hudWarningBadge" class="badge badge-emerald" style="font-size:9px;">CLEAR</span>
-                <span class="hide-md" style="color:#334155;">|</span>
-                <span class="hide-md truncate" style="color:#fcd34d;max-width:140px;">👑 <strong id="hudLeaderMini">Unclaimed</strong></span>
-            </div>
-
-            <div class="row" style="pointer-events:auto;">
-                <div class="pc-only hud-collapsible hardware-panel hud-pill">
-                    <div class="hud-chip row" style="gap:5px;">
-                        <div class="eq-wrap"><span class="eq-bar eq-1 eq-paused"></span><span class="eq-bar eq-2 eq-paused"></span><span class="eq-bar eq-3 eq-paused"></span></div>
-                        <span id="hudOstShortLabel" class="mono" style="font-size:9px;color:#cbd5e1;">SYNTH</span>
-                    </div>
-                    <span id="pcHideUiHintBadge" class="hud-chip mono" style="font-size:9.5px;color:var(--text-muted);">[H] UI &bull; [ESC] Pause</span>
-                </div>
-                <div id="mobileTopRightPill" class="mobile-only hardware-panel hud-pill" style="padding:3.5px 5px;">
-                    <button type="button" id="mobilePauseBtn" class="btn btn-xs btn-sky" onclick="openSettingsModal('game')">⏸</button>
-                    <button type="button" id="mobileHideUiBtn" class="btn btn-xs" onclick="toggleGameHudVisibility()">👁️</button>
-                </div>
-            </div>
-        </div>
-    </header>
-
-    <!-- LEFT RADAR & METERS -->
-    <div class="hud-collapsible hud-left-dock">
-        <div class="hardware-panel radar-panel">
-            <div class="row-between mono" style="width:100%;font-size:8px;">
-                <span style="color:var(--text-muted);font-weight:700;">📡 RADAR</span>
-                <span id="hudSpeedKmh" style="color:#34d399;font-weight:700;">90 km/h</span>
-            </div>
-            <div class="recessed-well radar-well">
-                <canvas id="miniRadarCanvas" width="80" height="80" style="width:100%;height:100%;display:block;"></canvas>
-            </div>
-        </div>
-        <div class="hardware-panel meter-panel mono">
-            <div>
-                <div class="meter-head" style="color:#fcd34d;"><span>🔥 NITRO</span><span id="hudNitroPct">100%</span></div>
-                <div class="meter-track"><div id="hudNitroBar" style="height:100%;background:#fbbf24;width:100%;"></div></div>
-            </div>
-            <div id="hudEmpMeterBox">
-                <div class="meter-head" style="color:#7dd3fc;"><span>⚡ EMP</span><span id="hudEmpPct">READY!</span></div>
-                <div class="meter-track"><div id="hudEmpBar" style="height:100%;background:#38bdf8;width:100%;"></div></div>
-            </div>
-            <button type="button" id="hudDevRefillBtn" class="btn btn-xs btn-sky hidden" style="width:100%;margin-top:2px;font-size:8px;" onpointerdown="devRefillAllSystems()">⚡ MAX [R]</button>
-        </div>
-    </div>
-
-    <!-- FOOTER -->
-    <footer class="hud-footer">
-        <div id="mobileLeftTouchGroup" class="mobile-only hardware-panel touch-group">
-            <button type="button" class="touch-paddle" onpointerdown="steerLane(-1);this.classList.add('active-press')" onpointerup="this.classList.remove('active-press')" onpointerleave="this.classList.remove('active-press')" onpointercancel="this.classList.remove('active-press')">
-                <span style="font-size:clamp(14px,2.2vmin,18px);line-height:1;color:#7dd3fc;font-weight:900;">◀</span>
-                <span class="mono" style="font-size:8px;margin-top:2px;">LEFT</span>
-            </button>
-            <button type="button" class="touch-paddle" onpointerdown="steerLane(1);this.classList.add('active-press')" onpointerup="this.classList.remove('active-press')" onpointerleave="this.classList.remove('active-press')" onpointercancel="this.classList.remove('active-press')">
-                <span style="font-size:clamp(14px,2.2vmin,18px);line-height:1;color:#7dd3fc;font-weight:900;">▶</span>
-                <span class="mono" style="font-size:8px;margin-top:2px;">RIGHT</span>
-            </button>
-        </div>
-
-        <div class="hud-collapsible hardware-panel lead-bar mono">
-            <span class="truncate">🎯 LEAD: <strong id="hudLeadName" style="color:#fff;">CLEAR</strong></span>
-            <span style="color:#334155;">|</span>
-            <span>⏱️ TTC: <strong id="hudLeadTtc" style="color:#34d399;">STABLE</strong></span>
-            <span class="hide-sm" style="color:#334155;">|</span>
-            <span class="hide-sm">📐 DGI: <strong id="hudLeadDgi" style="color:#7dd3fc;">0.00</strong></span>
-        </div>
-
-        <div id="mobileRightTouchGroup" class="mobile-only hardware-panel touch-group">
-            <button type="button" class="touch-paddle touch-paddle-brake" onpointerdown="setBraking(true);this.classList.add('active-press')" onpointerup="setBraking(false);this.classList.remove('active-press')" onpointerleave="setBraking(false);this.classList.remove('active-press')" onpointercancel="setBraking(false);this.classList.remove('active-press')">
-                <span style="font-size:clamp(12px,1.9vmin,15px);line-height:1;">🛑</span>
-                <span class="mono" style="font-size:8px;margin-top:2px;color:#fecaca;">BRAKE</span>
-            </button>
-            <button type="button" class="touch-paddle touch-paddle-nitro" onpointerdown="setBoosting(true);this.classList.add('active-press')" onpointerup="setBoosting(false);this.classList.remove('active-press')" onpointerleave="setBoosting(false);this.classList.remove('active-press')" onpointercancel="setBoosting(false);this.classList.remove('active-press')">
-                <span style="font-size:clamp(12px,1.9vmin,15px);line-height:1;">🔥</span>
-                <span class="mono" style="font-size:8px;margin-top:2px;color:#fde68a;">NITRO</span>
-            </button>
-            <button type="button" id="mobileEmpPaddle" class="touch-paddle touch-paddle-emp" onpointerdown="triggerNeuralEmp();this.classList.add('active-press')" onpointerup="this.classList.remove('active-press')" onpointerleave="this.classList.remove('active-press')" onpointercancel="this.classList.remove('active-press')">
-                <span style="font-size:clamp(12px,1.9vmin,15px);line-height:1;">⚡</span>
-                <span class="mono" style="font-size:8px;margin-top:2px;color:#bae6fd;">EMP</span>
-            </button>
-        </div>
-    </footer>
-</div>
-</body>
-</html>
+/* Responsive Breakpoints */
+@media (max-width: 920px) {
+    .hide-md { display: none !important; }
+}
+@media (max-height: 500px) {
+    .menu-content { justify-content: flex-start; padding-top: 6px; padding-bottom: 6px; }
+    .hud-left-dock { transform: scale(0.84); transform-origin: top left; }
+    .garage-canvas { height: 100px; }
+    .stat-tile { padding: 6px 8px; }
+    .menu-action-dock { padding-top: 6px; padding-bottom: 6px; }
+    .gameover-card { padding: 9px 13px; gap: 6px; }
+    .gameover-card .recessed-well { padding: 5px 8px !important; }
+    .boot-card { padding: 12px 16px; gap: 7px; }
+    .color-track { height: 18px; }
+}
+@media (max-width: 680px) {
+    .hide-sm { display: none !important; }
+    .menu-play-btn { max-width: none; }
+    .menu-secondary-actions { justify-content: stretch; }
+    .menu-dock-btn { flex: 1 1 auto; }
+    .hud-left-dock { transform: scale(0.86); transform-origin: top left; }
+    .color-channel-tabs { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+body.is-mobile .grid-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+body.is-mobile .grid-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+body.is-mobile .grid-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
