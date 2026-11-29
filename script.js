@@ -3922,7 +3922,7 @@ function openSettingsModal(tab = 'game') {
     document.getElementById('inGameRestartBtn').classList.toggle('hidden', !gameState.running);
     document.getElementById('inGameMenuBtn').classList.toggle('hidden', !gameState.running);
     syncDevUiVisibility(); switchSettingsTab(tab);
-    buildBiomeSelectorGrid(); buildGarageUI(); buildGraphicsUI(); syncOstButtonsUI(); refreshMenuAccountUI(); refreshSeasonUI(); renderDevAccountsList(); renderDevCustomSongsList();
+    buildBiomeSelectorGrid(); buildGarageUI(); buildGraphicsUI(); syncOstButtonsUI(); syncMobileControlTogglesUI(); refreshKeybindLabels(); refreshMenuAccountUI(); refreshSeasonUI(); renderDevAccountsList(); renderDevCustomSongsList();
     document.getElementById('pauseSettingsModal').style.display = 'flex';
     if (tab === 'garage') setTimeout(syncGarageCanvasResolution, 30);
     syncCursorVisibility();
@@ -3953,6 +3953,7 @@ function switchSettingsTab(tab) {
     });
     if (tab === 'garage') setTimeout(() => { syncGarageCanvasResolution(); buildGarageUI(); }, 20);
     if (tab === 'profile') refreshMenuAccountUI();
+    if (tab === 'controls') { syncMobileControlTogglesUI(); refreshKeybindLabels(); }
     if (tab === 'dev') { refreshSeasonUI(); renderDevAccountsList(); renderDevCustomSongsList(); }
 }
 function syncDevUiVisibility() {
@@ -3985,7 +3986,7 @@ function resetGameSettingsOnly() { setDifficulty('easy'); globalSettings.autoCyc
 
 function buildVolumeSlidersUI() {
     const sl = [{ k: 'master', l: '🔊 Master' }, { k: 'music', l: '🎵 Game OST' }, { k: 'menuMusic', l: '🎹 Menu Music' }, { k: 'engine', l: '🏎️ Engine' }, { k: 'sfx', l: '⚡ SFX & EMP' }, { k: 'uiClick', l: '🖱️ UI Clicks' }];
-    document.getElementById('volumeSlidersGrid').innerHTML = sl.map(s => { const p = Math.round((globalSettings.audio[s.k] || 0) * 100); return `<div><div class="row-between" style="font-size:10px;"><span style="color:var(--text-muted);">${s.l}</span><span id="volLbl_${s.k}" style="color:#7dd3fc;">${p}%</span></div><input type="range" id="volSld_${s.k}" min="0" max="100" value="${p}" oninput="updateVolumeSetting('${s.k}',this.value)"></div>`; }).join('');
+    document.getElementById('volumeSlidersGrid').innerHTML = sl.map(s => { const p = Math.round((globalSettings.audio[s.k] || 0) * 100); domCache[`volLbl_${s.k}`] = `${p}%`; return `<div><div class="row-between" style="font-size:10px;"><span style="color:var(--text-muted);">${s.l}</span><span id="volLbl_${s.k}" style="color:#7dd3fc;">${p}%</span></div><input type="range" id="volSld_${s.k}" min="0" max="100" value="${p}" oninput="updateVolumeSetting('${s.k}',this.value)"></div>`; }).join('');
 }
 function updateVolumeSetting(ch, val) {
     const n = Math.max(0, Math.min(100, parseInt(val, 10) || 0)) / 100;
@@ -4048,27 +4049,52 @@ async function clearLocalDeviceCache() {
     lsRemove(LS_DEVICE_CFG); lsRemove(LS_LAST_OUT_UID);
     lastLoggedOutUid = ''; lastLoggedOutPreview = null;
     await clearAllLocalSongsStore();
+    awaitingRebindAction = null;
     globalSettings = getDefaultGlobalSettings();
+    biomeIdx = 0; cachedGradients.key = '';
+    setTextCached('hudBiomeName', BIOME_THEMES[0].label);
     setDifficulty(globalSettings.difficulty);
-    buildVolumeSlidersUI(); buildKeybindGridUI();
-    setMobileControlMode(globalSettings.controls.mobileMode); updateGyroSpeedSetting(65);
+    buildBiomeSelectorGrid();
+    buildVolumeSlidersUI();
+    buildKeybindGridUI();
+    setMobileControlMode(globalSettings.controls.mobileMode);
+    updateGyroSpeedSetting(Math.round(globalSettings.controls.gyroSensitivity * 100));
+    syncMobileControlTogglesUI();
     buildGraphicsUI(); applyGraphicsPreset('medium'); setVisualFilter('filter-standard');
+    refreshQuickLoadoutStrip();
+    saveGlobalSettings();
     showToast('Local cache cleared.', 'ok'); playSfx('pickup');
 }
 
 function buildKeybindGridUI() {
     const it = [{ k: 'left', l: '◀ LEFT' }, { k: 'right', l: '▶ RIGHT' }, { k: 'nitro', l: '🔥 NITRO' }, { k: 'brake', l: '🛑 BRAKE' }, { k: 'emp', l: '⚡ EMP' }, { k: 'hideui', l: '👁️ HUD' }];
+    it.forEach(x => { delete domCache[`bindVal_${x.k}`]; });
     document.getElementById('pcKeybindGrid').innerHTML = it.map(x => `<button type="button" class="recessed-well" style="padding:7px 9px;text-align:left;cursor:pointer;" onclick="startKeyRebind('${x.k}')"><div style="font-size:8.5px;color:var(--text-dim);">${x.l}</div><div id="bindVal_${x.k}" style="font-size:11px;font-weight:700;color:#7dd3fc;margin-top:2px;"></div></button>`).join('');
     refreshKeybindLabels();
 }
 function startKeyRebind(act) { awaitingRebindAction = act; setTextCached(`bindVal_${act}`, 'PRESS KEY...'); }
 function refreshKeybindLabels() {
-    Object.entries(globalSettings.controls.binds).forEach(([a, ks]) => setTextCached(`bindVal_${a}`, ks.map(k => k === ' ' ? 'SPACE' : k.toUpperCase()).join(' / ')));
-    const k0 = globalSettings.controls.binds.hideui[0];
+    Object.entries(globalSettings.controls.binds).forEach(([a, ks]) => {
+        const txt = ks.map(k => k === ' ' ? 'SPACE' : k.toUpperCase()).join(' / ');
+        domCache[`bindVal_${a}`] = txt;
+        const el = document.getElementById(`bindVal_${a}`);
+        if (el) el.innerText = txt;
+    });
+    const k0 = (globalSettings.controls.binds.hideui && globalSettings.controls.binds.hideui[0]) || 'h';
     setTextCached('pcHideUiHintBadge', `[${k0 === ' ' ? 'SPACE' : k0.toUpperCase()}] UI • [ESC] Pause`);
 }
 
 let tiltCenterOffset = 0, lastRawTilt = 0, smoothedGyro = 0, needsGyroZero = true, hasGyroVal = false, lastTapTs = 0, dtBoostTimer = null;
+
+function syncMobileControlTogglesUI() {
+    const invBtn = document.getElementById('invertGyroBtn');
+    if (invBtn) invBtn.innerText = `⇄ Flip: ${globalSettings.controls.invertGyro ? 'ON' : 'OFF'}`;
+    const dtBtn = document.getElementById('doubleTapNitroBtn');
+    if (dtBtn) {
+        dtBtn.innerText = globalSettings.controls.doubleTapNitro ? 'ON' : 'OFF';
+        dtBtn.className = globalSettings.controls.doubleTapNitro ? 'btn btn-xs btn-emerald' : 'btn btn-xs';
+    }
+}
 
 function setMobileControlMode(mode) {
     globalSettings.controls.mobileMode = mode;
@@ -4080,11 +4106,20 @@ function setMobileControlMode(mode) {
     if (mode === 'tilt') { calibrateTiltSensor(true); if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') DeviceOrientationEvent.requestPermission().catch(() => {}); }
     saveGlobalSettings();
 }
-function toggleInvertGyro() { globalSettings.controls.invertGyro = !globalSettings.controls.invertGyro; needsGyroZero = true; document.getElementById('invertGyroBtn').innerText = `⇄ Flip: ${globalSettings.controls.invertGyro ? 'ON' : 'OFF'}`; saveGlobalSettings(); }
+function toggleInvertGyro() { globalSettings.controls.invertGyro = !globalSettings.controls.invertGyro; needsGyroZero = true; syncMobileControlTogglesUI(); saveGlobalSettings(); }
 function calibrateTiltSensor(silent = true) { if (hasGyroVal) { tiltCenterOffset = lastRawTilt; smoothedGyro = 0; needsGyroZero = false; } else needsGyroZero = true; setTextCached('gyroLiveAngleLabel', '0.0°'); if (!silent) playSfx('pickup'); }
 function updateGyroSpeedSetting(val) { const p = Math.max(20, Math.min(100, parseInt(val, 10) || 65)); globalSettings.controls.gyroSensitivity = p / 100; setTextCached('gyroSpeedLabel', `${p}%`); document.getElementById('gyroSpeedSlider').value = p; saveGlobalSettings(); }
-function toggleDoubleTapNitro() { globalSettings.controls.doubleTapNitro = !globalSettings.controls.doubleTapNitro; const b = document.getElementById('doubleTapNitroBtn'); b.innerText = globalSettings.controls.doubleTapNitro ? 'ON' : 'OFF'; b.className = globalSettings.controls.doubleTapNitro ? 'btn btn-xs btn-emerald' : 'btn btn-xs'; saveGlobalSettings(); }
-function resetControlSettingsOnly() { globalSettings.controls = getDefaultGlobalSettings().controls; setMobileControlMode('buttons'); updateGyroSpeedSetting(65); document.getElementById('doubleTapNitroBtn').innerText = 'ON'; refreshKeybindLabels(); saveGlobalSettings(); }
+function toggleDoubleTapNitro() { globalSettings.controls.doubleTapNitro = !globalSettings.controls.doubleTapNitro; syncMobileControlTogglesUI(); saveGlobalSettings(); }
+function resetControlSettingsOnly() {
+    awaitingRebindAction = null;
+    globalSettings.controls = getDefaultGlobalSettings().controls;
+    needsGyroZero = true;
+    setMobileControlMode('buttons');
+    updateGyroSpeedSetting(65);
+    syncMobileControlTogglesUI();
+    refreshKeybindLabels();
+    saveGlobalSettings();
+}
 
 // =========================================================================
 // DEV CONSOLE (ZERO-TRUST ATOMIC ADMIN + 1-CLICK FACTORY PURGE DB)
@@ -4771,6 +4806,7 @@ async function bootEngine() {
     buildKeybindGridUI();
     setMobileControlMode(globalSettings.controls.mobileMode);
     updateGyroSpeedSetting(Math.round(globalSettings.controls.gyroSensitivity * 100));
+    syncMobileControlTogglesUI();
     buildGraphicsUI();
     document.getElementById('atmosphereOverlay').classList.toggle('scanlines-active', globalSettings.graphics.scanlines);
 
