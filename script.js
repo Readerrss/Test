@@ -3290,231 +3290,168 @@ function renderSceneFrame(now) {
 
     if (gameState.empWaveRadius > 0) {
         const maxEmpR = Math.hypot(W, H) * 0.95;
-        const ox = carCenterX, oy = rearY - carH * 0.45;
-        const r1 = Math.max(1, gameState.empWaveRadius);
-        const prog = Math.min(1, r1 / maxEmpR);
-        const fade = Math.max(0.08, 1 - prog);
+        const ox = carCenterX, oy = rearY - carH * 0.45, r1 = gameState.empWaveRadius, fade = Math.max(0.12, 1 - (r1 / maxEmpR));
         const anim = globalSettings.graphics.transitions ? 1 : 0.25;
-        const coreR = Math.max(4, Math.min(carH * 0.58, r1 * 0.14)) * Math.min(1, fade * 1.35);
-
-        ctx.save();
-        ctx.globalAlpha = fade;
-
-        if (gameState.empFlashAlpha > 0) {
-            ctx.fillStyle = chroma.empFlash;
-            if (!chroma.isAllInOne) ctx.globalAlpha = gameState.empFlashAlpha * 0.22;
-            ctx.fillRect(0, 0, W, H);
-            ctx.globalAlpha = fade;
-        }
-
-        // Deep-space gravitational well & lensing halo
-        const wellR = Math.max(coreR + 2, r1 * 0.96);
-        const wellGrad = ctx.createRadialGradient(ox, oy, coreR * 0.5, ox, oy, wellR);
-        wellGrad.addColorStop(0, 'rgba(2,0,10,0.78)');
-        wellGrad.addColorStop(0.28, colorWithAlpha(chroma.empSecondary, 0.18));
-        wellGrad.addColorStop(0.74, colorWithAlpha(chroma.empPrimary, 0.12));
-        wellGrad.addColorStop(1, 'transparent');
-        ctx.fillStyle = wellGrad;
-        ctx.beginPath();
-        ctx.arc(ox, oy, wellR, 0, Math.PI * 2);
-        ctx.fill();
-
-        // Optional layered bloom (mobile-safe, no shadowBlur)
-        if (globalSettings.graphics.bloom) {
-            ctx.save();
-            ctx.globalAlpha = fade * 0.28;
-            ctx.strokeStyle = chroma.empPrimary; ctx.lineWidth = 18;
-            ctx.beginPath(); ctx.ellipse(ox, oy, r1, r1 * 0.44, 0, 0, Math.PI * 2); ctx.stroke();
-            ctx.strokeStyle = chroma.empSecondary; ctx.lineWidth = 12;
-            ctx.beginPath(); ctx.arc(ox, oy, r1 * 0.85, 0, Math.PI * 2); ctx.stroke();
-            ctx.restore();
-        }
-
-        // Starry space field spiraling & spaghettifying into the black hole core
-        if (globalSettings.graphics.particles > 0.05) {
-            const starCols = ['#ffffff', '#dbeafe', '#fef3c7', chroma.empPrimary, chroma.empSecondary, '#e9d5ff'];
-            const starCnt = Math.max(8, Math.floor((isMobileHardware ? 28 : 58) * globalSettings.graphics.particles));
-            const streakMul = (globalSettings.graphics.speedLines || isCarBoosting) ? 1.45 : 1.0;
-            const spanR = Math.max(6, r1 - coreR);
-
-            ctx.save();
-            ctx.lineCap = 'round';
-            for (let i = 0; i < starCnt; i++) {
-                const h1 = (Math.sin(i * 127.1 + 311.7) * 43758.5453) % 1;
-                const rnd1 = h1 < 0 ? h1 + 1 : h1;
-                const h2 = (Math.sin(i * 269.5 + 183.3) * 43758.5453) % 1;
-                const rnd2 = h2 < 0 ? h2 + 1 : h2;
-                const h3 = (Math.sin(i * 419.2 + 71.9) * 43758.5453) % 1;
-                const rnd3 = h3 < 0 ? h3 + 1 : h3;
-
-                // Pull stars inward from the outer wave boundary toward the event horizon
-                const pull = (prog * (1.25 + rnd3 * 0.75) + rnd1) % 1;
-                const baseAng = rnd2 * Math.PI * 2 + now * 0.0012 * anim;
-                const swirl = 2.6 + rnd3 * 1.8;
-                const yFlat = 0.44 + rnd2 * 0.42;
-
-                const sr1 = coreR + Math.pow(1 - pull, 2.05) * spanR;
-                const sa1 = baseAng + Math.pow(pull, 2.2) * swirl;
-                const sx1 = ox + Math.cos(sa1) * sr1;
-                const sy1 = oy + Math.sin(sa1) * sr1 * yFlat;
-
-                const tailDt = (0.04 + Math.pow(pull, 1.8) * 0.14) * streakMul;
-                const pMid = Math.max(0, pull - tailDt * 0.5);
-                const pTail = Math.max(0, pull - tailDt);
-
-                const srM = coreR + Math.pow(1 - pMid, 2.05) * spanR;
-                const saM = baseAng + Math.pow(pMid, 2.2) * swirl;
-                const sxM = ox + Math.cos(saM) * srM, syM = oy + Math.sin(saM) * srM * yFlat;
-
-                const sr0 = coreR + Math.pow(1 - pTail, 2.05) * spanR;
-                const sa0 = baseAng + Math.pow(pTail, 2.2) * swirl;
-                const sx0 = ox + Math.cos(sa0) * sr0, sy0 = oy + Math.sin(sa0) * sr0 * yFlat;
-
-                const sAlpha = fade * Math.min(1, pull * 4.5) * Math.min(1, (1 - pull) * 7.5);
-                if (sAlpha <= 0.02) continue;
-
-                const sCol = pull > 0.78 ? '#ffffff' : starCols[i % starCols.length];
-                const sz = (0.9 + rnd3 * 1.5) * (1 - pull * 0.25);
-
-                if (globalSettings.graphics.bloom && !isMobileHardware && pull > 0.45) {
-                    ctx.globalAlpha = sAlpha * 0.25;
-                    ctx.strokeStyle = sCol; ctx.lineWidth = sz * 2.5;
-                    ctx.beginPath(); ctx.moveTo(sx0, sy0); ctx.lineTo(sxM, syM); ctx.lineTo(sx1, sy1); ctx.stroke();
-                }
-
-                ctx.globalAlpha = sAlpha * 0.92;
-                ctx.strokeStyle = sCol; ctx.lineWidth = Math.max(0.85, sz * (0.75 + pull * 0.5));
-                ctx.beginPath(); ctx.moveTo(sx0, sy0); ctx.lineTo(sxM, syM); ctx.lineTo(sx1, sy1); ctx.stroke();
-
-                ctx.globalAlpha = sAlpha;
-                ctx.fillStyle = '#ffffff';
-                ctx.beginPath(); ctx.arc(sx1, sy1, sz, 0, Math.PI * 2); ctx.fill();
-
-                // 4-point star cross-glint on outer stars before spaghettification
-                if (pull < 0.52 && rnd3 > 0.68) {
-                    const gl = sz * 3.1;
-                    ctx.globalAlpha = sAlpha * 0.7;
-                    ctx.strokeStyle = sCol; ctx.lineWidth = 0.85;
-                    ctx.beginPath();
-                    ctx.moveTo(sx1 - gl, sy1); ctx.lineTo(sx1 + gl, sy1);
-                    ctx.moveTo(sx1, sy1 - gl); ctx.lineTo(sx1, sy1 + gl);
-                    ctx.stroke();
-                }
-            }
-            ctx.restore();
-        }
-
-        // Accretion shock rings & gravitational lensing rim
-        ctx.strokeStyle = chroma.empPrimary; ctx.lineWidth = 5.5;
-        ctx.beginPath(); ctx.ellipse(ox, oy, r1, r1 * 0.44, 0, 0, Math.PI * 2); ctx.stroke();
-        ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2.4;
-        ctx.beginPath(); ctx.ellipse(ox, oy, r1 * 0.72, r1 * 0.32, 0, 0, Math.PI * 2); ctx.stroke();
-        ctx.strokeStyle = chroma.empSecondary; ctx.lineWidth = 3.0;
-        ctx.beginPath(); ctx.arc(ox, oy, r1 * 0.85, 0, Math.PI * 2); ctx.stroke();
-
-        // Spiraling tidal filaments pulled toward the event horizon
-        const arcCount = isMobileHardware ? 6 : 10;
-        ctx.strokeStyle = '#e0f2fe'; ctx.lineWidth = 1.6;
-        ctx.beginPath();
-        for (let a = 0; a < arcCount; a++) {
-            const ba = (a / arcCount) * Math.PI * 2 + now * 0.008 * anim;
-            const j1 = Math.sin(now * 0.03 * anim + a * 4.1) * 0.14;
-            const j2 = Math.cos(now * 0.04 * anim + a * 2.7) * 0.14;
-            ctx.moveTo(ox + Math.cos(ba) * r1 * 0.96, oy + Math.sin(ba) * r1 * 0.96 * 0.48);
-            ctx.lineTo(ox + Math.cos(ba + 0.28 + j1) * r1 * 0.58, oy + Math.sin(ba + 0.28 + j1) * r1 * 0.58 * 0.48);
-            ctx.lineTo(ox + Math.cos(ba + 0.65 + j2) * Math.max(coreR, r1 * 0.22), oy + Math.sin(ba + 0.65 + j2) * Math.max(coreR, r1 * 0.22) * 0.48);
-        }
-        ctx.stroke();
-
-        // Event horizon core & photon ring
-        ctx.fillStyle = '#02000a';
-        ctx.beginPath(); ctx.arc(ox, oy, coreR, 0, Math.PI * 2); ctx.fill();
-        ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2.0;
-        ctx.beginPath(); ctx.arc(ox, oy, coreR + 1.5, 0, Math.PI * 2); ctx.stroke();
-        ctx.strokeStyle = chroma.empPrimary; ctx.lineWidth = 2.8;
-        ctx.beginPath(); ctx.ellipse(ox, oy, coreR * 2.1, coreR * 0.62, -0.14, 0, Math.PI * 2); ctx.stroke();
-
-        ctx.restore();
+        ctx.save(); ctx.globalAlpha = fade;
+        if (gameState.empFlashAlpha > 0) { ctx.fillStyle = chroma.empFlash; if (!chroma.isAllInOne) ctx.globalAlpha = gameState.empFlashAlpha * 0.22; ctx.fillRect(0, 0, W, H); ctx.globalAlpha = fade; }
+        if (globalSettings.graphics.bloom) { ctx.shadowBlur = 18; ctx.shadowColor = chroma.empPrimary; }
+        ctx.strokeStyle = chroma.empPrimary; ctx.lineWidth = 6; ctx.beginPath(); ctx.ellipse(ox, oy, r1, r1 * 0.44, 0, 0, Math.PI * 2); ctx.stroke();
+        ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2.8; ctx.beginPath(); ctx.ellipse(ox, oy, r1 * 0.72, r1 * 0.32, 0, 0, Math.PI * 2); ctx.stroke();
+        ctx.strokeStyle = chroma.empSecondary; ctx.lineWidth = 3.2; ctx.beginPath(); ctx.arc(ox, oy, r1 * 0.85, 0, Math.PI * 2); ctx.stroke();
+        ctx.shadowBlur = 0;
+        const arcCount = isMobileHardware ? 6 : 10; ctx.strokeStyle = '#e0f2fe'; ctx.lineWidth = 1.8; ctx.beginPath();
+        for (let a = 0; a < arcCount; a++) { const ba = (a / arcCount) * Math.PI * 2 + now * 0.008 * anim, j1 = Math.sin(now * 0.03 * anim + a * 4.1) * 0.14, j2 = Math.cos(now * 0.04 * anim + a * 2.7) * 0.14; ctx.moveTo(ox + Math.cos(ba) * r1 * 0.25, oy + Math.sin(ba) * r1 * 0.25 * 0.48); ctx.lineTo(ox + Math.cos(ba + j1) * r1 * 0.62, oy + Math.sin(ba + j1) * r1 * 0.62 * 0.48); ctx.lineTo(ox + Math.cos(ba + j2) * r1 * 0.96, oy + Math.sin(ba + j2) * r1 * 0.96 * 0.48); }
+        ctx.stroke(); ctx.restore();
     }
 
     if (theme.weather !== 'none' && globalSettings.graphics.particles > 0.05) {
-        const pCnt = Math.floor((isMobileHardware ? 18 : 32) * globalSettings.graphics.particles);
-        for (let r = 0; r < pCnt; r++) {
-            const rxp = (r * 97 + now * (theme.weather === 'matrix' ? 0.06 : 0.42)) % W;
-            const ryp = (r * 61 + now * (theme.weather === 'snow' || theme.weather === 'petals' ? 0.58 : 1.05)) % H;
-            if (theme.weather === 'rain') {
-                ctx.strokeStyle = 'rgba(125,211,252,0.36)'; ctx.lineWidth = 1.3;
-                ctx.beginPath(); ctx.moveTo(rxp, ryp); ctx.lineTo(rxp - 6, ryp + 16); ctx.stroke();
-            } else if (theme.weather === 'matrix') {
-                ctx.fillStyle = 'rgba(34,197,94,0.42)'; ctx.fillRect(rxp, ryp, 2.2, 10);
-                ctx.fillStyle = '#bbf7d0'; ctx.fillRect(rxp, ryp + 9, 2.2, 2.4);
-            } else if (theme.weather === 'petals') {
-                const swayX = rxp + Math.sin(now * 0.004 + r) * 14;
-                ctx.fillStyle = r % 2 === 0 ? 'rgba(244,114,182,0.82)' : 'rgba(251,207,232,0.82)';
-                ctx.beginPath(); ctx.ellipse(swayX, ryp, 3.6, 1.8, (now * 0.003 + r) % Math.PI, 0, Math.PI * 2); ctx.fill();
-            } else if (theme.weather === 'cosmic') {
-                const bhX = W * 0.5, bhY = horizonY - 22, uMin = Math.min(W, H);
-                const eventR = uMin * 0.102, maxR = Math.hypot(W * 0.58, H * 0.48);
-                const speed = (globalSettings.graphics.transitions ? 0.00018 : 0.000055) * (isCarBoosting ? 1.4 : 1.0);
-                const u1 = ((Math.sin(r * 127.1 + 311.7) * 43758.5453) % 1 + 1) % 1;
-                const u2 = ((Math.sin(r * 269.5 + 183.3) * 43758.5453) % 1 + 1) % 1;
-                const u3 = ((Math.sin(r * 419.2 + 71.9) * 43758.5453) % 1 + 1) % 1;
-                const prog = (now * speed * (0.65 + u3 * 0.7) + u1) % 1;
-                const rad = eventR + Math.pow(1 - prog, 1.65) * (maxR - eventR);
-                const baseAng = u2 * Math.PI * 2, swirl = 1.65 + u3 * 1.15, flatY = 0.48 + u3 * 0.34;
-                const ang = baseAng + Math.pow(prog, 1.8) * swirl + now * speed * 0.45;
-                const cosT = 0.9902, sinT = -0.1395;
-                const lx1 = Math.cos(ang) * rad, ly1 = Math.sin(ang) * rad * flatY;
-                const x1 = bhX + (lx1 * cosT - ly1 * sinT), y1 = bhY + (lx1 * sinT + ly1 * cosT);
-                const roadFade = y1 > horizonY ? Math.max(0.12, 1 - (y1 - horizonY) / (H * 0.28)) : 1.0;
-                const env = Math.sin(prog * Math.PI) * roadFade;
+        if (theme.weather === 'cosmic') {
+            const pScale = globalSettings.graphics.particles;
+            const bhX = W * 0.5, bhY = horizonY - 22, uMin = Math.min(W, H);
+            const bhR = uMin * 0.115, eventR = bhR * 0.92;
+            const maxR = Math.hypot(W * 0.56, horizonY * 1.12);
+            const flowSpd = (globalSettings.graphics.transitions ? 0.00014 : 0.000038) * (isCarBoosting ? 1.42 : 1.0);
+            const tilt = -0.14 + Math.sin(now * 0.0008) * 0.04;
+            const cosT = Math.cos(tilt), sinT = Math.sin(tilt);
+            const nebHues = [272, 318, 192, 236, 294, 336];
+            const hash = n => { const v = Math.sin(n) * 43758.5453; return v - Math.floor(v); };
+
+            ctx.save();
+            // Keep nebula & cosmic dust strictly in the space sky above the horizon
+            ctx.beginPath(); ctx.rect(0, 0, W, horizonY); ctx.clip();
+            ctx.lineCap = 'round';
+            if (globalSettings.graphics.bloom) ctx.globalCompositeOperation = 'lighter';
+
+            // 1. Volumetric swirling nebula clouds drifting & stretching toward the black hole
+            const cloudCnt = Math.max(4, Math.round((isMobileHardware ? 6 : 12) * Math.min(1.25, pScale)));
+            for (let c = 0; c < cloudCnt; c++) {
+                const u1 = hash(c * 127.1 + 19.3), u2 = hash(c * 269.5 + 73.7), u3 = hash(c * 419.2 + 41.1);
+                const prog = (now * flowSpd * (0.55 + u3 * 0.45) + (c / cloudCnt) + u1 * 0.18) % 1;
+                const rad = eventR * 1.15 + Math.pow(1 - prog, 1.45) * (maxR * 0.92 - eventR * 1.15);
+                const ang = (c / cloudCnt) * Math.PI * 2 + u2 * 0.95 + Math.pow(prog, 1.55) * 1.55 + now * flowSpd * 0.25;
+                const flatY = 0.58 + u3 * 0.28;
+                const lx = Math.cos(ang) * rad, ly = Math.sin(ang) * rad * flatY;
+                const nx = bhX + (lx * cosT - ly * sinT), ny = bhY + (lx * sinT + ly * cosT);
+
+                const nebA = Math.sin(prog * Math.PI) * (globalSettings.graphics.bloom ? 0.22 : 0.15);
+                if (nebA <= 0.008) continue;
+
+                const hue = (nebHues[c % nebHues.length] + cosmicHue * 0.20) % 360;
+                const cr = Math.max(24, uMin * (0.14 + u3 * 0.14) * (1 - prog * 0.42));
+
                 ctx.save();
-                if (env > 0.015) {
-                    const nebHues = [268, 312, 192, 236, 290, 340];
-                    const hue = (nebHues[r % nebHues.length] + cosmicHue * 0.2 + prog * 24) % 360;
-                    if (globalSettings.graphics.bloom) ctx.globalCompositeOperation = 'lighter';
-                    if (r % 3 === 0) {
-                        const cloudR = Math.max(12, uMin * (0.065 + u3 * 0.085) * (1 - prog * 0.45));
-                        const nebA = env * (globalSettings.graphics.bloom ? 0.16 : 0.11);
-                        ctx.save();
-                        ctx.translate(x1, y1);
-                        ctx.rotate(Math.atan2(bhY - y1, bhX - x1));
-                        ctx.scale(1.35 + prog * 1.05, 0.54 - prog * 0.14);
-                        const ng = ctx.createRadialGradient(0, 0, 0, 0, 0, cloudR);
-                        ng.addColorStop(0, `hsla(${hue},92%,62%,${nebA})`);
-                        ng.addColorStop(0.48, `hsla(${(hue + 30) % 360},86%,44%,${nebA * 0.45})`);
-                        ng.addColorStop(1, 'transparent');
-                        ctx.fillStyle = ng;
-                        ctx.beginPath(); ctx.arc(0, 0, cloudR, 0, Math.PI * 2); ctx.fill();
-                        ctx.restore();
-                    }
-                    const lag = (0.028 + prog * 0.058) * ((globalSettings.graphics.speedLines || isCarBoosting) ? 1.45 : 1.0);
-                    const pM = Math.max(0, prog - lag * 0.5), p0 = Math.max(0, prog - lag);
-                    const rM = eventR + Math.pow(1 - pM, 1.65) * (maxR - eventR), aM = baseAng + Math.pow(pM, 1.8) * swirl + now * speed * 0.45;
-                    const lxm = Math.cos(aM) * rM, lym = Math.sin(aM) * rM * flatY;
-                    const xm = bhX + (lxm * cosT - lym * sinT), ym = bhY + (lxm * sinT + lym * cosT);
-                    const r0 = eventR + Math.pow(1 - p0, 1.65) * (maxR - eventR), a0 = baseAng + Math.pow(p0, 1.8) * swirl + now * speed * 0.45;
-                    const lx0 = Math.cos(a0) * r0, ly0 = Math.sin(a0) * r0 * flatY;
-                    const x0 = bhX + (lx0 * cosT - ly0 * sinT), y0 = bhY + (lx0 * sinT + ly0 * cosT);
-                    const dustA = env * (0.45 + u3 * 0.4);
-                    const dg = ctx.createLinearGradient(x0, y0, x1, y1);
-                    dg.addColorStop(0, 'transparent');
-                    dg.addColorStop(0.55, `hsla(${hue},95%,68%,${dustA * 0.75})`);
-                    dg.addColorStop(1, `hsla(${(hue + 28) % 360},100%,82%,${dustA})`);
-                    ctx.lineCap = 'round';
-                    ctx.strokeStyle = dg;
-                    ctx.lineWidth = (0.85 + u3 * 1.15) * (1 - prog * 0.25);
-                    ctx.beginPath();
-                    ctx.moveTo(x0, y0);
-                    ctx.quadraticCurveTo(2 * xm - 0.5 * (x0 + x1), 2 * ym - 0.5 * (y0 + y1), x1, y1);
-                    ctx.stroke();
-                    ctx.fillStyle = `hsla(${(hue + 24) % 360},100%,84%,${dustA})`;
-                    ctx.beginPath(); ctx.arc(x1, y1, (0.75 + u3 * 0.95) * (1 - prog * 0.3), 0, Math.PI * 2); ctx.fill();
-                }
+                ctx.translate(nx, ny);
+                ctx.rotate(Math.atan2(bhY - ny, bhX - nx));
+                ctx.scale(1.65 + prog * 1.05, 0.46 - prog * 0.10);
+                const ng = ctx.createRadialGradient(0, 0, 0, 0, 0, cr);
+                ng.addColorStop(0, `hsla(${hue},92%,62%,${nebA})`);
+                ng.addColorStop(0.45, `hsla(${(hue + 28) % 360},86%,44%,${nebA * 0.48})`);
+                ng.addColorStop(1, 'transparent');
+                ctx.fillStyle = ng;
+                ctx.beginPath(); ctx.arc(0, 0, cr, 0, Math.PI * 2); ctx.fill();
                 ctx.restore();
-            } else {
-                ctx.fillStyle = theme.weather === 'snow' ? 'rgba(241,245,249,0.78)' : (theme.weather === 'embers' ? 'rgba(251,146,60,0.80)' : dynamicWorldColor);
-                ctx.fillRect(rxp, theme.weather === 'embers' ? H - ryp : ryp, 2.8, 2.8);
+            }
+
+            // 2. Curved nebula gas filaments spiraling into the accretion plane
+            const wispCnt = Math.max(4, Math.round((isMobileHardware ? 8 : 16) * pScale));
+            const lenMul = (globalSettings.graphics.speedLines || isCarBoosting) ? 1.42 : 1.0;
+            for (let w = 0; w < wispCnt; w++) {
+                const u1 = hash(w * 151.7 + 91.3), u2 = hash(w * 311.3 + 27.9), u3 = hash(w * 523.1 + 61.7);
+                const prog = (now * flowSpd * (0.85 + u3 * 0.65) + u1) % 1;
+                const baseAng = u2 * Math.PI * 2, swirl = 1.85 + u3 * 1.25, flatY = 0.46 + u3 * 0.34;
+                const span = (0.11 + u3 * 0.07) * lenMul;
+
+                const pM = Math.max(0, prog - span * 0.5), p0 = Math.max(0, prog - span);
+                const evalPt = p => {
+                    const rr = eventR + Math.pow(1 - p, 1.7) * (maxR - eventR);
+                    const aa = baseAng + Math.pow(p, 1.85) * swirl + now * flowSpd * 0.35;
+                    const lx = Math.cos(aa) * rr, ly = Math.sin(aa) * rr * flatY;
+                    return [bhX + (lx * cosT - ly * sinT), bhY + (lx * sinT + ly * cosT)];
+                };
+                const [x1, y1] = evalPt(prog), [xm, ym] = evalPt(pM), [x0, y0] = evalPt(p0);
+                const wA = Math.sin(prog * Math.PI) * (globalSettings.graphics.bloom ? 0.38 : 0.28);
+                if (wA <= 0.01 || Math.hypot(x1 - x0, y1 - y0) < 2) continue;
+
+                const hue = (nebHues[w % nebHues.length] + cosmicHue * 0.22 + prog * 30) % 360;
+                const wg = ctx.createLinearGradient(x0, y0, x1, y1);
+                wg.addColorStop(0, 'transparent');
+                wg.addColorStop(0.50, `hsla(${hue},92%,62%,${wA})`);
+                wg.addColorStop(0.88, `hsla(${(hue + 34) % 360},100%,78%,${wA * 1.15})`);
+                wg.addColorStop(1, 'transparent');
+
+                const cx = 2 * xm - 0.5 * (x0 + x1), cy = 2 * ym - 0.5 * (y0 + y1);
+                const lw = (1.5 + u3 * 2.0) * (1 - prog * 0.3);
+                if (globalSettings.graphics.bloom && !isMobileHardware) {
+                    ctx.globalAlpha = 0.28; ctx.strokeStyle = wg; ctx.lineWidth = lw * 2.8;
+                    ctx.beginPath(); ctx.moveTo(x0, y0); ctx.quadraticCurveTo(cx, cy, x1, y1); ctx.stroke();
+                }
+                ctx.globalAlpha = 1; ctx.strokeStyle = wg; ctx.lineWidth = lw;
+                ctx.beginPath(); ctx.moveTo(x0, y0); ctx.quadraticCurveTo(cx, cy, x1, y1); ctx.stroke();
+            }
+
+            // 3. Drifting cosmic space dust motes pulled toward the black hole
+            const dustCnt = Math.max(12, Math.round((isMobileHardware ? 32 : 72) * pScale));
+            const dustCols = ['#ffffff', '#e0f2fe', '#e9d5ff', '#fbcfe8', '#a5f3fc', '#fde68a'];
+            for (let d = 0; d < dustCnt; d++) {
+                const u1 = hash(d * 73.1 + 11.7), u2 = hash(d * 197.3 + 53.9), u3 = hash(d * 389.7 + 89.1);
+                const prog = (now * flowSpd * (0.95 + u3 * 0.85) + u1) % 1;
+                const baseAng = u2 * Math.PI * 2, swirl = 1.55 + u3 * 1.45, flatY = 0.54 + u3 * 0.38;
+                const rad1 = eventR + Math.pow(1 - prog, 1.85) * (maxR * 1.06 - eventR);
+                const ang1 = baseAng + Math.pow(prog, 1.9) * swirl + now * flowSpd * 0.35;
+                const lx1 = Math.cos(ang1) * rad1, ly1 = Math.sin(ang1) * rad1 * flatY;
+                const x1 = bhX + (lx1 * cosT - ly1 * sinT), y1 = bhY + (lx1 * sinT + ly1 * cosT);
+
+                const twinkle = 0.6 + 0.4 * Math.sin(now * 0.0055 + d * 3.7);
+                const dA = Math.sin(prog * Math.PI) * twinkle * 0.88;
+                if (dA <= 0.03) continue;
+
+                const dCol = prog > 0.82 ? '#ffffff' : dustCols[d % dustCols.length];
+                const dSz = (0.75 + u3 * 1.35) * (1 - prog * 0.3);
+
+                if (prog > 0.25) {
+                    const lag = (0.012 + Math.pow(prog, 1.7) * 0.036) * lenMul;
+                    const p0 = Math.max(0, prog - lag);
+                    const rad0 = eventR + Math.pow(1 - p0, 1.85) * (maxR * 1.06 - eventR);
+                    const ang0 = baseAng + Math.pow(p0, 1.9) * swirl + now * flowSpd * 0.35;
+                    const lx0 = Math.cos(ang0) * rad0, ly0 = Math.sin(ang0) * rad0 * flatY;
+                    const x0 = bhX + (lx0 * cosT - ly0 * sinT), y0 = bhY + (lx0 * sinT + ly0 * cosT);
+                    ctx.globalAlpha = dA * 0.48;
+                    ctx.strokeStyle = dCol; ctx.lineWidth = Math.max(0.7, dSz * 0.85);
+                    ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
+                }
+
+                ctx.globalAlpha = dA;
+                ctx.fillStyle = dCol;
+                ctx.beginPath(); ctx.arc(x1, y1, dSz, 0, Math.PI * 2); ctx.fill();
+            }
+
+            // Re-stamp the crisp black hole core & rim so nebula/dust vanish cleanly into the event horizon
+            ctx.globalCompositeOperation = 'source-over';
+            ctx.globalAlpha = 1;
+            ctx.fillStyle = '#010006';
+            ctx.beginPath(); ctx.arc(bhX, bhY, bhR * 0.88, 0, Math.PI * 2); ctx.fill();
+            ctx.strokeStyle = dynamicWorldColor; ctx.lineWidth = 2.8;
+            ctx.beginPath(); ctx.arc(bhX, bhY, bhR * 0.90, 0, Math.PI * 2); ctx.stroke();
+            ctx.restore();
+        } else {
+            const pCnt = Math.floor((isMobileHardware ? 18 : 32) * globalSettings.graphics.particles);
+            for (let r = 0; r < pCnt; r++) {
+                const rxp = (r * 97 + now * (theme.weather === 'matrix' ? 0.06 : 0.42)) % W;
+                const ryp = (r * 61 + now * (theme.weather === 'snow' || theme.weather === 'petals' ? 0.58 : 1.05)) % H;
+                if (theme.weather === 'rain') {
+                    ctx.strokeStyle = 'rgba(125,211,252,0.36)'; ctx.lineWidth = 1.3;
+                    ctx.beginPath(); ctx.moveTo(rxp, ryp); ctx.lineTo(rxp - 6, ryp + 16); ctx.stroke();
+                } else if (theme.weather === 'matrix') {
+                    ctx.fillStyle = 'rgba(34,197,94,0.42)'; ctx.fillRect(rxp, ryp, 2.2, 10);
+                    ctx.fillStyle = '#bbf7d0'; ctx.fillRect(rxp, ryp + 9, 2.2, 2.4);
+                } else if (theme.weather === 'petals') {
+                    const swayX = rxp + Math.sin(now * 0.004 + r) * 14;
+                    ctx.fillStyle = r % 2 === 0 ? 'rgba(244,114,182,0.82)' : 'rgba(251,207,232,0.82)';
+                    ctx.beginPath(); ctx.ellipse(swayX, ryp, 3.6, 1.8, (now * 0.003 + r) % Math.PI, 0, Math.PI * 2); ctx.fill();
+                } else {
+                    ctx.fillStyle = theme.weather === 'snow' ? 'rgba(241,245,249,0.78)' : (theme.weather === 'embers' ? 'rgba(251,146,60,0.80)' : dynamicWorldColor);
+                    ctx.fillRect(rxp, theme.weather === 'embers' ? H - ryp : ryp, 2.8, 2.8);
+                }
             }
         }
     }
