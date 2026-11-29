@@ -7,8 +7,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cinzel+Decorative:wght@700&family=DM+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=8">
-<script src="script.js?v=8" defer></script>
+<link rel="stylesheet" href="style.css?v=9">
+<script src="script.js?v=9" defer></script>
 </head>
 <body class="is-pc">
 <div id="gameViewportWrapper">
@@ -607,7 +607,7 @@
                     <div class="row-between" style="flex-wrap:wrap;">
                         <span class="mono" style="font-size:10px;color:#34d399;font-weight:700;">🖥️ GRAPHICS &amp; OPTICS</span>
                         <div class="row-wrap">
-                            <!-- <button type="button" class="btn btn-xs" onclick="clearLocalDeviceCache()">🧹 Clear Cache</button> -->
+                            <button type="button" class="btn btn-xs" onclick="clearLocalDeviceCache()">🧹 Clear Cache</button>
                             <button type="button" class="btn btn-xs btn-sky" onclick="resetGraphicsSettingsOnly()">↺ Reset</button>
                         </div>
                     </div>
@@ -616,7 +616,7 @@
                             <span class="mono" style="font-size:10.5px;font-weight:700;">⚡ PRESET</span>
                             <span id="gfxPresetActiveLabel" class="mono" style="font-size:10px;color:#7dd3fc;font-weight:700;">MEDIUM</span>
                         </div>
-                        <div id="gfxPresetButtonsGrid" class="grid-4"></div>
+                        <div id="gfxPresetButtonsGrid" class="grid-5"></div>
                     </div>
                     <div class="recessed-well stack-xs mono" style="padding:9px 11px;">
                         <div class="grid-3">
@@ -633,7 +633,7 @@
                                 <input type="range" id="gfxParticleSlider" min="0" max="150" step="1" value="65" oninput="updateGfxParticles(this.value)">
                             </div>
                         </div>
-                        <div id="gfxTogglesGrid" class="grid-3" style="padding-top:4px;"></div>
+                        <div id="gfxTogglesGrid" class="grid-5" style="padding-top:4px;"></div>
                     </div>
                     <div class="recessed-well stack-xs" style="padding:9px 11px;">
                         <div class="row-between">
