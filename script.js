@@ -2325,8 +2325,8 @@ function initHazardVariant(hz) {
     if (cid === 0) {
         hz.variantIdx = rngBit % 2;
         hz.palette = hz.variantIdx === 0
-            ? { roof: '#fde047', roofSide: '#ca8a04', bodyTop: '#facc15', bodyBot: '#111827', side: '#eab308', trim: '#f59e0b', glass: '#7dd3fc' }
-            : { roof: '#fde047', roofSide: '#ca8a04', bodyTop: '#0ea5e9', bodyBot: '#0c4a6e', side: '#0369a1', trim: '#38bdf8', glass: '#e0f2fe' };
+            ? { roof: '#fde047', roofDark: '#ca8a04', bodyTop: '#facc15', bodyBot: '#0f172a', side: '#eab308', trim: '#f59e0b', glass: '#7dd3fc' }
+            : { roof: '#fde047', roofDark: '#ca8a04', bodyTop: '#0ea5e9', bodyBot: '#082f49', side: '#0284c7', trim: '#38bdf8', glass: '#e0f2fe' };
     } else if (cid === 1) {
         hz.subType = (rngBit % 2 === 0) ? 'bus' : 'truck';
         hz.palette = hz.subType === 'bus'
@@ -2334,17 +2334,17 @@ function initHazardVariant(hz) {
                 ? { top: '#60a5fa', body: '#1d4ed8', bot: '#0f172a', side: '#1e3a8a', stripe: '#38bdf8', trim: '#93c5fd' }
                 : { top: '#fb7185', body: '#dc2626', bot: '#1f080c', side: '#881337', stripe: '#facc15', trim: '#fda4af' })
             : [
-                { cab: '#f97316', cabSide: '#9a3412', cargo: '#c2410c', cargoSide: '#7c2d12', cargoTop: '#fdba74', trim: '#facc15' },
-                { cab: '#10b981', cabSide: '#065f46', cargo: '#047857', cargoSide: '#022c22', cargoTop: '#6ee7b7', trim: '#a7f3d0' },
-                { cab: '#38bdf8', cabSide: '#0369a1', cargo: '#1d4ed8', cargoSide: '#172554', cargoTop: '#93c5fd', trim: '#bae6fd' }
+                { cab: '#f97316', cargo: '#ea580c', cargoSide: '#9a3412', cargoTop: '#fdba74', trim: '#facc15' },
+                { cab: '#10b981', cargo: '#059669', cargoSide: '#065f46', cargoTop: '#6ee7b7', trim: '#a7f3d0' },
+                { cab: '#38bdf8', cargo: '#2563eb', cargoSide: '#1e3a8a', cargoTop: '#93c5fd', trim: '#bae6fd' }
               ][(vCount >> 1) % 3];
     } else if (cid === 2) {
         hz.palette = [
-            { top: '#0ea5e9', bot: '#0c4a6e', side: '#0369a1', trim: '#38bdf8', canopy: '#bae6fd' },
-            { top: '#ef4444', bot: '#7f1d1d', side: '#991b1b', trim: '#fda4af', canopy: '#fecdd3' },
-            { top: '#f59e0b', bot: '#78350f', side: '#b45309', trim: '#fde047', canopy: '#fef08a' },
-            { top: '#10b981', bot: '#064e3b', side: '#047857', trim: '#6ee7b7', canopy: '#a7f3d0' },
-            { top: '#a855f7', bot: '#4c1d95', side: '#6b21a8', trim: '#d8b4fe', canopy: '#f3e8ff' }
+            { top: '#38bdf8', mid: '#0284c7', bot: '#082f49', side: '#0369a1', trim: '#7dd3fc', canopy: '#bae6fd' },
+            { top: '#f43f5e', mid: '#dc2626', bot: '#450a0a', side: '#991b1b', trim: '#fda4af', canopy: '#fecdd3' },
+            { top: '#fbbf24', mid: '#d97706', bot: '#451a03', side: '#92400e', trim: '#fde047', canopy: '#fef08a' },
+            { top: '#34d399', mid: '#059669', bot: '#022c22', side: '#065f46', trim: '#6ee7b7', canopy: '#a7f3d0' },
+            { top: '#c084fc', mid: '#7e22ce', bot: '#2e1065', side: '#581c87', trim: '#e9d5ff', canopy: '#f3e8ff' }
         ][vCount % 5];
     } else if (cid === 3) {
         hz.palette = [
@@ -2356,11 +2356,11 @@ function initHazardVariant(hz) {
         hz.subType = (rngBit % 2 === 0) ? 'boy' : 'girl';
         hz.palette = hz.subType === 'boy'
             ? ((vCount >> 1) % 2 === 0
-                ? { top: '#0ea5e9', dark: '#0369a1', trim: '#7dd3fc', hair: '#0f172a', skin: '#fed7aa' }
-                : { top: '#ef4444', dark: '#991b1b', trim: '#fca5a5', hair: '#1c1917', skin: '#fdba74' })
+                ? { top: '#0ea5e9', topDark: '#0369a1', trim: '#7dd3fc', pants: '#1e293b', hair: '#0f172a', skin: '#fed7aa' }
+                : { top: '#ef4444', topDark: '#991b1b', trim: '#fca5a5', pants: '#1e293b', hair: '#1c1917', skin: '#fdba74' })
             : ((vCount >> 1) % 2 === 0
-                ? { top: '#ec4899', dark: '#9d174d', trim: '#f9a8d4', hair: '#1c1917', skin: '#fed7aa' }
-                : { top: '#a855f7', dark: '#6b21a8', trim: '#d8b4fe', hair: '#27170e', skin: '#fdba74' });
+                ? { top: '#ec4899', topDark: '#9d174d', trim: '#f9a8d4', pants: '#312e81', hair: '#1c1917', skin: '#fed7aa' }
+                : { top: '#a855f7', topDark: '#6b21a8', trim: '#d8b4fe', pants: '#1e1b4b', hair: '#27170e', skin: '#fdba74' });
     } else if (cid === 5) {
         hz.subType = (rngBit % 2 === 0) ? 'dog' : 'cat';
         hz.palette = hz.subType === 'dog'
@@ -2405,14 +2405,13 @@ function getRigidPerspectiveScale(zSafe, W, H, key) {
 function spawnFloat(text, color, oy = -42) {
     if (!globalSettings.graphics.transitions) return;
     if (gameState.FloatingTexts.length > 4) gameState.FloatingTexts.shift();
-    const s = String(text);
-    gameState.FloatingTexts.push({ text: s, pillW: Math.round(s.length * 7.6 + 18), color, x: gameState.viewW * 0.5, y: gameState.viewH * 0.42 + oy, life: 1.0 });
+    gameState.FloatingTexts.push({ text, color, x: gameState.viewW * 0.5, y: gameState.viewH * 0.42 + oy, life: 1.0 });
 }
 
 function spawnKineticBurst(lane, z, color, count = 10, spread = 95) {
     if (!globalSettings.graphics.transitions) return;
-    const cap = isMobileHardware ? 18 : 30;
-    const n = isMobileHardware ? Math.max(4, Math.floor(count * 0.55)) : count;
+    const cap = isMobileHardware ? 22 : 36;
+    const n = isMobileHardware ? Math.max(4, Math.floor(count * 0.6)) : count;
     for (let i = 0; i < n; i++) {
         if (gameState.sparkFX.length >= cap) gameState.sparkFX.shift();
         const ang = (i / n) * Math.PI * 2 + Math.random() * 0.45;
@@ -2421,7 +2420,7 @@ function spawnKineticBurst(lane, z, color, count = 10, spread = 95) {
             lane, z: Math.max(0.85, z),
             ox: 0, oy: 0,
             vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd * 0.65 - 28,
-            sz: 2.0 + Math.random() * 2.0,
+            sz: 2.0 + Math.random() * 2.2,
             col: i % 3 === 0 ? '#ffffff' : color,
             life: 1.0
         });
@@ -2430,7 +2429,7 @@ function spawnKineticBurst(lane, z, color, count = 10, spread = 95) {
 
 function spawnKineticRing(lane, z, color, maxRadius = 72) {
     if (!globalSettings.graphics.transitions) return;
-    if (gameState.ringFX.length >= 5) gameState.ringFX.shift();
+    if (gameState.ringFX.length >= 6) gameState.ringFX.shift();
     gameState.ringFX.push({ lane, z: Math.max(0.95, z), color, maxRadius, life: 1.0 });
 }
 
@@ -2474,8 +2473,8 @@ function checkPhantomFlash(prevLane) {
             gameState.score += bonus; gameState.nitroFuel = Math.min(100, gameState.nitroFuel + 18); gameState.empCharge = Math.min(100, gameState.empCharge + 14);
             if (globalSettings.graphics.transitions) gameState.slowMoTimer = 0.42;
             playSfx('phantom');
-            spawnKineticRing(h.lane, h.z, '#00f5d4', 82);
-            spawnKineticBurst(h.lane, h.z, '#00f5d4', 9, 105);
+            spawnKineticRing(h.lane, h.z, '#00f5d4', 86);
+            spawnKineticBurst(h.lane, h.z, '#00f5d4', 10, 110);
             spawnFloat(`⚡ PHANTOM FLASH +${bonus}`, '#00f5d4', -45); break;
         }
     }
@@ -2561,7 +2560,7 @@ function updateGamePhysics(dt, now) {
     gameState.score += Math.round(gameState.speedMps * effDt * gameState.combo * diff.scoreMul * 1.35);
 
     if (!gameState.pbBeatNotified && gameState.pbStartBest > 0 && gameState.score > gameState.pbStartBest) {
-        gameState.pbBeatNotified = true; playSfx('pickup'); spawnKineticRing(gameState.egoLaneX, EGO_Z_CENTER, '#fcd34d', 94); spawnFloat('👑 NEW PERSONAL BEST!', '#fcd34d', -64);
+        gameState.pbBeatNotified = true; playSfx('pickup'); spawnKineticRing(gameState.egoLaneX, EGO_Z_CENTER, '#fcd34d', 98); spawnFloat('👑 NEW PERSONAL BEST!', '#fcd34d', -64);
     }
     updateEnginePitch();
 
@@ -2609,8 +2608,8 @@ function updateGamePhysics(dt, now) {
                 gameState.hazards.splice(i, 1);
                 if (gameState.invulnTimer <= 0) {
                     playSfx('hit');
-                    spawnKineticBurst(gameState.egoLaneX, EGO_Z_FRONT, '#f97316', 12, 135);
-                    spawnKineticRing(gameState.egoLaneX, EGO_Z_FRONT, '#ef4444', 72);
+                    spawnKineticBurst(gameState.egoLaneX, EGO_Z_FRONT, '#f97316', 14, 145);
+                    spawnKineticRing(gameState.egoLaneX, EGO_Z_FRONT, '#ef4444', 76);
                     if (globalSettings.graphics.shake) gameState.screenShake = 9;
                     if (!god) {
                         gameState.combo = 1.0;
@@ -2635,8 +2634,8 @@ function updateGamePhysics(dt, now) {
         if (p.z <= EGO_Z_FRONT + 0.8 && p.z >= EGO_Z_REAR - 0.35 && Math.abs(p.lane - gameState.egoLaneX) < 0.68) {
             playSfx('pickup');
             const pkCol = p.type === 'nitro' ? '#fbbf24' : (p.type === 'emp' ? '#38bdf8' : '#10b981');
-            spawnKineticBurst(gameState.egoLaneX, EGO_Z_CENTER, pkCol, 10, 105);
-            spawnKineticRing(gameState.egoLaneX, EGO_Z_CENTER, pkCol, 64);
+            spawnKineticBurst(gameState.egoLaneX, EGO_Z_CENTER, pkCol, 12, 110);
+            spawnKineticRing(gameState.egoLaneX, EGO_Z_CENTER, pkCol, 68);
             if (p.type === 'nitro') { const g = Math.max(15, Math.round(42 * fillMul)); gameState.nitroFuel = Math.min(100, gameState.nitroFuel + g); gameState.score += Math.round(280 * gameState.combo); spawnFloat(`🟨 NITRO +${g}%`, '#fbbf24', -34); }
             else if (p.type === 'emp') { const g = Math.max(14, Math.round(38 * fillMul)); gameState.empCharge = Math.min(100, gameState.empCharge + g); gameState.score += Math.round(280 * gameState.combo); spawnFloat(`🟦 EMP +${g}%`, '#38bdf8', -34); }
             else { const g = Math.max(10, Math.round(26 * fillMul)); gameState.armor = Math.min(100, gameState.armor + g); gameState.score += Math.round(280 * gameState.combo); spawnFloat(`🟩 HULL +${g}%`, '#10b981', -34); }
@@ -2689,7 +2688,7 @@ function triggerGameOver() {
 }
 
 // =========================================================================
-// 11. RENDERER (ULTRA-SMOOTH 60/120 FPS — ZERO-LAG 3D ENEMIES & ROADSTER)
+// 11. RENDERER (60/120 FPS — 1:1 GARAGE ROADSTER + 3D PERSPECTIVE ENEMIES)
 // =========================================================================
 function ensureCachedBiomeGradients(W, H, horizonY, theme) {
     const key = `${W}_${H}_${biomeIdx}`;
@@ -2803,7 +2802,6 @@ function renderUniqueDimensionHorizon(W, H, horizonY, theme, now, dynamicWorldCo
     }
 }
 
-// ZERO-LAG 3D Faceted Crystal Power-Up (No shadowBlur, No per-frame gradients!)
 function renderHighTexturePickup(pk, W, H, roadCurve, now) {
     const zSafe = Math.max(0.55, pk.z), px = projectX(pk.lane, zSafe, W, H, roadCurve), roadY = projectY(zSafe, 0, H);
     const s = getRigidPerspectiveScale(zSafe, W, H, 'pickup'), r = 6.2 * s;
@@ -2818,33 +2816,53 @@ function renderHighTexturePickup(pk, W, H, roadCurve, now) {
     const py = roadY - r * 1.65 + bob;
     const coreCol = pk.type === 'nitro' ? '#fef08a' : (pk.type === 'emp' ? '#e0f2fe' : '#a7f3d0');
     const darkCol = pk.type === 'nitro' ? '#78350f' : (pk.type === 'emp' ? '#0c4a6e' : '#064e3b');
-    const haloCol = pk.type === 'nitro' ? 'rgba(251,191,36,0.22)' : (pk.type === 'emp' ? 'rgba(56,189,248,0.22)' : 'rgba(16,185,129,0.22)');
+    const hiDet = globalSettings.graphics.preset === 'high' || globalSettings.graphics.preset === 'ultra';
+    const pulse = 1 + Math.sin(now * 0.01 + pk.spin) * 0.12;
 
-    // Ground shadow + holo ring
+    // Ground holo-beacon ring + soft shadow
     ctx.fillStyle = 'rgba(0,0,0,0.52)';
-    ctx.beginPath(); ctx.ellipse(px, roadY + 1.0 * s, r * 1.02, r * 0.27, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.strokeStyle = mainCol; ctx.lineWidth = Math.max(0.85, 1.05 * s);
-    ctx.beginPath(); ctx.ellipse(px, roadY + 0.8 * s, r * 1.24, r * 0.32, 0, 0, Math.PI * 2); ctx.stroke();
+    ctx.beginPath(); ctx.ellipse(px, roadY + 1.0 * s, r * 1.05, r * 0.28, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = colorWithAlpha(mainCol, 0.58);
+    ctx.lineWidth = Math.max(0.9, 1.15 * s);
+    ctx.beginPath(); ctx.ellipse(px, roadY + 0.8 * s, r * 1.25 * pulse, r * 0.34 * pulse, 0, 0, Math.PI * 2); ctx.stroke();
 
-    // Fast translucent aura disc (replaces expensive shadowBlur!)
-    ctx.fillStyle = haloCol;
-    ctx.beginPath(); ctx.arc(px, py, r * 1.55, 0, Math.PI * 2); ctx.fill();
+    // Subtle vertical holo-beam
+    ctx.fillStyle = colorWithAlpha(mainCol, 0.14);
+    ctx.fillRect(px - r * 0.45, py, r * 0.90, (roadY - py));
 
     // 3D Rotating Faceted Crystal Octahedron
-    const facetX = Math.cos(pk.spin * 1.15) * r * 0.65;
+    ctx.save(); ctx.translate(px, py);
+    const spinCos = Math.cos(pk.spin * 1.15), facetX = spinCos * r * 0.65;
+    if (globalSettings.graphics.bloom && !isMobileHardware) { ctx.shadowBlur = 13; ctx.shadowColor = mainCol; }
+
+    // Left / Right faceted sides for true 3D diamond depth
     ctx.fillStyle = darkCol;
-    ctx.beginPath(); ctx.moveTo(px, py - r * 1.24); ctx.lineTo(px - r * 0.94, py); ctx.lineTo(px, py + r * 1.24); ctx.lineTo(px + facetX, py); ctx.closePath(); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(0, -r * 1.25); ctx.lineTo(-r * 0.95, 0); ctx.lineTo(0, r * 1.25); ctx.lineTo(facetX, 0); ctx.closePath(); ctx.fill();
     ctx.fillStyle = mainCol;
-    ctx.beginPath(); ctx.moveTo(px, py - r * 1.24); ctx.lineTo(px + r * 0.94, py); ctx.lineTo(px, py + r * 1.24); ctx.lineTo(px + facetX, py); ctx.closePath(); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(0, -r * 1.25); ctx.lineTo(r * 0.95, 0); ctx.lineTo(0, r * 1.25); ctx.lineTo(facetX, 0); ctx.closePath(); ctx.fill();
+
+    // Top bright specular facet
     ctx.fillStyle = coreCol;
-    ctx.beginPath(); ctx.moveTo(px, py - r * 1.24); ctx.lineTo(px + facetX, py); ctx.lineTo(px + r * 0.94, py); ctx.closePath(); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(0, -r * 1.25); ctx.lineTo(facetX, 0); ctx.lineTo(r * 0.95, 0); ctx.closePath(); ctx.fill();
 
-    ctx.strokeStyle = '#ffffff'; ctx.lineWidth = Math.max(0.95, 1.15 * s);
-    ctx.beginPath(); ctx.moveTo(px, py - r * 1.24); ctx.lineTo(px + r * 0.94, py); ctx.lineTo(px, py + r * 1.24); ctx.lineTo(px - r * 0.94, py); ctx.closePath();
-    ctx.moveTo(px, py - r * 1.24); ctx.lineTo(px + facetX, py); ctx.lineTo(px, py + r * 1.24); ctx.stroke();
+    // Outer crisp wireframe edge
+    ctx.strokeStyle = '#ffffff'; ctx.lineWidth = Math.max(1.0, 1.2 * s);
+    ctx.beginPath(); ctx.moveTo(0, -r * 1.25); ctx.lineTo(r * 0.95, 0); ctx.lineTo(0, r * 1.25); ctx.lineTo(-r * 0.95, 0); ctx.closePath(); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(0, -r * 1.25); ctx.lineTo(facetX, 0); ctx.lineTo(0, r * 1.25); ctx.stroke();
+    ctx.shadowBlur = 0;
 
+    // Orbiting equatorial energy ring
+    if (hiDet || !isMobileHardware) {
+        ctx.save(); ctx.rotate(Math.sin(pk.spin * 0.7) * 0.35);
+        ctx.strokeStyle = coreCol; ctx.lineWidth = Math.max(0.85, 1.0 * s);
+        ctx.beginPath(); ctx.ellipse(0, 0, r * 1.32, r * 0.38, 0, 0, Math.PI * 2); ctx.stroke();
+        ctx.restore();
+    }
+
+    // Center glowing core pip
     ctx.fillStyle = '#ffffff';
-    ctx.beginPath(); ctx.arc(px + facetX * 0.35, py, r * 0.24, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(facetX * 0.35, 0, r * 0.24, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
 }
 
 function renderLegacyHazardModel(hz, bx, by, s, boxW, boxH, primaryCol) {
@@ -2874,389 +2892,640 @@ function renderLegacyHazardModel(hz, bx, by, s, boxW, boxH, primaryCol) {
     }
 }
 
-// ZERO-LAG 3D ENEMIES — ZERO shadowBlur, ZERO per-entity Gradients, FAITHFUL ICONIC ORIENTATION!
 function renderHighTextureDistinctHazard(hz, zSafe, W, H, roadCurve, dynamicWorldColor, isCosmic250, cosmicHue, now) {
     const bx = projectX(hz.lane, zSafe, W, H, roadCurve), by = projectY(zSafe, 0, H);
     const cid = hz.cls.id, s = getRigidPerspectiveScale(zSafe, W, H, cid);
     const dims = globalSettings.graphics.legacyModels ? { w: 25, h: 23 } : (REAL_LIFE_HAZARD_DIMS[cid] || { w: 24, h: 21 });
     const boxW = dims.w * s, boxH = dims.h * s, x1 = bx - boxW * 0.5, y2 = by, y1 = y2 - boxH;
     const tierCol = hz.rFinal >= 0.85 ? '#ef4444' : (hz.rFinal >= 0.65 ? '#f97316' : (hz.rFinal >= 0.35 ? '#f59e0b' : dynamicWorldColor));
-    const pDir = Math.max(-1, Math.min(1, (gameState.egoLaneX - hz.lane) * 0.36));
+    const allowBloom = Boolean(globalSettings.graphics.bloom && !isMobileHardware);
 
-    // Ground contact shadow
-    ctx.fillStyle = 'rgba(0,0,0,0.62)';
-    ctx.beginPath(); ctx.ellipse(bx + pDir * 1.8 * s, y2 + 1.6 * s, boxW * 0.52, 3.0 * s, 0, 0, Math.PI * 2); ctx.fill();
+    // 1-point perspective side extrusion factor (positive = right flank visible, negative = left flank visible)
+    const sidePersp = Math.max(-1, Math.min(1, (gameState.egoLaneX - hz.lane) * 0.44));
+
+    // Volumetric ground contact shadow + subtle road tail-light glow on close motorized traffic
+    ctx.fillStyle = 'rgba(0,0,0,0.68)';
+    ctx.beginPath(); ctx.ellipse(bx + sidePersp * 2.2 * s, y2 + 1.6 * s, boxW * 0.54, 3.3 * s, 0, 0, Math.PI * 2); ctx.fill();
+    if (!globalSettings.graphics.legacyModels && cid <= 3 && hz.z < 26) {
+        ctx.fillStyle = isCosmic250 ? `hsla(${(cosmicHue + cid * 55) % 360},100%,58%,0.16)` : 'rgba(255,30,66,0.16)';
+        ctx.beginPath(); ctx.ellipse(bx, y2 + 2.4 * s, boxW * 0.48, 2.6 * s, 0, 0, Math.PI * 2); ctx.fill();
+    }
 
     if (globalSettings.graphics.legacyModels) {
         renderLegacyHazardModel(hz, bx, by, s * 0.84, boxW, boxH, isCosmic250 ? `hsl(${(cosmicHue + cid * 45) % 360},90%,58%)` : hz.cls.color);
     } else {
         const highDetail = globalSettings.graphics.preset === 'high' || globalSettings.graphics.preset === 'ultra';
         const ms = s * 0.84, pal = hz.palette || {};
+        const rimHighlight = isCosmic250 ? `hsl(${(cosmicHue + cid * 50) % 360},96%,68%)` : null;
+
         ctx.save(); ctx.translate(bx, y2); ctx.scale(ms, ms);
 
         if (cid === 0) {
-            // ===== CLASS 0: 3D FRONT-FACING AUTO-RICKSHAW (ICONIC TUK-TUK) =====
-            const ex = pDir * 4.4, ey = 3.2;
+            // ===== CLASS 0: 3D AUTO-RICKSHAW (CYBER TUK-TUK) =====
+            const vibY = Math.sin(now * 0.028 + (hz.phase || 0)) * 0.45;
+            const ex = sidePersp * 5.2, ey = 3.8;
+            const trimC = rimHighlight || pal.trim;
 
-            // 3D Extruded Side Flank & Cabin Cutaway (only on visible side)
-            if (Math.abs(pDir) > 0.06) {
-                const sd = pDir > 0 ? 1 : -1;
-                const xN = sd * 10.0, xF = sd * 9.0 + ex;
-                ctx.fillStyle = pal.side || pal.bodyTop; ctx.strokeStyle = pal.trim; ctx.lineWidth = 1.05;
-                ctx.beginPath(); ctx.moveTo(xN, -2.4); ctx.lineTo(xF, -2.4 - ey); ctx.lineTo(xF, -14.2 - ey); ctx.lineTo(xN, -14.2); ctx.closePath(); ctx.fill(); ctx.stroke();
-                // Open side passenger frame
+            // Front wheel peeking beneath + extruded far-side panel
+            ctx.fillStyle = '#03050a';
+            ctx.beginPath(); ctx.roundRect(-1.9 + ex * 0.65, -4.8 - ey * 0.45, 3.8, 5.0, 1.5); ctx.fill();
+
+            ctx.save(); ctx.translate(0, vibY);
+
+            // 3D Extruded Side Flank (only visible side)
+            if (Math.abs(sidePersp) > 0.06) {
+                const sd = sidePersp > 0 ? 1 : -1;
+                const xRear = sd * 10.2, xFront = sd * 9.0 + ex;
+                // Lower painted side skirt
+                ctx.fillStyle = pal.side || pal.bodyTop;
+                ctx.strokeStyle = trimC; ctx.lineWidth = 1.05;
+                ctx.beginPath();
+                ctx.moveTo(xRear, -2.5); ctx.lineTo(xFront, -2.5 - ey);
+                ctx.lineTo(xFront, -14.2 - ey); ctx.lineTo(xRear, -14.2);
+                ctx.closePath(); ctx.fill(); ctx.stroke();
+                // Open side cab frame & dark interior cutaway
                 ctx.fillStyle = '#070b14';
-                ctx.beginPath(); ctx.moveTo(xN, -14.2); ctx.lineTo(xF, -14.2 - ey); ctx.lineTo(sd * 7.8 + ex, -21.2 - ey); ctx.lineTo(sd * 8.8, -21.2); ctx.closePath(); ctx.fill(); ctx.stroke();
+                ctx.beginPath();
+                ctx.moveTo(xRear - sd * 0.5, -14.2); ctx.lineTo(xFront - sd * 0.4, -14.2 - ey);
+                ctx.lineTo(sd * 8.0 + ex, -21.2 - ey); ctx.lineTo(sd * 8.8, -21.2);
+                ctx.closePath(); ctx.fill(); ctx.stroke();
+                // Side passenger seat silhouette
+                ctx.fillStyle = '#1e293b';
+                ctx.beginPath(); ctx.moveTo(xRear - sd * 0.6, -14.2); ctx.lineTo((xRear + xFront) * 0.5, -14.2 - ey * 0.5); ctx.lineTo((xRear + xFront) * 0.5, -17.5 - ey * 0.5); ctx.lineTo(xRear - sd * 0.6, -17.5); ctx.closePath(); ctx.fill();
             }
 
-            // 3D Extruded Roof Top Cap
-            ctx.fillStyle = pal.roofSide || '#ca8a04'; ctx.strokeStyle = '#fde047'; ctx.lineWidth = 1.1;
+            // 3D Extruded Arched Canvas Roof Deck
+            const roofGrad = ctx.createLinearGradient(0, -26 - ey, 0, -14);
+            roofGrad.addColorStop(0, pal.roof); roofGrad.addColorStop(1, pal.roofDark || '#ca8a04');
+            ctx.fillStyle = roofGrad; ctx.strokeStyle = '#fef08a'; ctx.lineWidth = 1.25;
             ctx.beginPath();
-            ctx.moveTo(-8.8, -21.4); ctx.lineTo(-7.8 + ex, -21.2 - ey);
-            ctx.quadraticCurveTo(ex, -25.4 - ey, 7.8 + ex, -21.2 - ey);
-            ctx.lineTo(8.8, -21.4); ctx.quadraticCurveTo(0, -25.6, -8.8, -21.4); ctx.closePath(); ctx.fill(); ctx.stroke();
+            ctx.moveTo(-9.0, -21.2); ctx.lineTo(-8.2 + ex, -21.2 - ey);
+            ctx.quadraticCurveTo(ex, -25.8 - ey, 8.2 + ex, -21.2 - ey);
+            ctx.lineTo(9.0, -21.2);
+            ctx.quadraticCurveTo(0, -25.5, -9.0, -21.2);
+            ctx.closePath(); ctx.fill(); ctx.stroke();
 
-            // 3 Wheels (2 rear flanking + 1 front center)
-            ctx.fillStyle = '#05070b';
-            ctx.fillRect(-10.6, -6.2, 3.2, 6.2); ctx.fillRect(7.4, -6.2, 3.2, 6.2); ctx.fillRect(-1.8, -5.2, 3.6, 5.4);
+            // Rear twin wheels with metallic rim rings
+            ctx.fillStyle = '#04060a'; ctx.strokeStyle = '#334155'; ctx.lineWidth = 0.9;
+            ctx.beginPath(); ctx.roundRect(-11.0, -6.5, 3.6, 6.5, 1.3); ctx.roundRect(7.4, -6.5, 3.6, 6.5, 1.3); ctx.fill(); ctx.stroke();
 
-            // Front Sculpted Lower Body + Painted Apron + Highlight Edge
-            ctx.fillStyle = pal.bodyBot; ctx.strokeStyle = pal.trim; ctx.lineWidth = 1.5;
-            ctx.beginPath(); ctx.roundRect(-10.0, -14.6, 20.0, 12.2, 2.2); ctx.fill(); ctx.stroke();
-            ctx.fillStyle = pal.bodyTop; ctx.fillRect(-9.2, -14.0, 18.4, 5.4);
-            ctx.fillStyle = 'rgba(255,255,255,0.25)'; ctx.fillRect(-8.8, -13.8, 17.6, 1.3);
+            // Rear lower chassis with 3D metallic gradient
+            const bodyG = ctx.createLinearGradient(-10, -14.8, 10, -2);
+            bodyG.addColorStop(0, pal.bodyTop); bodyG.addColorStop(0.52, pal.bodyBot); bodyG.addColorStop(1, '#060911');
+            ctx.fillStyle = bodyG; ctx.strokeStyle = trimC; ctx.lineWidth = 1.5;
+            ctx.beginPath(); ctx.roundRect(-10.2, -14.6, 20.4, 12.2, 2.4); ctx.fill(); ctx.stroke();
 
-            // Front Arched Yellow Canopy
+            // Upper painted beltline trim
+            ctx.fillStyle = pal.bodyTop;
+            ctx.beginPath(); ctx.roundRect(-9.4, -14.0, 18.8, 4.4, 1.4); ctx.fill();
+
+            // Sculpted canopy rear arch
             ctx.fillStyle = pal.roof; ctx.strokeStyle = '#fde047'; ctx.lineWidth = 1.35;
-            ctx.beginPath(); ctx.moveTo(-10.0, -14.0); ctx.lineTo(-8.8, -21.5); ctx.quadraticCurveTo(0, -26.0, 8.8, -21.5); ctx.lineTo(10.0, -14.0); ctx.closePath(); ctx.fill(); ctx.stroke();
+            ctx.beginPath();
+            ctx.moveTo(-10.2, -14.2); ctx.lineTo(-8.9, -21.4);
+            ctx.quadraticCurveTo(0, -26.2, 8.9, -21.4); ctx.lineTo(10.2, -14.2);
+            ctx.closePath(); ctx.fill(); ctx.stroke();
 
-            // Front Split Windshield + Glass Reflection Slash
-            ctx.fillStyle = pal.glass; ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 1.0;
-            ctx.beginPath(); ctx.roundRect(-7.6, -20.8, 15.2, 6.2, 1.5); ctx.fill(); ctx.stroke();
-            ctx.fillStyle = 'rgba(255,255,255,0.42)';
-            ctx.beginPath(); ctx.moveTo(-6.2, -20.2); ctx.lineTo(-3.4, -20.2); ctx.lineTo(-5.6, -15.2); ctx.lineTo(-7.0, -15.2); ctx.closePath(); ctx.fill();
-            ctx.beginPath(); ctx.moveTo(0, -20.8); ctx.lineTo(0, -14.6); ctx.stroke();
+            // Recessed rear glass window with sky gradient & center divider
+            const glG = ctx.createLinearGradient(0, -21.2, 0, -14.6);
+            glG.addColorStop(0, pal.glass); glG.addColorStop(0.55, '#0c4a6e'); glG.addColorStop(1, '#04070e');
+            ctx.fillStyle = glG; ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 1.0;
+            ctx.beginPath(); ctx.roundRect(-7.6, -20.8, 15.2, 6.0, 1.6); ctx.fill(); ctx.stroke();
+            ctx.strokeStyle = 'rgba(255,255,255,0.42)'; ctx.lineWidth = 0.9;
+            ctx.beginPath(); ctx.moveTo(-6.2, -19.8); ctx.lineTo(-2.4, -15.4); ctx.moveTo(0, -20.8); ctx.lineTo(0, -14.8); ctx.stroke();
 
-            // Chrome Front Bumper + Iconic Round Center Headlight (with fast translucent halo!)
-            ctx.fillStyle = '#94a3b8'; ctx.fillRect(-8.4, -3.8, 16.8, 1.3);
-            ctx.fillStyle = 'rgba(254,240,138,0.28)'; ctx.beginPath(); ctx.arc(0, -8.5, 4.0, 0, Math.PI * 2); ctx.fill();
-            ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(0, -8.5, 2.2, 0, Math.PI * 2); ctx.fill();
-            ctx.fillStyle = '#fbbf24'; ctx.fillRect(-8.6, -9.0, 2.8, 2.1); ctx.fillRect(5.8, -9.0, 2.8, 2.1);
+            // Rear engine louver vents + bumper guard
+            ctx.fillStyle = '#050811'; ctx.fillRect(-5.2, -9.2, 10.4, 4.8);
+            ctx.strokeStyle = '#475569'; ctx.lineWidth = 0.8;
+            for (let vy = -8.2; vy <= -5.4; vy += 1.4) { ctx.beginPath(); ctx.moveTo(-4.4, vy); ctx.lineTo(4.4, vy); ctx.stroke(); }
+            ctx.fillStyle = '#e2e8f0'; ctx.fillRect(-3.0, -3.9, 6.0, 1.5); // plate
+
+            // Glowing crimson tail-light clusters + amber turn pips
+            if (allowBloom) { ctx.shadowBlur = 9; ctx.shadowColor = '#ff1e42'; }
+            ctx.fillStyle = '#ff1e42';
+            ctx.beginPath(); ctx.roundRect(-9.2, -9.0, 3.4, 2.4, 0.9); ctx.roundRect(5.8, -9.0, 3.4, 2.4, 0.9); ctx.fill();
+            ctx.shadowBlur = 0;
+            ctx.fillStyle = '#fbbf24'; ctx.fillRect(-9.2, -6.2, 2.2, 1.4); ctx.fillRect(7.0, -6.2, 2.2, 1.4);
+            ctx.restore();
 
         } else if (cid === 1) {
-            // ===== CLASS 1: 3D FRONT-FACING EXPRESS BUS & SEMI-TRUCK (WITH FULL FRONT CAB!) =====
-            const ex = pDir * 6.8, ey = 4.6;
+            // ===== CLASS 1: 3D EXPRESS BUS & HEAVY FREIGHT SEMI-TRUCK =====
+            const ex = sidePersp * 8.6, ey = 5.6;
+            const trimC = rimHighlight || pal.trim;
 
             if (hz.subType === 'bus') {
-                // Far rear wheel peeking along extruded flank
-                if (Math.abs(pDir) > 0.08) {
-                    const sd = pDir > 0 ? 1 : -1;
-                    ctx.fillStyle = '#04060a'; ctx.fillRect(sd * 11.4 + ex * 0.78 - 1.8, -5.8 - ey * 0.75, 3.6, 5.8);
+                // Far front wheel under extruded flank
+                if (Math.abs(sidePersp) > 0.08) {
+                    const sd = sidePersp > 0 ? 1 : -1;
+                    ctx.fillStyle = '#03050a';
+                    ctx.beginPath(); ctx.roundRect(sd * 11.5 + ex * 0.78 - 2, -6.2 - ey * 0.75, 4.0, 6.0, 1.2); ctx.fill();
                 }
 
-                // 3D Extruded Bus Side Wall + Side Windows + Side Stripe
-                if (Math.abs(pDir) > 0.05) {
-                    const sd = pDir > 0 ? 1 : -1;
-                    const xN = sd * 15.5, xF = sd * 14.3 + ex;
-                    ctx.fillStyle = pal.side || pal.bot; ctx.strokeStyle = pal.trim; ctx.lineWidth = 1.15;
-                    ctx.beginPath(); ctx.moveTo(xN, -2.4); ctx.lineTo(xF, -2.4 - ey); ctx.lineTo(xF, -31.8 - ey); ctx.lineTo(xN, -32.2); ctx.closePath(); ctx.fill(); ctx.stroke();
-                    // Side passenger window band
+                // 3D Extruded Bus Side Wall with illuminated passenger window strip
+                if (Math.abs(sidePersp) > 0.05) {
+                    const sd = sidePersp > 0 ? 1 : -1;
+                    const xR = sd * 15.6, xF = sd * 14.4 + ex;
+                    ctx.fillStyle = pal.side || pal.bot; ctx.strokeStyle = trimC; ctx.lineWidth = 1.2;
+                    ctx.beginPath();
+                    ctx.moveTo(xR, -2.5); ctx.lineTo(xF, -2.5 - ey);
+                    ctx.lineTo(xF, -31.5 - ey); ctx.lineTo(xR, -32.2);
+                    ctx.closePath(); ctx.fill(); ctx.stroke();
+
+                    // Illuminated panoramic side window band + neon side livery stripe
                     ctx.fillStyle = '#0c4a6e';
-                    ctx.beginPath(); ctx.moveTo(xN, -15.8); ctx.lineTo(xF, -15.8 - ey); ctx.lineTo(xF, -25.6 - ey); ctx.lineTo(xN, -25.8); ctx.closePath(); ctx.fill();
-                    // Side livery stripe
-                    ctx.strokeStyle = pal.stripe; ctx.lineWidth = 1.8;
-                    ctx.beginPath(); ctx.moveTo(xN, -13.6); ctx.lineTo(xF, -13.6 - ey); ctx.stroke();
+                    ctx.beginPath();
+                    ctx.moveTo(xR, -16.2); ctx.lineTo(xF, -16.2 - ey);
+                    ctx.lineTo(xF, -25.8 - ey); ctx.lineTo(xR, -25.8);
+                    ctx.closePath(); ctx.fill();
+                    ctx.strokeStyle = '#7dd3fc'; ctx.lineWidth = 0.85;
+                    ctx.beginPath(); ctx.moveTo(xR, -25.4); ctx.lineTo(xF, -25.4 - ey); ctx.stroke();
+                    // Glowing livery stripe along flank
+                    ctx.strokeStyle = pal.stripe; ctx.lineWidth = 1.9;
+                    ctx.beginPath(); ctx.moveTo(xR, -13.2); ctx.lineTo(xF, -13.2 - ey); ctx.stroke();
                 }
 
-                // 3D Extruded Bus Roof + AC Pod
-                ctx.fillStyle = pal.top; ctx.strokeStyle = pal.trim; ctx.lineWidth = 1.15;
-                ctx.beginPath(); ctx.moveTo(-14.6, -32.4); ctx.lineTo(-13.6 + ex, -31.8 - ey); ctx.lineTo(13.6 + ex, -31.8 - ey); ctx.lineTo(14.6, -32.4); ctx.closePath(); ctx.fill(); ctx.stroke();
-                ctx.fillStyle = '#cbd5e1'; ctx.fillRect(-5.5 + ex * 0.45, -33.8 - ey * 0.45, 11.0, 2.0);
-
-                // Front Tires
-                ctx.fillStyle = '#05070b'; ctx.fillRect(-15.6, -7.0, 4.3, 7.0); ctx.fillRect(11.3, -7.0, 4.3, 7.0);
-
-                // Front Sculpted Bus Face + Side Mirrors
-                ctx.fillStyle = pal.body; ctx.strokeStyle = pal.trim; ctx.lineWidth = 1.65;
-                ctx.beginPath(); ctx.roundRect(-15.5, -32.5, 31.0, 30.5, 3.4); ctx.fill(); ctx.stroke();
-                ctx.fillStyle = pal.top; ctx.fillRect(-14.6, -31.6, 29.2, 5.4);
-                ctx.fillStyle = '#090d16'; ctx.fillRect(-17.4, -22.5, 1.8, 5.2); ctx.fillRect(15.6, -22.5, 1.8, 5.2);
-
-                // Top Digital Route Sign
-                ctx.fillStyle = '#050811'; ctx.fillRect(-11.4, -30.5, 22.8, 3.4);
-                ctx.fillStyle = '#fde047'; ctx.fillRect(-8.4, -29.4, 16.8, 1.4);
-
-                // Wide Panoramic Front Windshield + Crisp Glass Glare
-                ctx.fillStyle = '#38bdf8'; ctx.beginPath(); ctx.roundRect(-13.5, -26.0, 27.0, 10.6, 2.0); ctx.fill();
-                ctx.fillStyle = '#0c4a6e'; ctx.fillRect(-13.0, -21.2, 26.0, 5.4);
-                if (highDetail) {
-                    ctx.fillStyle = 'rgba(224,242,254,0.55)';
-                    ctx.beginPath(); ctx.moveTo(-11.8, -25.4); ctx.lineTo(-6.8, -25.4); ctx.lineTo(-10.5, -16.0); ctx.lineTo(-12.6, -16.0); ctx.closePath(); ctx.fill();
-                }
-
-                // Front Livery Stripe, Radiator Grille & Dual Glowing Headlights
-                ctx.fillStyle = pal.stripe; ctx.fillRect(-14.8, -14.0, 29.6, 2.4);
-                ctx.fillStyle = '#090d16'; ctx.fillRect(-8.6, -10.2, 17.2, 5.2);
-                ctx.fillStyle = '#475569'; ctx.fillRect(-7.6, -9.0, 15.2, 1.0); ctx.fillRect(-7.6, -6.8, 15.2, 1.0);
-                // Fast translucent headlight glow halos
-                ctx.fillStyle = 'rgba(254,249,195,0.28)';
-                ctx.beginPath(); ctx.arc(-11.8, -7.6, 3.8, 0, Math.PI * 2); ctx.arc(11.8, -7.6, 3.8, 0, Math.PI * 2); ctx.fill();
-                ctx.fillStyle = '#ffffff'; ctx.fillRect(-13.8, -9.0, 4.0, 2.8); ctx.fillRect(9.8, -9.0, 4.0, 2.8);
-                ctx.fillStyle = '#fbbf24'; ctx.fillRect(-13.8, -5.5, 3.2, 1.9); ctx.fillRect(10.6, -5.5, 3.2, 1.9);
-            } else {
-                // ===== 3D FRONT-FACING SEMI-TRUCK (ICONIC CAB + CHROME GRILLE + TRAILER BEHIND) =====
-                // 3D Extruded Cargo Box Side Wall BEHIND the cab
-                if (Math.abs(pDir) > 0.05) {
-                    const sd = pDir > 0 ? 1 : -1;
-                    const xN = sd * 16.4, xF = sd * 15.0 + ex;
-                    ctx.fillStyle = pal.cargoSide || '#7c2d12'; ctx.strokeStyle = pal.trim; ctx.lineWidth = 1.1;
-                    ctx.beginPath(); ctx.moveTo(xN, -15.0); ctx.lineTo(xF, -15.0 - ey); ctx.lineTo(xF, -33.4 - ey); ctx.lineTo(xN, -34.0); ctx.closePath(); ctx.fill(); ctx.stroke();
-                    // Trailer side lower skirt & far wheel
-                    ctx.fillStyle = '#04060a'; ctx.fillRect(sd * 11.8 + ex * 0.75 - 2.0, -6.2 - ey * 0.72, 4.0, 6.2);
-                }
-
-                // 3D Trailer Roof Plane
-                ctx.fillStyle = pal.cargoTop || pal.cab; ctx.strokeStyle = pal.trim; ctx.lineWidth = 1.05;
-                ctx.beginPath(); ctx.moveTo(-16.2, -34.0); ctx.lineTo(-15.0 + ex, -33.4 - ey); ctx.lineTo(15.0 + ex, -33.4 - ey); ctx.lineTo(16.2, -34.0); ctx.closePath(); ctx.fill(); ctx.stroke();
-
-                // Cargo Trailer Front Bulkhead (rising cleanly ABOVE & BEHIND the cab!)
-                ctx.fillStyle = pal.cargo; ctx.strokeStyle = pal.trim; ctx.lineWidth = 1.45;
-                ctx.beginPath(); ctx.roundRect(-16.4, -34.0, 32.8, 19.2, 2.0); ctx.fill(); ctx.stroke();
-                // Top Amber Clearance Marker LEDs
-                ctx.fillStyle = '#fde047';
-                [-10, -5, 0, 5, 10].forEach(lx => ctx.fillRect(lx - 1.1, -33.0, 2.2, 1.7));
-
-                // Twin Vertical Chrome Exhaust Stacks behind cab corners
-                ctx.fillStyle = '#cbd5e1'; ctx.fillRect(-15.4, -30.5, 1.8, 6.5); ctx.fillRect(13.6, -30.5, 1.8, 6.5);
-
-                // Heavy Front Tires
-                ctx.fillStyle = '#05070b'; ctx.fillRect(-15.8, -7.5, 4.6, 7.5); ctx.fillRect(11.2, -7.5, 4.6, 7.5);
-
-                // 3D Extruded Cab Side Bevel
-                if (Math.abs(pDir) > 0.06) {
-                    const sd = pDir > 0 ? 1 : -1;
-                    const cxN = sd * 14.0, cxF = sd * 14.0 + ex * 0.42;
-                    ctx.fillStyle = pal.cabSide || pal.cargo; ctx.strokeStyle = pal.trim; ctx.lineWidth = 1.05;
-                    ctx.beginPath(); ctx.moveTo(cxN, -2.4); ctx.lineTo(cxF, -2.4 - ey * 0.42); ctx.lineTo(cxF, -25.8 - ey * 0.42); ctx.lineTo(cxN, -26.0); ctx.closePath(); ctx.fill(); ctx.stroke();
-                }
-
-                // Iconic FRONT TRUCK CAB (Forward of Cargo Box!)
-                ctx.fillStyle = pal.cab; ctx.strokeStyle = pal.trim; ctx.lineWidth = 1.6;
-                ctx.beginPath(); ctx.roundRect(-14.0, -26.0, 28.0, 24.0, 3.0); ctx.fill(); ctx.stroke();
-                // Cab Visor & Side Mirrors
-                ctx.fillStyle = '#090d16'; ctx.fillRect(-13.2, -25.2, 26.4, 1.8);
-                ctx.fillRect(-16.4, -22.2, 2.0, 5.4); ctx.fillRect(14.4, -22.2, 2.0, 5.4);
-
-                // Split Front Cab Windshields + Glare
-                ctx.fillStyle = '#7dd3fc'; ctx.fillRect(-12.0, -23.0, 11.2, 7.0); ctx.fillRect(0.8, -23.0, 11.2, 7.0);
-                ctx.fillStyle = '#0c4a6e'; ctx.fillRect(-12.0, -18.8, 11.2, 2.8); ctx.fillRect(0.8, -18.8, 11.2, 2.8);
-
-                // Iconic Vertical Chrome Radiator Grille
-                ctx.fillStyle = '#0f172a'; ctx.strokeStyle = '#f8fafc'; ctx.lineWidth = 1.3;
-                ctx.beginPath(); ctx.roundRect(-8.0, -14.5, 16.0, 9.5, 1.5); ctx.fill(); ctx.stroke();
-                ctx.strokeStyle = '#e2e8f0'; ctx.lineWidth = 1.05;
+                // 3D Extruded Bus Roof Deck + AC HVAC Pods
+                const rfG = ctx.createLinearGradient(0, -33 - ey, 0, -31);
+                rfG.addColorStop(0, pal.top); rfG.addColorStop(1, pal.body);
+                ctx.fillStyle = rfG; ctx.strokeStyle = trimC; ctx.lineWidth = 1.25;
                 ctx.beginPath();
-                for (let g = -5; g <= 5; g += 2.5) { ctx.moveTo(g, -14.0); ctx.lineTo(g, -5.5); }
-                ctx.stroke();
+                ctx.moveTo(-14.6, -32.4); ctx.lineTo(-13.6 + ex, -31.6 - ey);
+                ctx.lineTo(13.6 + ex, -31.6 - ey); ctx.lineTo(14.6, -32.4);
+                ctx.closePath(); ctx.fill(); ctx.stroke();
+                // 3D Roof AC Pod
+                ctx.fillStyle = '#cbd5e1'; ctx.strokeStyle = '#475569'; ctx.lineWidth = 0.9;
+                ctx.beginPath();
+                ctx.moveTo(-6.2 + ex * 0.35, -32.2 - ey * 0.35);
+                ctx.lineTo(-5.8 + ex * 0.72, -33.6 - ey * 0.72);
+                ctx.lineTo(5.8 + ex * 0.72, -33.6 - ey * 0.72);
+                ctx.lineTo(6.2 + ex * 0.35, -32.2 - ey * 0.35);
+                ctx.closePath(); ctx.fill(); ctx.stroke();
 
-                // Heavy Steel Front Bumper + Dual Bright Headlights (fast translucent halo!)
-                ctx.fillStyle = '#94a3b8'; ctx.fillRect(-14.6, -4.0, 29.2, 2.0);
-                ctx.fillStyle = 'rgba(254,240,138,0.28)';
-                ctx.beginPath(); ctx.arc(-11.1, -9.9, 3.8, 0, Math.PI * 2); ctx.arc(11.1, -9.9, 3.8, 0, Math.PI * 2); ctx.fill();
-                ctx.fillStyle = '#fef08a'; ctx.fillRect(-13.0, -11.5, 3.8, 3.2); ctx.fillRect(9.2, -11.5, 3.8, 3.2);
+                // Dual chunky rear tires
+                ctx.fillStyle = '#04060a'; ctx.strokeStyle = '#334155'; ctx.lineWidth = 1;
+                ctx.beginPath(); ctx.roundRect(-16.0, -7.2, 4.8, 7.2, 1.5); ctx.roundRect(11.2, -7.2, 4.8, 7.2, 1.5); ctx.fill(); ctx.stroke();
+
+                // Rear Sculpted Bus Face with metallic vertical gradient
+                const busG = ctx.createLinearGradient(0, -33, 0, -2);
+                busG.addColorStop(0, pal.top); busG.addColorStop(0.45, pal.body); busG.addColorStop(1, pal.bot);
+                ctx.fillStyle = busG; ctx.strokeStyle = trimC; ctx.lineWidth = 1.65;
+                ctx.beginPath(); ctx.roundRect(-15.6, -32.6, 31.2, 30.4, 3.6); ctx.fill(); ctx.stroke();
+
+                // Top clearance marker LEDs & digital route board
+                ctx.fillStyle = '#ff1e42';
+                ctx.beginPath(); ctx.arc(-13.0, -30.8, 1.1, 0, Math.PI * 2); ctx.arc(13.0, -30.8, 1.1, 0, Math.PI * 2); ctx.fill();
+                ctx.fillStyle = '#050811'; ctx.beginPath(); ctx.roundRect(-10.5, -30.8, 21.0, 3.4, 1.0); ctx.fill();
+                ctx.fillStyle = '#fde047'; ctx.fillRect(-7.8, -29.6, 15.6, 1.2);
+
+                // Panoramic rear glass with curved reflection highlight
+                const bgG = ctx.createLinearGradient(0, -26.2, 0, -15.4);
+                bgG.addColorStop(0, '#7dd3fc'); bgG.addColorStop(0.48, '#0c4a6e'); bgG.addColorStop(1, '#04070f');
+                ctx.fillStyle = bgG; ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 1.1;
+                ctx.beginPath(); ctx.roundRect(-13.6, -26.2, 27.2, 10.6, 2.2); ctx.fill(); ctx.stroke();
+                ctx.strokeStyle = 'rgba(255,255,255,0.38)'; ctx.lineWidth = 1.0;
+                ctx.beginPath(); ctx.moveTo(-11.5, -24.6); ctx.lineTo(-5.5, -16.8); ctx.moveTo(-8.2, -24.6); ctx.lineTo(-3.2, -18.2); ctx.stroke();
+
+                // Accent belt stripe + recessed engine bay louvers
+                ctx.fillStyle = pal.stripe; ctx.fillRect(-14.9, -14.2, 29.8, 2.3);
+                ctx.fillStyle = '#070b14'; ctx.beginPath(); ctx.roundRect(-8.2, -10.5, 16.4, 5.4, 1.5); ctx.fill();
+                ctx.strokeStyle = '#334155'; ctx.lineWidth = 0.85;
+                for (let ly = -9.2; ly <= -6.4; ly += 1.4) { ctx.beginPath(); ctx.moveTo(-7.0, ly); ctx.lineTo(7.0, ly); ctx.stroke(); }
+
+                // Chrome steel rear bumper
+                ctx.fillStyle = '#94a3b8'; ctx.fillRect(-15.0, -3.6, 30.0, 1.8);
+
+                // Vertical LED tail-light blades + turn indicators
+                if (allowBloom) { ctx.shadowBlur = 11; ctx.shadowColor = '#ff1e42'; }
+                ctx.fillStyle = '#ff1e42';
+                ctx.beginPath(); ctx.roundRect(-14.2, -11.4, 4.2, 5.0, 1.2); ctx.roundRect(10.0, -11.4, 4.2, 5.0, 1.2); ctx.fill();
+                ctx.shadowBlur = 0;
+                ctx.fillStyle = '#fbbf24'; ctx.fillRect(-14.0, -5.8, 3.8, 1.5); ctx.fillRect(10.2, -5.8, 3.8, 1.5);
+            } else {
+                // ===== 3D HEAVY FREIGHT SEMI-TRUCK =====
+                if (Math.abs(sidePersp) > 0.08) {
+                    const sd = sidePersp > 0 ? 1 : -1;
+                    ctx.fillStyle = '#03050a';
+                    ctx.beginPath(); ctx.roundRect(sd * 12.2 + ex * 0.78 - 2.2, -6.6 - ey * 0.75, 4.4, 6.4, 1.2); ctx.fill();
+                }
+
+                // 3D Extruded Corrugated Cargo Container Flank
+                if (Math.abs(sidePersp) > 0.05) {
+                    const sd = sidePersp > 0 ? 1 : -1;
+                    const xR = sd * 16.2, xF = sd * 14.8 + ex;
+                    ctx.fillStyle = pal.cargoSide || '#7c2d12'; ctx.strokeStyle = trimC; ctx.lineWidth = 1.2;
+                    ctx.beginPath();
+                    ctx.moveTo(xR, -9.2); ctx.lineTo(xF, -9.2 - ey);
+                    ctx.lineTo(xF, -33.2 - ey); ctx.lineTo(xR, -34.0);
+                    ctx.closePath(); ctx.fill(); ctx.stroke();
+
+                    // Vertical corrugated ribs along side wall
+                    ctx.strokeStyle = 'rgba(0,0,0,0.34)'; ctx.lineWidth = 1.0;
+                    for (let r = 0.25; r <= 0.78; r += 0.25) {
+                        const rx = xR + (xF - xR) * r, ry = -ey * r;
+                        ctx.beginPath(); ctx.moveTo(rx, -9.4 + ry); ctx.lineTo(rx, -33.4 + ry); ctx.stroke();
+                    }
+                    // Reflective DOT side strip
+                    ctx.strokeStyle = '#fde047'; ctx.lineWidth = 1.35;
+                    ctx.beginPath(); ctx.moveTo(xR, -10.5); ctx.lineTo(xF, -10.5 - ey); ctx.stroke();
+                }
+
+                // 3D Container Roof Top Plane
+                ctx.fillStyle = pal.cargoTop || pal.cab; ctx.strokeStyle = trimC; ctx.lineWidth = 1.15;
+                ctx.beginPath();
+                ctx.moveTo(-16.2, -34.0); ctx.lineTo(-14.8 + ex, -33.2 - ey);
+                ctx.lineTo(14.8 + ex, -33.2 - ey); ctx.lineTo(16.2, -34.0);
+                ctx.closePath(); ctx.fill(); ctx.stroke();
+
+                // Twin vertical chrome exhaust stacks peeking above trailer gap
+                ctx.fillStyle = '#94a3b8';
+                ctx.fillRect(-13.8 + ex * 0.75, -35.8 - ey * 0.75, 1.8, 3.2);
+                ctx.fillRect(12.0 + ex * 0.75, -35.8 - ey * 0.75, 1.8, 3.2);
+
+                // Massive dual rear tires + mudflaps
+                ctx.fillStyle = '#04060a'; ctx.strokeStyle = '#334155'; ctx.lineWidth = 1.0;
+                ctx.beginPath(); ctx.roundRect(-16.0, -8.2, 5.4, 8.2, 1.5); ctx.roundRect(10.6, -8.2, 5.4, 8.2, 1.5); ctx.fill(); ctx.stroke();
+                ctx.fillStyle = '#1e293b'; ctx.fillRect(-15.5, -4.6, 4.4, 3.4); ctx.fillRect(11.1, -4.6, 4.4, 3.4);
+
+                // Rear Trailer Container Doors (3D Metallic Gradient + Lock Rods)
+                const trG = ctx.createLinearGradient(-16, -34, 16, -9);
+                trG.addColorStop(0, pal.cab); trG.addColorStop(0.5, pal.cargo); trG.addColorStop(1, pal.cargoSide || '#431407');
+                ctx.fillStyle = trG; ctx.strokeStyle = trimC; ctx.lineWidth = 1.55;
+                ctx.beginPath(); ctx.roundRect(-16.2, -34.0, 32.4, 24.8, 2.2); ctx.fill(); ctx.stroke();
+
+                // Top marker LEDs
+                ctx.fillStyle = '#fde047';
+                [-11, -5.5, 0, 5.5, 11].forEach(lx => ctx.fillRect(lx - 1.1, -33.0, 2.2, 1.5));
+
+                // Center door seam + steel lock bars
+                ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 1.4;
+                ctx.beginPath(); ctx.moveTo(0, -31.2); ctx.lineTo(0, -9.4); ctx.stroke();
+                ctx.strokeStyle = '#cbd5e1'; ctx.lineWidth = 1.0;
+                ctx.beginPath(); ctx.moveTo(-4.8, -30.5); ctx.lineTo(-4.8, -10.5); ctx.moveTo(4.8, -30.5); ctx.lineTo(4.8, -10.5); ctx.stroke();
+                if (highDetail) {
+                    ctx.strokeStyle = 'rgba(255,255,255,0.22)'; ctx.lineWidth = 0.9;
+                    ctx.strokeRect(-14.2, -29.8, 12.6, 18.2); ctx.strokeRect(1.6, -29.8, 12.6, 18.2);
+                }
+
+                // Heavy steel underride bumper with red/white reflective hazard bar
+                ctx.fillStyle = '#090d16'; ctx.strokeStyle = '#64748b'; ctx.lineWidth = 1.1;
+                ctx.beginPath(); ctx.roundRect(-15.4, -9.2, 30.8, 5.6, 1.4); ctx.fill(); ctx.stroke();
+                for (let hx = -13.6; hx <= 10.4; hx += 4.8) {
+                    ctx.fillStyle = (Math.round(hx) % 2 === 0) ? '#ef4444' : '#f8fafc';
+                    ctx.fillRect(hx, -4.8, 2.8, 1.5);
+                }
+
+                // Glowing Tri-Cluster Tail-lights
+                if (allowBloom) { ctx.shadowBlur = 11; ctx.shadowColor = '#ff1e42'; }
+                ctx.fillStyle = '#ff1e42';
+                ctx.beginPath(); ctx.roundRect(-14.4, -8.3, 4.8, 2.5, 1.0); ctx.roundRect(9.6, -8.3, 4.8, 2.5, 1.0); ctx.fill();
+                ctx.shadowBlur = 0;
+                ctx.fillStyle = '#fbbf24'; ctx.fillRect(-8.8, -8.1, 2.2, 2.0); ctx.fillRect(6.6, -8.1, 2.2, 2.0);
             }
 
         } else if (cid === 2) {
-            // ===== CLASS 2: 3D SCULPTED CYBER SPORTS CAR (ROADSTER-MATCHED CHASE SILHOUETTE) =====
-            const ex = pDir * 5.2, ey = 3.6;
+            // ===== CLASS 2: 3D CYBER SPORTS COUPE (ROADSTER-GRADE DETAIL) =====
+            const ex = sidePersp * 6.4, ey = 4.4;
+            const trimC = rimHighlight || pal.trim;
 
-            // Far front tire + 3D Extruded Side Flank
-            if (Math.abs(pDir) > 0.06) {
-                const sd = pDir > 0 ? 1 : -1;
-                ctx.fillStyle = '#04060a'; ctx.fillRect(sd * 10.2 + ex * 0.78 - 1.7, -4.8 - ey * 0.76, 3.4, 4.8);
-                const xN = sd * 13.0, xF = sd * 11.4 + ex;
-                ctx.fillStyle = pal.side || pal.bot; ctx.strokeStyle = pal.trim; ctx.lineWidth = 1.15;
-                ctx.beginPath(); ctx.moveTo(xN, -2.4); ctx.lineTo(xF, -2.4 - ey); ctx.lineTo(xF - sd * 0.6, -12.6 - ey); ctx.lineTo(sd * 12.2, -13.2); ctx.closePath(); ctx.fill(); ctx.stroke();
-                ctx.fillStyle = '#071426';
-                ctx.beginPath(); ctx.moveTo(sd * 12.0, -13.2); ctx.lineTo(xF - sd * 0.8, -12.6 - ey); ctx.lineTo(sd * 7.4 + ex * 0.85, -20.8 - ey * 0.85); ctx.lineTo(sd * 8.0, -21.2); ctx.closePath(); ctx.fill(); ctx.stroke();
+            // Far front tire peeking along extruded flank
+            if (Math.abs(sidePersp) > 0.08) {
+                const sd = sidePersp > 0 ? 1 : -1;
+                ctx.fillStyle = '#03050a';
+                ctx.beginPath(); ctx.roundRect(sd * 10.5 + ex * 0.80 - 1.8, -5.2 - ey * 0.78, 3.6, 5.0, 1.2); ctx.fill();
             }
 
-            // 3D Extruded Roof Plane
-            ctx.fillStyle = pal.top; ctx.strokeStyle = pal.trim; ctx.lineWidth = 1.1;
-            ctx.beginPath(); ctx.moveTo(-8.0, -21.2); ctx.lineTo(-7.0 + ex * 0.82, -20.8 - ey * 0.82); ctx.quadraticCurveTo(ex * 0.82, -22.8 - ey * 0.82, 7.0 + ex * 0.82, -20.8 - ey * 0.82); ctx.lineTo(8.0, -21.2); ctx.quadraticCurveTo(0, -23.0, -8.0, -21.2); ctx.closePath(); ctx.fill(); ctx.stroke();
+            // 3D Extruded Sculpted Side Body & Side Window
+            if (Math.abs(sidePersp) > 0.05) {
+                const sd = sidePersp > 0 ? 1 : -1;
+                const xRear = sd * 13.4, xFront = sd * 11.4 + ex;
+                // Side flank lower body
+                ctx.fillStyle = pal.side || pal.bot; ctx.strokeStyle = trimC; ctx.lineWidth = 1.25;
+                ctx.beginPath();
+                ctx.moveTo(xRear, -2.8); ctx.lineTo(xFront, -2.8 - ey);
+                ctx.lineTo(xFront - sd * 0.6, -12.6 - ey); ctx.lineTo(sd * 12.6, -13.2);
+                ctx.closePath(); ctx.fill(); ctx.stroke();
+                // Side greenhouse glass
+                ctx.fillStyle = '#071426'; ctx.strokeStyle = trimC; ctx.lineWidth = 0.9;
+                ctx.beginPath();
+                ctx.moveTo(sd * 12.2, -13.2); ctx.lineTo(xFront - sd * 0.8, -12.6 - ey);
+                ctx.lineTo(sd * 7.6 + ex * 0.85, -20.8 - ey * 0.85); ctx.lineTo(sd * 8.0, -21.2);
+                ctx.closePath(); ctx.fill(); ctx.stroke();
+            }
 
-            // Wide Rear Tires
-            ctx.fillStyle = '#05070b';
-            ctx.beginPath(); ctx.roundRect(-14.2, -6.8, 4.2, 6.8, 1.5); ctx.roundRect(10.0, -6.8, 4.2, 6.8, 1.5); ctx.fill();
+            // 3D Extruded Fastback Roof Plane
+            ctx.fillStyle = pal.top; ctx.strokeStyle = trimC; ctx.lineWidth = 1.15;
+            ctx.beginPath();
+            ctx.moveTo(-8.0, -21.2); ctx.lineTo(-7.2 + ex * 0.82, -20.8 - ey * 0.82);
+            ctx.quadraticCurveTo(ex * 0.82, -22.8 - ey * 0.82, 7.2 + ex * 0.82, -20.8 - ey * 0.82);
+            ctx.lineTo(8.0, -21.2);
+            ctx.quadraticCurveTo(0, -23.0, -8.0, -21.2);
+            ctx.closePath(); ctx.fill(); ctx.stroke();
 
-            // Wide-Body Sculpted Rear Silhouette + Aero Mirrors
-            ctx.fillStyle = pal.top; ctx.strokeStyle = pal.trim; ctx.lineWidth = 1.65;
-            ctx.beginPath(); ctx.moveTo(-13.2, -2.2); ctx.quadraticCurveTo(-14.8, -8.6, -12.2, -13.4); ctx.lineTo(-8.0, -21.4); ctx.quadraticCurveTo(0, -23.4, 8.0, -21.4); ctx.lineTo(12.2, -13.4); ctx.quadraticCurveTo(14.8, -8.6, 13.2, -2.2); ctx.closePath(); ctx.fill(); ctx.stroke();
-            ctx.fillStyle = pal.bot; ctx.fillRect(-12.2, -11.0, 24.4, 8.0);
-            ctx.fillStyle = pal.bot; ctx.strokeStyle = pal.trim; ctx.lineWidth = 0.95;
-            ctx.beginPath(); ctx.moveTo(-10.8, -15.0); ctx.lineTo(-13.2, -15.6); ctx.lineTo(-11.8, -13.6); ctx.closePath(); ctx.moveTo(10.8, -15.0); ctx.lineTo(13.2, -15.6); ctx.lineTo(11.8, -13.6); ctx.closePath(); ctx.fill(); ctx.stroke();
+            // Wide sporty rear tires with metallic trim outline
+            ctx.fillStyle = '#04060a'; ctx.strokeStyle = colorWithAlpha(trimC, 0.52); ctx.lineWidth = 1.0;
+            ctx.beginPath(); ctx.roundRect(-14.6, -7.2, 4.4, 7.2, 1.6); ctx.roundRect(10.2, -7.2, 4.4, 7.2, 1.6); ctx.fill(); ctx.stroke();
 
-            // Sloped Fastback Rear Canopy + Specular Arc
-            ctx.fillStyle = pal.canopy;
-            ctx.beginPath(); ctx.moveTo(-6.8, -20.0); ctx.quadraticCurveTo(0, -21.4, 6.8, -20.0); ctx.lineTo(9.4, -13.2); ctx.quadraticCurveTo(0, -12.0, -9.4, -13.2); ctx.closePath(); ctx.fill();
-            ctx.fillStyle = '#0c182c';
-            ctx.beginPath(); ctx.moveTo(-7.6, -17.0); ctx.lineTo(7.6, -17.0); ctx.lineTo(9.0, -13.3); ctx.quadraticCurveTo(0, -12.2, -9.0, -13.3); ctx.closePath(); ctx.fill();
+            // Sculpted Rear Wide-Body Chassis (matching Roadster aesthetic)
+            const carG = ctx.createLinearGradient(-13, -22, 13, -2);
+            carG.addColorStop(0, pal.top); carG.addColorStop(0.52, pal.mid || pal.top); carG.addColorStop(1, pal.bot);
+            ctx.fillStyle = carG; ctx.strokeStyle = trimC; ctx.lineWidth = 1.65;
+            ctx.beginPath();
+            ctx.moveTo(-13.4, -2.4);
+            ctx.quadraticCurveTo(-15.0, -8.6, -12.8, -13.4);
+            ctx.lineTo(-8.2, -21.2);
+            ctx.quadraticCurveTo(0, -23.4, 8.2, -21.2);
+            ctx.lineTo(12.8, -13.4);
+            ctx.quadraticCurveTo(15.0, -8.6, 13.4, -2.4);
+            ctx.closePath(); ctx.fill(); ctx.stroke();
 
-            // Floating Lip Spoiler + Recessed Rear Fascia + Diffuser + Glowing Crimson Tail Blades
-            ctx.fillStyle = '#070b14'; ctx.strokeStyle = pal.trim; ctx.lineWidth = 1.2;
-            ctx.beginPath(); ctx.moveTo(-11.4, -12.6); ctx.quadraticCurveTo(0, -13.6, 11.4, -12.6); ctx.lineTo(10.4, -11.1); ctx.quadraticCurveTo(0, -12.0, -10.4, -11.1); ctx.closePath(); ctx.fill(); ctx.stroke();
-            ctx.fillStyle = '#05070c'; ctx.beginPath(); ctx.roundRect(-11.2, -7.8, 22.4, 5.2, 2.0); ctx.fill();
-            ctx.fillStyle = 'rgba(255,30,66,0.28)'; ctx.fillRect(-11.2, -8.0, 22.4, 4.4);
-            ctx.fillStyle = '#ff1e42'; ctx.fillRect(-10.4, -6.8, 6.4, 2.4); ctx.fillRect(4.0, -6.8, 6.4, 2.4);
-            ctx.fillStyle = pal.trim; ctx.fillRect(-2.6, -6.2, 5.2, 1.5);
+            // Aero side mirrors
+            ctx.fillStyle = pal.bot; ctx.strokeStyle = trimC; ctx.lineWidth = 1.0;
+            ctx.beginPath();
+            ctx.moveTo(-11.2, -14.8); ctx.lineTo(-13.6, -15.6); ctx.lineTo(-12.2, -13.5); ctx.closePath();
+            ctx.moveTo(11.2, -14.8); ctx.lineTo(13.6, -15.6); ctx.lineTo(12.2, -13.5); ctx.closePath();
+            ctx.fill(); ctx.stroke();
+
+            // Sloped Fastback Rear Canopy Glass with sky gradient + specular arc
+            const canG = ctx.createLinearGradient(0, -21, 0, -12);
+            canG.addColorStop(0, pal.canopy); canG.addColorStop(0.55, '#0f172a'); canG.addColorStop(1, '#050811');
+            ctx.fillStyle = canG; ctx.strokeStyle = colorWithAlpha(trimC, 0.72); ctx.lineWidth = 1.1;
+            ctx.beginPath();
+            ctx.moveTo(-7.0, -20.2); ctx.quadraticCurveTo(0, -21.8, 7.0, -20.2);
+            ctx.lineTo(9.8, -13.0); ctx.quadraticCurveTo(0, -11.8, -9.8, -13.0);
+            ctx.closePath(); ctx.fill(); ctx.stroke();
+            ctx.strokeStyle = 'rgba(255,255,255,0.40)'; ctx.lineWidth = 0.9;
+            ctx.beginPath(); ctx.moveTo(-5.8, -18.2); ctx.quadraticCurveTo(0, -19.2, 5.8, -18.2); ctx.stroke();
+
+            // Floating rear lip spoiler
+            ctx.fillStyle = '#070b14'; ctx.strokeStyle = trimC; ctx.lineWidth = 1.25;
+            ctx.beginPath(); ctx.moveTo(-11.8, -12.6); ctx.quadraticCurveTo(0, -13.8, 11.8, -12.6); ctx.lineTo(10.8, -11.0); ctx.quadraticCurveTo(0, -12.0, -10.8, -11.0); ctx.closePath(); ctx.fill(); ctx.stroke();
+
+            // Recessed Rear Fascia + Vertical Diffuser Fins + Twin Exhaust Pipes
+            ctx.fillStyle = '#05070e'; ctx.strokeStyle = '#1e293b'; ctx.lineWidth = 1.0;
+            ctx.beginPath(); ctx.roundRect(-11.6, -8.8, 23.2, 5.8, 2.2); ctx.fill(); ctx.stroke();
+            ctx.strokeStyle = colorWithAlpha(trimC, 0.45); ctx.lineWidth = 0.9;
+            ctx.beginPath(); [-5, -2, 2, 5].forEach(fx => { ctx.moveTo(fx, -4.6); ctx.lineTo(fx, -2.5); }); ctx.stroke();
+            ctx.fillStyle = '#090d16'; ctx.strokeStyle = '#94a3b8'; ctx.lineWidth = 0.9;
+            ctx.beginPath(); ctx.arc(-7.6, -3.5, 1.3, 0, Math.PI * 2); ctx.arc(7.6, -3.5, 1.3, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+
+            // Full-Width Cyber LED Tail-Light Blades
+            if (allowBloom) { ctx.shadowBlur = 11; ctx.shadowColor = '#ff1e42'; }
+            ctx.fillStyle = '#ff1e42';
+            ctx.beginPath(); ctx.roundRect(-10.8, -8.0, 6.8, 2.3, 1.0); ctx.roundRect(4.0, -8.0, 6.8, 2.3, 1.0); ctx.roundRect(-3.4, -7.4, 6.8, 1.2, 0.6); ctx.fill();
+            ctx.shadowBlur = 0;
 
         } else if (cid === 3) {
-            // ===== CLASS 3: 3D FRONT-FACING CYBER SUPERBIKE & RIDER =====
-            ctx.save(); ctx.rotate(pDir * 0.10);
+            // ===== CLASS 3: 3D LEANING CYBER SUPERBIKE & ARMORED RIDER =====
+            const lean = sidePersp * 0.14 + Math.sin(now * 0.008 + (hz.phase || 0)) * 0.04;
+            const trimC = rimHighlight || pal.trim;
+            ctx.save(); ctx.rotate(lean);
 
-            // Chunky Center Front Tire + Fork
-            ctx.fillStyle = '#05070b'; ctx.strokeStyle = '#475569'; ctx.lineWidth = 1.0;
-            ctx.beginPath(); ctx.roundRect(-2.9, -10.2, 5.8, 10.2, 2.1); ctx.fill(); ctx.stroke();
-            ctx.fillStyle = '#0f172a'; ctx.fillRect(-7.0, -15.2, 3.0, 7.2); ctx.fillRect(4.0, -15.2, 3.0, 7.2);
+            // Thick slick rear tire with metallic center rim + swingarm
+            ctx.fillStyle = '#04060a'; ctx.strokeStyle = '#475569'; ctx.lineWidth = 1.1;
+            ctx.beginPath(); ctx.roundRect(-3.2, -11.2, 6.4, 11.2, 2.4); ctx.fill(); ctx.stroke();
+            ctx.fillStyle = '#1e293b'; ctx.fillRect(-1.2, -10.2, 2.4, 8.8);
 
-            // 3D Sculpted Front Fairing (two-tone bevel for 3D depth)
-            ctx.fillStyle = pal.main; ctx.strokeStyle = pal.trim; ctx.lineWidth = 1.45;
-            ctx.beginPath(); ctx.moveTo(0, -4.5); ctx.lineTo(-6.4, -13.5); ctx.lineTo(-4.6, -20.4); ctx.lineTo(4.6, -20.4); ctx.lineTo(6.4, -13.5); ctx.closePath(); ctx.fill(); ctx.stroke();
-            ctx.fillStyle = pal.dark || '#0f172a';
-            ctx.beginPath(); ctx.moveTo(0, -4.5); ctx.lineTo(pDir >= 0 ? 6.2 : -6.2, -13.5); ctx.lineTo(pDir >= 0 ? 4.4 : -4.4, -20.2); ctx.lineTo(0, -20.2); ctx.closePath(); ctx.fill();
+            // Twin angled cyber exhaust canisters with glowing heat tips
+            ctx.fillStyle = '#64748b'; ctx.strokeStyle = '#cbd5e1'; ctx.lineWidth = 0.85;
+            ctx.beginPath(); ctx.roundRect(-6.8, -11.4, 2.4, 5.2, 1.0); ctx.roundRect(4.4, -11.4, 2.4, 5.2, 1.0); ctx.fill(); ctx.stroke();
+            ctx.fillStyle = '#fb923c'; ctx.beginPath(); ctx.arc(-5.6, -7.2, 0.85, 0, Math.PI * 2); ctx.arc(5.6, -7.2, 0.85, 0, Math.PI * 2); ctx.fill();
 
-            // Tinted Aero Windscreen + Handlebars
-            ctx.fillStyle = '#38bdf8';
-            ctx.beginPath(); ctx.moveTo(-3.4, -19.8); ctx.lineTo(3.4, -19.8); ctx.lineTo(2.4, -22.2); ctx.lineTo(-2.4, -22.2); ctx.closePath(); ctx.fill();
-            ctx.strokeStyle = '#e2e8f0'; ctx.lineWidth = 1.55;
-            ctx.beginPath(); ctx.moveTo(-8.8, -18.5); ctx.lineTo(8.8, -18.5); ctx.stroke();
+            // Sculpted 3D Angular Tail Fairing + Rider Saddle
+            const bkG = ctx.createLinearGradient(-7, -21, 7, -6);
+            bkG.addColorStop(0, pal.main); bkG.addColorStop(1, pal.dark || '#0f172a');
+            ctx.fillStyle = bkG; ctx.strokeStyle = trimC; ctx.lineWidth = 1.4;
+            ctx.beginPath();
+            ctx.moveTo(0, -6.2); ctx.lineTo(-6.6, -13.6); ctx.lineTo(-5.0, -19.8);
+            ctx.lineTo(5.0, -19.8); ctx.lineTo(6.6, -13.6);
+            ctx.closePath(); ctx.fill(); ctx.stroke();
 
-            // Armored Rider Helmet + Gloss Highlight + Glowing Visor
-            ctx.fillStyle = '#0f172a'; ctx.strokeStyle = pal.trim; ctx.lineWidth = 1.3;
-            ctx.beginPath(); ctx.arc(0, -22.8, 4.3, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-            ctx.fillStyle = 'rgba(255,255,255,0.45)'; ctx.beginPath(); ctx.ellipse(-1.4, -24.8, 1.4, 0.7, -0.35, 0, Math.PI * 2); ctx.fill();
-            ctx.fillStyle = pal.visor; ctx.fillRect(-2.9, -23.5, 5.8, 2.1);
+            // Sharp V-chevron LED Tail-Light
+            if (allowBloom) { ctx.shadowBlur = 10; ctx.shadowColor = '#ff1e42'; }
+            ctx.strokeStyle = '#ff1e42'; ctx.lineWidth = 2.0;
+            ctx.beginPath(); ctx.moveTo(-4.2, -13.2); ctx.lineTo(0, -11.2); ctx.lineTo(4.2, -13.2); ctx.stroke();
+            ctx.shadowBlur = 0;
 
-            // Twin Front Headlights + Fast Translucent Halo
-            ctx.fillStyle = 'rgba(254,240,138,0.28)'; ctx.beginPath(); ctx.arc(0, -12.4, 5.2, 0, Math.PI * 2); ctx.fill();
-            ctx.fillStyle = '#fef08a'; ctx.fillRect(-4.3, -13.5, 2.7, 2.2); ctx.fillRect(1.6, -13.5, 2.7, 2.2);
+            // Handlebars + side mirrors
+            ctx.strokeStyle = '#e2e8f0'; ctx.lineWidth = 1.5;
+            ctx.beginPath(); ctx.moveTo(-9.2, -19.2); ctx.lineTo(9.2, -19.2); ctx.stroke();
+            ctx.fillStyle = '#0f172a'; ctx.strokeStyle = trimC; ctx.lineWidth = 0.9;
+            ctx.fillRect(-10.4, -20.8, 2.4, 1.5); ctx.fillRect(8.0, -20.8, 2.4, 1.5);
+
+            // Crouched 3D Armored Cyber-Rider Torso & Shoulder Pads
+            ctx.fillStyle = '#0b0f1a'; ctx.strokeStyle = trimC; ctx.lineWidth = 1.25;
+            ctx.beginPath();
+            ctx.moveTo(-5.4, -15.4); ctx.quadraticCurveTo(-7.2, -19.4, -4.6, -21.8);
+            ctx.lineTo(4.6, -21.8); ctx.quadraticCurveTo(7.2, -19.4, 5.4, -15.4);
+            ctx.closePath(); ctx.fill(); ctx.stroke();
+            // Spine armor glowing strip
+            ctx.fillStyle = pal.visor; ctx.fillRect(-0.9, -20.8, 1.8, 4.4);
+
+            // 3D Glossy Aerodynamic Helmet with Specular Highlight & Rear Aero Fin
+            const hmG = ctx.createRadialGradient(-1.4, -25.2, 0.8, 0, -24.0, 4.8);
+            hmG.addColorStop(0, '#475569'); hmG.addColorStop(0.55, '#0f172a'); hmG.addColorStop(1, '#020617');
+            ctx.fillStyle = hmG; ctx.strokeStyle = trimC; ctx.lineWidth = 1.25;
+            ctx.beginPath(); ctx.arc(0, -24.2, 4.3, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+            // Gloss reflection + glowing visor band
+            ctx.fillStyle = 'rgba(255,255,255,0.45)'; ctx.beginPath(); ctx.ellipse(-1.4, -26.2, 1.6, 0.8, -0.4, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = pal.visor; ctx.beginPath(); ctx.roundRect(-3.0, -24.8, 6.0, 1.8, 0.8); ctx.fill();
             ctx.restore();
 
         } else if (cid === 4) {
-            // ===== CLASS 4: 3D FRONT-FACING ANIMATED RUNNER (BOY / GIRL) =====
-            const runCycle = now * 0.015 + (hz.phase || 0), swing = Math.sin(runCycle), bob = Math.abs(Math.cos(runCycle)) * 1.6;
-            ctx.translate(0, -bob);
-            const ll = swing > 0 ? swing * 4.0 : swing * 1.2, rl = swing < 0 ? -swing * 4.0 : -swing * 1.2;
+            // ===== CLASS 4: 3D VOLUMETRIC ANIMATED RUNNER (BOY / GIRL) =====
+            const runCycle = now * 0.015 + (hz.phase || 0), swing = Math.sin(runCycle), bob = Math.abs(Math.cos(runCycle)) * 1.7;
+            const trimC = rimHighlight || pal.trim;
+            ctx.save(); ctx.translate(0, -bob);
 
-            // Depth-layered running legs (far leg darker for 3D depth)
-            ctx.lineCap = 'round'; ctx.lineWidth = 2.8;
-            ctx.strokeStyle = swing > 0 ? '#94a3b8' : '#e2e8f0';
-            ctx.beginPath(); ctx.moveTo(2.5, -10); ctx.lineTo(3.0, -2.2 - rl); ctx.stroke();
-            ctx.strokeStyle = swing > 0 ? '#e2e8f0' : '#94a3b8';
-            ctx.beginPath(); ctx.moveTo(-2.5, -10); ctx.lineTo(-3.0, -2.2 - ll); ctx.stroke();
-            ctx.fillStyle = pal.trim;
-            ctx.beginPath(); ctx.arc(-3.0, -1.6 - ll, 1.75, 0, Math.PI * 2); ctx.arc(3.0, -1.6 - rl, 1.75, 0, Math.PI * 2); ctx.fill();
-
-            // Swinging Arms
-            const laY = -13 + swing * 3.0, raY = -13 - swing * 3.0;
-            ctx.strokeStyle = pal.top; ctx.lineWidth = 2.4;
-            ctx.beginPath(); ctx.moveTo(-4.4, -18.5); ctx.lineTo(-7.0, laY); ctx.moveTo(4.4, -18.5); ctx.lineTo(7.0, raY); ctx.stroke();
-            ctx.fillStyle = pal.skin;
-            ctx.beginPath(); ctx.arc(-7.0, laY, 1.3, 0, Math.PI * 2); ctx.arc(7.0, raY, 1.3, 0, Math.PI * 2); ctx.fill();
-
-            // 3D Two-Tone Shaded Jacket / Dress
-            ctx.fillStyle = pal.top; ctx.strokeStyle = pal.trim; ctx.lineWidth = 1.3;
-            if (hz.subType === 'girl') {
-                ctx.beginPath(); ctx.moveTo(-4.2, -19.5); ctx.lineTo(4.2, -19.5); ctx.lineTo(3.5, -13); ctx.lineTo(-3.5, -13); ctx.closePath(); ctx.fill(); ctx.stroke();
-                ctx.fillStyle = pal.trim; ctx.beginPath(); ctx.moveTo(-3.8, -13.2); ctx.lineTo(3.8, -13.2); ctx.lineTo(5.8, -8.8); ctx.lineTo(-5.8, -8.8); ctx.closePath(); ctx.fill();
-            } else {
-                ctx.beginPath(); ctx.roundRect(-4.8, -19.5, 9.6, 9.8, 2.0); ctx.fill(); ctx.stroke();
-                ctx.fillStyle = pal.dark || pal.top; ctx.fillRect(0.6, -19.2, 3.8, 9.2);
-                ctx.fillStyle = pal.trim; ctx.fillRect(-4.2, -16.2, 8.4, 1.8);
+            // Subtle holographic safety ring when dangerously close
+            if (hz.rFinal >= 0.65) {
+                ctx.strokeStyle = 'rgba(251,113,133,0.55)'; ctx.lineWidth = 1.1;
+                ctx.beginPath(); ctx.ellipse(0, bob, 7.6, 2.2, 0, 0, Math.PI * 2); ctx.stroke();
             }
 
-            // Head, Hair & Front-Facing Eyes
-            ctx.fillStyle = pal.skin; ctx.beginPath(); ctx.arc(0, -23.5, 3.8, 0, Math.PI * 2); ctx.fill();
+            // Depth-layered running legs (far leg slightly darker for 3D depth)
+            const ll = swing > 0 ? swing * 4.2 : swing * 1.3, rl = swing < 0 ? -swing * 4.2 : -swing * 1.3;
+            const leftIsNear = swing > 0;
+            const drawLeg = (xHip, lift, isNear) => {
+                ctx.lineCap = 'round'; ctx.lineWidth = 3.0;
+                ctx.strokeStyle = isNear ? '#e2e8f0' : '#94a3b8';
+                ctx.beginPath(); ctx.moveTo(xHip, -10.2); ctx.lineTo(xHip * 1.18, -2.4 - lift); ctx.stroke();
+                // 3D Sneaker with glowing cyber heel strip
+                ctx.fillStyle = isNear ? '#0f172a' : '#060911';
+                ctx.beginPath(); ctx.roundRect(xHip * 1.18 - 1.9, -2.8 - lift, 3.8, 2.3, 1.0); ctx.fill();
+                ctx.fillStyle = trimC; ctx.fillRect(xHip * 1.18 - 1.4, -1.2 - lift, 2.8, 0.9);
+            };
+            if (leftIsNear) { drawLeg(2.6, rl, false); drawLeg(-2.6, ll, true); }
+            else { drawLeg(-2.6, ll, false); drawLeg(2.6, rl, true); }
+
+            // Swinging 3D arms with sleeve shading
+            const laY = -13.0 + swing * 3.2, raY = -13.0 - swing * 3.2;
+            ctx.lineCap = 'round'; ctx.lineWidth = 2.6;
+            ctx.strokeStyle = pal.topDark || pal.top;
+            ctx.beginPath(); ctx.moveTo(-4.6, -18.8); ctx.lineTo(-7.2, laY); ctx.moveTo(4.6, -18.8); ctx.lineTo(7.2, raY); ctx.stroke();
+            ctx.fillStyle = pal.skin;
+            ctx.beginPath(); ctx.arc(-7.2, laY, 1.35, 0, Math.PI * 2); ctx.arc(7.2, raY, 1.35, 0, Math.PI * 2); ctx.fill();
+
+            // 3D Shaded Torso / Jacket / Dress
+            const torG = ctx.createLinearGradient(-5, -20, 5, -9);
+            torG.addColorStop(0, pal.top); torG.addColorStop(1, pal.topDark || pal.top);
+            ctx.fillStyle = torG; ctx.strokeStyle = trimC; ctx.lineWidth = 1.25;
+            if (hz.subType === 'girl') {
+                ctx.beginPath(); ctx.moveTo(-4.4, -19.8); ctx.lineTo(4.4, -19.8); ctx.lineTo(3.7, -13.0); ctx.lineTo(-3.7, -13.0); ctx.closePath(); ctx.fill(); ctx.stroke();
+                ctx.fillStyle = pal.trim;
+                ctx.beginPath(); ctx.moveTo(-4.0, -13.2); ctx.lineTo(4.0, -13.2); ctx.lineTo(6.0, -8.8); ctx.lineTo(-6.0, -8.8); ctx.closePath(); ctx.fill();
+            } else {
+                ctx.beginPath(); ctx.roundRect(-5.0, -19.8, 10.0, 10.2, 2.4); ctx.fill(); ctx.stroke();
+                // 3D Tech Backpack with glowing status strip
+                ctx.fillStyle = '#0f172a'; ctx.strokeStyle = '#475569'; ctx.lineWidth = 0.9;
+                ctx.beginPath(); ctx.roundRect(-3.4, -18.6, 6.8, 6.6, 1.6); ctx.fill(); ctx.stroke();
+                ctx.fillStyle = trimC; ctx.fillRect(-2.2, -16.8, 4.4, 1.3);
+            }
+
+            // 3D Head with Directional Shading & Hair/Ponytail
+            const hdG = ctx.createRadialGradient(-1.0, -24.4, 0.5, 0, -23.6, 4.2);
+            hdG.addColorStop(0, '#ffedd5'); hdG.addColorStop(1, pal.skin);
+            ctx.fillStyle = hdG; ctx.beginPath(); ctx.arc(0, -23.8, 3.9, 0, Math.PI * 2); ctx.fill();
             ctx.fillStyle = pal.hair;
             if (hz.subType === 'girl') {
-                ctx.beginPath(); ctx.ellipse(3.5 + swing * 0.9, -23.8, 3.0, 1.6, 0.35, 0, Math.PI * 2); ctx.fill();
-                ctx.beginPath(); ctx.arc(0, -24.6, 3.9, Math.PI * 0.95, Math.PI * 0.05, false); ctx.fill();
+                ctx.beginPath(); ctx.ellipse(3.6 + swing * 1.1, -24.0, 3.2, 1.7, 0.35, 0, Math.PI * 2); ctx.fill();
+                ctx.beginPath(); ctx.arc(0, -24.8, 4.0, Math.PI * 0.92, Math.PI * 0.08, false); ctx.fill();
             } else {
-                ctx.beginPath(); ctx.arc(0, -24.8, 4.0, Math.PI, 0, false); ctx.lineTo(3.2, -27.6); ctx.lineTo(0, -26.5); ctx.lineTo(-3.2, -27.6); ctx.closePath(); ctx.fill();
+                ctx.beginPath(); ctx.arc(0, -25.0, 4.1, Math.PI, 0, false); ctx.lineTo(3.2, -27.8); ctx.lineTo(0, -26.6); ctx.lineTo(-3.2, -27.8); ctx.closePath(); ctx.fill();
             }
-            ctx.fillStyle = '#0f172a'; ctx.fillRect(-1.8, -23.8, 1.1, 1.3); ctx.fillRect(0.7, -23.8, 1.1, 1.3);
+            ctx.restore();
 
         } else if (cid === 5) {
-            // ===== CLASS 5: 3D FRONT-FACING GALLOPING ANIMAL (DOG / CAT) =====
-            const runCycle = now * 0.020 + (hz.phase || 0), stride = Math.sin(runCycle), bounce = Math.abs(Math.cos(runCycle)) * 1.4;
-            const hindOff = pDir * 2.1;
-            ctx.translate(0, -bounce);
+            // ===== CLASS 5: 3D GALLOPING STRAY ANIMAL (DOG / CAT) =====
+            const runCycle = now * 0.020 + (hz.phase || 0), stride = Math.sin(runCycle), bounce = Math.abs(Math.cos(runCycle)) * 1.6;
+            const bodyShift = sidePersp * 2.8;
+            ctx.save(); ctx.translate(0, -bounce);
 
-            // Wagging Tail + 3D Depth-Offset Hindquarters
-            const tailSway = Math.sin(runCycle * 1.6) * 4.2;
-            ctx.strokeStyle = pal.coat; ctx.lineCap = 'round'; ctx.lineWidth = hz.subType === 'cat' ? 2.2 : 2.8;
-            ctx.beginPath(); ctx.moveTo(hindOff, -15.5); ctx.quadraticCurveTo(hindOff + tailSway * 0.6, -20, hindOff + tailSway, -23.2); ctx.stroke();
-            ctx.fillStyle = pal.dark; ctx.strokeStyle = pal.outline; ctx.lineWidth = 1.0;
-            ctx.beginPath(); ctx.ellipse(hindOff, -13.2, 6.8, 4.2, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+            // Curved Wagging 3D Tail
+            const tailSway = Math.sin(runCycle * 1.6) * 4.4;
+            ctx.strokeStyle = pal.coat; ctx.lineCap = 'round'; ctx.lineWidth = hz.subType === 'cat' ? 2.3 : 2.9;
+            ctx.beginPath(); ctx.moveTo(bodyShift * 0.4, -15.5); ctx.quadraticCurveTo(tailSway * 0.65, -20.2, tailSway, -23.6); ctx.stroke();
+
+            // Far Hindquarters (shifted slightly in 3D perspective)
+            const hindG = ctx.createRadialGradient(bodyShift - 1, -14.5, 1, bodyShift, -13.2, 7.2);
+            hindG.addColorStop(0, pal.coat); hindG.addColorStop(1, pal.dark);
+            ctx.fillStyle = hindG; ctx.strokeStyle = pal.outline; ctx.lineWidth = 1.05;
+            ctx.beginPath(); ctx.ellipse(bodyShift * 0.55, -13.2, 6.9, 4.3, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
 
             // Hind Legs
-            const hl = stride < 0 ? -stride * 3.6 : 0, hr = stride > 0 ? stride * 3.6 : 0;
-            ctx.strokeStyle = pal.dark; ctx.lineWidth = 2.6;
-            ctx.beginPath(); ctx.moveTo(-6.2 + hindOff * 0.6, -11.5); ctx.lineTo(-6.6 + hindOff * 0.6, -3.2 - hl); ctx.moveTo(6.2 + hindOff * 0.6, -11.5); ctx.lineTo(6.6 + hindOff * 0.6, -3.2 - hr); ctx.stroke();
+            const hl = stride < 0 ? -stride * 3.8 : 0, hr = stride > 0 ? stride * 3.8 : 0;
+            ctx.strokeStyle = pal.dark; ctx.lineWidth = 2.7; ctx.lineCap = 'round';
+            ctx.beginPath(); ctx.moveTo(-6.0 + bodyShift * 0.4, -11.5); ctx.lineTo(-6.4 + bodyShift * 0.4, -3.0 - hl); ctx.moveTo(6.0 + bodyShift * 0.4, -11.5); ctx.lineTo(6.4 + bodyShift * 0.4, -3.0 - hr); ctx.stroke();
 
-            // Front Volumetric Chest & Belly + Front Legs
-            ctx.fillStyle = pal.coat; ctx.strokeStyle = pal.outline; ctx.lineWidth = 1.2;
-            ctx.beginPath(); ctx.ellipse(0, -9.8, 5.8, 4.6, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-            ctx.fillStyle = pal.belly; ctx.beginPath(); ctx.ellipse(0, -9.2, 3.4, 3.0, 0, 0, Math.PI * 2); ctx.fill();
-            const fl = stride > 0 ? stride * 3.8 : 0, fr = stride < 0 ? -stride * 3.8 : 0;
+            // Front Volumetric Chest & Belly
+            const chG = ctx.createRadialGradient(-1.2, -11.2, 1, 0, -9.8, 6.2);
+            chG.addColorStop(0, pal.outline); chG.addColorStop(0.55, pal.coat); chG.addColorStop(1, pal.dark);
+            ctx.fillStyle = chG; ctx.strokeStyle = pal.outline; ctx.lineWidth = 1.2;
+            ctx.beginPath(); ctx.ellipse(0, -9.8, 5.9, 4.7, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+            ctx.fillStyle = pal.belly; ctx.beginPath(); ctx.ellipse(0, -9.1, 3.4, 3.0, 0, 0, Math.PI * 2); ctx.fill();
+
+            // Front Legs
+            const fl = stride > 0 ? stride * 4.0 : 0, fr = stride < 0 ? -stride * 4.0 : 0;
             ctx.strokeStyle = pal.coat; ctx.lineWidth = 2.7;
-            ctx.beginPath(); ctx.moveTo(-3.1, -8.0); ctx.lineTo(-3.2, -1.0 - fl); ctx.moveTo(3.1, -8.0); ctx.lineTo(3.2, -1.0 - fr); ctx.stroke();
+            ctx.beginPath(); ctx.moveTo(-3.1, -8.0); ctx.lineTo(-3.2, -0.8 - fl); ctx.moveTo(3.1, -8.0); ctx.lineTo(3.2, -0.8 - fr); ctx.stroke();
 
-            // Front-Facing Detailed Dog / Cat Head
+            // Detailed 3D Head
             if (hz.subType === 'dog') {
-                ctx.strokeStyle = pal.collar; ctx.lineWidth = 2.1;
-                ctx.beginPath(); ctx.moveTo(-4.4, -12.6); ctx.quadraticCurveTo(0, -11.0, 4.4, -12.6); ctx.stroke();
-                ctx.fillStyle = pal.dark; ctx.beginPath(); ctx.ellipse(-4.8, -16.8 + stride * 0.6, 2.0, 3.6, 0.32, 0, Math.PI * 2); ctx.ellipse(4.8, -16.8 - stride * 0.6, 2.0, 3.6, -0.32, 0, Math.PI * 2); ctx.fill();
-                ctx.fillStyle = pal.coat; ctx.strokeStyle = pal.outline; ctx.lineWidth = 1.1; ctx.beginPath(); ctx.arc(0, -16.5, 4.6, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-                ctx.fillStyle = pal.belly; ctx.beginPath(); ctx.ellipse(0, -14.8, 2.6, 2.0, 0, 0, Math.PI * 2); ctx.fill();
-                ctx.fillStyle = '#090d16'; ctx.beginPath(); ctx.arc(0, -15.4, 1.2, 0, Math.PI * 2); ctx.fill();
-                ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(-1.8, -17.5, 1.05, 0, Math.PI * 2); ctx.arc(1.8, -17.5, 1.05, 0, Math.PI * 2); ctx.fill();
-                ctx.fillStyle = '#090d16'; ctx.beginPath(); ctx.arc(-1.8, -17.5, 0.5, 0, Math.PI * 2); ctx.arc(1.8, -17.5, 0.5, 0, Math.PI * 2); ctx.fill();
+                ctx.strokeStyle = pal.collar; ctx.lineWidth = 2.2;
+                ctx.beginPath(); ctx.moveTo(-4.5, -12.6); ctx.quadraticCurveTo(0, -10.8, 4.5, -12.6); ctx.stroke();
+                ctx.fillStyle = '#fde047'; ctx.beginPath(); ctx.arc(0, -11.5, 1.0, 0, Math.PI * 2); ctx.fill();
+                ctx.fillStyle = pal.dark;
+                ctx.beginPath(); ctx.ellipse(-4.9, -16.8 + stride * 0.6, 2.1, 3.7, 0.34, 0, Math.PI * 2); ctx.ellipse(4.9, -16.8 - stride * 0.6, 2.1, 3.7, -0.34, 0, Math.PI * 2); ctx.fill();
+                ctx.fillStyle = pal.coat; ctx.strokeStyle = pal.outline; ctx.lineWidth = 1.1;
+                ctx.beginPath(); ctx.arc(0, -16.6, 4.7, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+                ctx.fillStyle = pal.belly; ctx.beginPath(); ctx.ellipse(0, -14.8, 2.7, 2.0, 0, 0, Math.PI * 2); ctx.fill();
+                ctx.fillStyle = '#090d16'; ctx.beginPath(); ctx.arc(0, -15.4, 1.25, 0, Math.PI * 2); ctx.fill();
+                ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(-1.8, -17.6, 1.1, 0, Math.PI * 2); ctx.arc(1.8, -17.6, 1.1, 0, Math.PI * 2); ctx.fill();
+                ctx.fillStyle = '#090d16'; ctx.beginPath(); ctx.arc(-1.8, -17.6, 0.55, 0, Math.PI * 2); ctx.arc(1.8, -17.6, 0.55, 0, Math.PI * 2); ctx.fill();
             } else {
                 ctx.fillStyle = pal.coat; ctx.strokeStyle = pal.outline; ctx.lineWidth = 1.1;
-                ctx.beginPath(); ctx.moveTo(-4.4, -17.8); ctx.lineTo(-5.4, -22.6); ctx.lineTo(-1.4, -19.8); ctx.moveTo(4.4, -17.8); ctx.lineTo(5.4, -22.6); ctx.lineTo(1.4, -19.8); ctx.closePath(); ctx.fill(); ctx.stroke();
+                ctx.beginPath(); ctx.moveTo(-4.4, -17.8); ctx.lineTo(-5.5, -22.8); ctx.lineTo(-1.4, -19.8); ctx.moveTo(4.4, -17.8); ctx.lineTo(5.5, -22.8); ctx.lineTo(1.4, -19.8); ctx.closePath(); ctx.fill(); ctx.stroke();
                 ctx.fillStyle = '#f472b6';
-                ctx.beginPath(); ctx.moveTo(-3.9, -18.2); ctx.lineTo(-4.6, -21.4); ctx.lineTo(-2.0, -19.5); ctx.moveTo(3.9, -18.2); ctx.lineTo(4.6, -21.4); ctx.lineTo(2.0, -19.5); ctx.closePath(); ctx.fill();
-                ctx.fillStyle = pal.coat; ctx.beginPath(); ctx.arc(0, -16.4, 4.3, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-                ctx.fillStyle = pal.eye; ctx.beginPath(); ctx.ellipse(-1.8, -17.0, 1.15, 0.85, -0.18, 0, Math.PI * 2); ctx.ellipse(1.8, -17.0, 1.15, 0.85, 0.18, 0, Math.PI * 2); ctx.fill();
-                ctx.fillStyle = '#fb7185'; ctx.beginPath(); ctx.arc(0, -15.2, 0.85, 0, Math.PI * 2); ctx.fill();
+                ctx.beginPath(); ctx.moveTo(-3.9, -18.2); ctx.lineTo(-4.7, -21.5); ctx.lineTo(-2.0, -19.5); ctx.moveTo(3.9, -18.2); ctx.lineTo(4.7, -21.5); ctx.lineTo(2.0, -19.5); ctx.closePath(); ctx.fill();
+                ctx.fillStyle = pal.coat; ctx.beginPath(); ctx.arc(0, -16.5, 4.4, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+                ctx.fillStyle = pal.eye;
+                ctx.beginPath(); ctx.ellipse(-1.8, -17.1, 1.2, 0.9, -0.18, 0, Math.PI * 2); ctx.ellipse(1.8, -17.1, 1.2, 0.9, 0.18, 0, Math.PI * 2); ctx.fill();
+                ctx.fillStyle = '#fb7185'; ctx.beginPath(); ctx.arc(0, -15.2, 0.9, 0, Math.PI * 2); ctx.fill();
             }
+            ctx.restore();
 
         } else if (cid === 6) {
-            // ===== CLASS 6: 3D BEVELED ASPHALT POTHOLE CRATER + SAFETY CONES =====
-            ctx.fillStyle = '#475569'; ctx.strokeStyle = '#cbd5e1'; ctx.lineWidth = 1.45;
-            ctx.beginPath(); ctx.moveTo(-12.8, -5.0); ctx.lineTo(-9.2, -10.0); ctx.lineTo(-2.0, -11.2); ctx.lineTo(6.8, -10.2); ctx.lineTo(12.8, -6.0); ctx.lineTo(10.0, -1.2); ctx.lineTo(1.5, -0.3); ctx.lineTo(-8.6, -1.0); ctx.closePath(); ctx.fill(); ctx.stroke();
-            // Deep Crater Rim + Inner Pit + Water Specular Glint
-            ctx.fillStyle = '#1e293b'; ctx.beginPath(); ctx.ellipse(0, -5.6, 9.6, 3.7, 0, 0, Math.PI * 2); ctx.fill();
-            ctx.fillStyle = '#020617'; ctx.beginPath(); ctx.ellipse(0, -5.0, 8.8, 3.0, 0, 0, Math.PI * 2); ctx.fill();
-            ctx.fillStyle = '#38bdf8'; ctx.beginPath(); ctx.ellipse(-1.0, -4.6, 5.4, 1.45, 0, 0, Math.PI * 2); ctx.fill();
-            ctx.fillStyle = '#e0f2fe'; ctx.beginPath(); ctx.ellipse(-2.4, -4.8, 2.2, 0.5, 0, 0, Math.PI * 2); ctx.fill();
-            // Twin Mini Traffic Cones
-            ctx.fillStyle = '#f97316';
-            ctx.beginPath(); ctx.moveTo(-13.4, -8.8); ctx.lineTo(-11.4, -13.6); ctx.lineTo(-9.4, -8.8); ctx.moveTo(9.4, -8.8); ctx.lineTo(11.4, -13.6); ctx.lineTo(13.4, -8.8); ctx.closePath(); ctx.fill();
-            ctx.fillStyle = '#ffffff'; ctx.fillRect(-12.3, -11.4, 1.8, 1.1); ctx.fillRect(10.5, -11.4, 1.8, 1.1);
+            // ===== CLASS 6: 3D SUNKEN ASPHALT POTHOLE CRATER + WARNING CONES =====
+            // Radiating fracture cracks on outer asphalt
+            ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 1.1;
+            ctx.beginPath();
+            ctx.moveTo(-12.5, -5.0); ctx.lineTo(-15.5, -3.8); ctx.moveTo(12.5, -5.8); ctx.lineTo(15.6, -4.6);
+            ctx.moveTo(-5.0, -10.4); ctx.lineTo(-7.2, -12.6); ctx.moveTo(6.5, -10.2); ctx.lineTo(9.4, -12.2);
+            ctx.stroke();
+
+            // Outer beveled asphalt rim (bright lip showing road thickness)
+            ctx.fillStyle = '#475569'; ctx.strokeStyle = '#cbd5e1'; ctx.lineWidth = 1.3;
+            ctx.beginPath();
+            ctx.moveTo(-13.0, -5.2); ctx.lineTo(-9.4, -10.2); ctx.lineTo(-1.8, -11.4); ctx.lineTo(7.0, -10.4);
+            ctx.lineTo(13.0, -6.0); ctx.lineTo(10.2, -1.0); ctx.lineTo(1.5, -0.2); ctx.lineTo(-8.8, -0.8);
+            ctx.closePath(); ctx.fill(); ctx.stroke();
+
+            // Sunken inner vertical cliff wall (3D crater depth!)
+            const pitG = ctx.createLinearGradient(0, -9.8, 0, -1.6);
+            pitG.addColorStop(0, '#1e293b'); pitG.addColorStop(0.45, '#020617'); pitG.addColorStop(1, '#090d16');
+            ctx.fillStyle = pitG;
+            ctx.beginPath(); ctx.ellipse(0, -5.5, 9.8, 3.8, 0, 0, Math.PI * 2); ctx.fill();
+
+            // Shimmering rain puddle specular reflection in bottom of crater
+            ctx.fillStyle = colorWithAlpha(isCosmic250 ? dynamicWorldColor : '#38bdf8', 0.48);
+            ctx.beginPath(); ctx.ellipse(-0.8, -4.5, 6.2, 1.7, 0, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = 'rgba(255,255,255,0.45)';
+            ctx.beginPath(); ctx.ellipse(-2.6, -4.8, 2.4, 0.55, 0, 0, Math.PI * 2); ctx.fill();
+
+            // Twin 3D miniature traffic hazard cones flanking the pothole
+            [-11.8, 11.8].forEach(cxp => {
+                ctx.fillStyle = '#ea580c'; ctx.strokeStyle = '#fed7aa'; ctx.lineWidth = 0.8;
+                ctx.beginPath(); ctx.moveTo(cxp - 2.3, -8.5); ctx.lineTo(cxp, -14.2); ctx.lineTo(cxp + 2.3, -8.5); ctx.closePath(); ctx.fill(); ctx.stroke();
+                ctx.fillStyle = '#ffffff'; ctx.fillRect(cxp - 1.1, -11.4, 2.2, 1.3);
+            });
 
         } else {
-            // ===== CLASS 7: 3D ARCHED SPEED BUMP + CURVED CHEVRONS & CAT'S-EYES =====
+            // ===== CLASS 7: 3D ARCHED RUBBER/STEEL SPEED BUMP + CAT'S-EYE STUDS =====
             const isY = hz.variantIdx === 0;
-            ctx.fillStyle = isY ? '#090d16' : '#334155'; ctx.strokeStyle = isY ? '#fde047' : '#cbd5e1'; ctx.lineWidth = 1.5;
-            ctx.beginPath(); ctx.moveTo(-15.5, -1.2); ctx.quadraticCurveTo(-14, -9.8, -11, -9.8); ctx.lineTo(11, -9.8); ctx.quadraticCurveTo(14, -9.8, 15.5, -1.2); ctx.closePath(); ctx.fill(); ctx.stroke();
-            // 3D Top Specular Crown Highlight
-            ctx.fillStyle = 'rgba(255,255,255,0.22)'; ctx.fillRect(-11.0, -9.2, 22.0, 1.6);
-            ctx.fillStyle = isY ? '#facc15' : '#ffffff';
-            for (let c = -2; c <= 2; c++) { const sx = c * 5.2; ctx.beginPath(); ctx.moveTo(sx - 1.8, -1.8); ctx.lineTo(sx - 0.2, -9.0); ctx.lineTo(sx + 2.2, -9.0); ctx.lineTo(sx + 0.6, -1.8); ctx.closePath(); ctx.fill(); }
-            ctx.fillStyle = '#ef4444'; ctx.fillRect(-13.5, -4.5, 2.5, 1.8); ctx.fillRect(11, -4.5, 2.5, 1.8);
-            ctx.fillStyle = '#fde047'; ctx.fillRect(-5.6, -4.4, 1.6, 1.3); ctx.fillRect(4.0, -4.4, 1.6, 1.3);
+            const bG = ctx.createLinearGradient(0, -10.5, 0, -1.0);
+            if (isY) { bG.addColorStop(0, '#334155'); bG.addColorStop(0.38, '#0f172a'); bG.addColorStop(1, '#03050a'); }
+            else { bG.addColorStop(0, '#64748b'); bG.addColorStop(0.42, '#334155'); bG.addColorStop(1, '#0f172a'); }
+
+            // 3D Beveled End-Cap shadow
+            ctx.fillStyle = '#020617';
+            ctx.beginPath(); ctx.ellipse(-14.6, -3.2, 2.0, 2.4, 0, 0, Math.PI * 2); ctx.ellipse(14.6, -3.2, 2.0, 2.4, 0, 0, Math.PI * 2); ctx.fill();
+
+            // Main 3D Cylindrical Arched Body
+            ctx.fillStyle = bG; ctx.strokeStyle = isY ? '#fde047' : '#e2e8f0'; ctx.lineWidth = 1.45;
+            ctx.beginPath();
+            ctx.moveTo(-15.8, -1.2); ctx.quadraticCurveTo(-14.4, -10.2, -11.2, -10.2);
+            ctx.lineTo(11.2, -10.2); ctx.quadraticCurveTo(14.4, -10.2, 15.8, -1.2);
+            ctx.closePath(); ctx.fill(); ctx.stroke();
+
+            // Specular cylindrical ridge highlight along top crown
+            ctx.strokeStyle = 'rgba(255,255,255,0.45)'; ctx.lineWidth = 1.0;
+            ctx.beginPath(); ctx.moveTo(-11.0, -9.2); ctx.lineTo(11.0, -9.2); ctx.stroke();
+
+            // Curved 3D Chevron Hazard Stripes wrapping over the hump
+            ctx.fillStyle = isY ? '#facc15' : '#f8fafc';
+            for (let c = -2; c <= 2; c++) {
+                const sx = c * 5.2;
+                ctx.beginPath();
+                ctx.moveTo(sx - 2.0, -1.6); ctx.quadraticCurveTo(sx - 1.2, -6.2, sx - 0.1, -9.6);
+                ctx.lineTo(sx + 2.3, -9.6); ctx.quadraticCurveTo(sx + 1.4, -6.2, sx + 0.6, -1.6);
+                ctx.closePath(); ctx.fill();
+            }
+
+            // Glowing Cat's-Eye Retro-Reflectors
+            const catPulse = 0.72 + Math.sin(now * 0.012 + (hz.phase || 0)) * 0.28;
+            ctx.fillStyle = colorWithAlpha('#ff1e42', catPulse);
+            ctx.beginPath(); ctx.roundRect(-13.8, -4.6, 2.8, 1.9, 0.7); ctx.roundRect(11.0, -4.6, 2.8, 1.9, 0.7); ctx.fill();
+            ctx.fillStyle = '#fde047';
+            ctx.beginPath(); ctx.arc(-5.2, -4.2, 0.85, 0, Math.PI * 2); ctx.arc(5.2, -4.2, 0.85, 0, Math.PI * 2); ctx.fill();
         }
         ctx.restore();
     }
@@ -3421,10 +3690,12 @@ function drawRoadsterVehicle(tCtx, carCenterX, rearY, halfW, carH, hoodLeadX, cu
     tCtx.beginPath(); tCtx.roundRect(leftNozX - 6, diffY + 1, 12, 4.5, 2); tCtx.roundRect(rightNozX - 6, diffY + 1, 12, 4.5, 2); tCtx.roundRect(-8, diffY + 1, 16, 5, 2); tCtx.fill(); tCtx.stroke();
 
     if (!isBoosting) {
+        // NO FLAMES & NO NITRO ANIMATION WHEN NITRO IS OFF (In-Game or Garage Nitro: OFF)
         const idlePulse = 0.65 + Math.sin(now * 0.03) * 0.25;
         tCtx.save(); tCtx.globalAlpha = idlePulse; tCtx.fillStyle = ringPrimaryCol;
         tCtx.beginPath(); tCtx.ellipse(leftNozX, diffY + 3.5, 3.5, 1.4, 0, 0, Math.PI * 2); tCtx.ellipse(rightNozX, diffY + 3.5, 3.5, 1.4, 0, 0, Math.PI * 2); tCtx.ellipse(0, diffY + 3.6, 5.0, 1.6, 0, 0, Math.PI * 2); tCtx.fill(); tCtx.restore();
     } else {
+        // FULL BIG GARAGE-PROPORTIONED FLAMES & NITRO ANIMATIONS WHEN NITRO IS ON
         const pulse = Math.sin(now * 0.042);
         const flameLen = 19 + pulse * 4.2 + Math.random() * 6.5;
 
@@ -3609,17 +3880,22 @@ function renderSceneFrame(now) {
     for (let s = 0; s <= cSteps; s++) { const z = 0.58 + s * cStepM, xR = projectX(gameState.egoLaneX + 0.46, z, W, H, roadCurve), y = projectY(z, 0, H); if (s === 0) ctx.moveTo(xR, y); else ctx.lineTo(xR, y); }
     ctx.stroke();
 
-    // Ultra-fast flat-shaded forward headlight cones (zero per-frame gradients!)
+    // Forward Dual Headlight Cones projected onto the asphalt ahead of Roadster
     {
-        const zN = 1.95, zF = gameState.boosting ? 15.0 : 11.5;
-        const yN = projectY(zN, 0, H), yF = projectY(zF, 0, H);
-        ctx.fillStyle = chroma.isAllInOne ? colorWithAlpha(chroma.primaryGlow, 0.065) : 'rgba(224,242,254,0.065)';
-        ctx.beginPath();
-        ctx.moveTo(projectX(gameState.egoLaneX - 0.30, zN, W, H, roadCurve), yN);
-        ctx.lineTo(projectX(gameState.egoLaneX - 0.56, zF, W, H, roadCurve), yF);
-        ctx.lineTo(projectX(gameState.egoLaneX + 0.56, zF, W, H, roadCurve), yF);
-        ctx.lineTo(projectX(gameState.egoLaneX + 0.30, zN, W, H, roadCurve), yN);
-        ctx.closePath(); ctx.fill();
+        const zNear = 1.95, zFar = gameState.boosting ? 18.0 : 13.5;
+        const yNear = projectY(zNear, 0, H), yFar = projectY(zFar, 0, H);
+        const beamCol = chroma.isAllInOne ? chroma.primaryGlow : '#e0f2fe';
+        const beamGrad = ctx.createLinearGradient(0, yNear, 0, yFar);
+        beamGrad.addColorStop(0, colorWithAlpha(beamCol, gameState.boosting ? 0.16 : 0.11));
+        beamGrad.addColorStop(1, 'transparent');
+        ctx.fillStyle = beamGrad;
+        [-0.22, 0.22].forEach(sideOff => {
+            const xNL = projectX(gameState.egoLaneX + sideOff - 0.11, zNear, W, H, roadCurve);
+            const xNR = projectX(gameState.egoLaneX + sideOff + 0.11, zNear, W, H, roadCurve);
+            const xFL = projectX(gameState.egoLaneX + sideOff - 0.42, zFar, W, H, roadCurve);
+            const xFR = projectX(gameState.egoLaneX + sideOff + 0.42, zFar, W, H, roadCurve);
+            ctx.beginPath(); ctx.moveTo(xNL, yNear); ctx.lineTo(xFL, yFar); ctx.lineTo(xFR, yFar); ctx.lineTo(xNR, yNear); ctx.closePath(); ctx.fill();
+        });
     }
 
     if (gameState.running) {
@@ -3654,9 +3930,11 @@ function renderSceneFrame(now) {
         const prog = 1 - rg.life;
         const rxp = projectX(rg.lane, rg.z, W, H, roadCurve), ryp = projectY(rg.z, 0, H) - 10;
         const rad = 12 + prog * rg.maxRadius;
-        ctx.save(); ctx.globalAlpha = Math.max(0, rg.life * 0.82);
-        ctx.strokeStyle = rg.color; ctx.lineWidth = 2.4 * rg.life;
-        ctx.beginPath(); ctx.ellipse(rxp, ryp, rad, rad * 0.35, 0, 0, Math.PI * 2); ctx.stroke();
+        ctx.save(); ctx.globalAlpha = Math.max(0, rg.life * 0.85);
+        ctx.strokeStyle = rg.color; ctx.lineWidth = 2.6 * rg.life;
+        ctx.beginPath(); ctx.ellipse(rxp, ryp, rad, rad * 0.36, 0, 0, Math.PI * 2); ctx.stroke();
+        ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.2 * rg.life;
+        ctx.beginPath(); ctx.ellipse(rxp, ryp, rad * 0.72, rad * 0.25, 0, 0, Math.PI * 2); ctx.stroke();
         ctx.restore();
     }
 
@@ -3687,8 +3965,9 @@ function renderSceneFrame(now) {
         const bx = projectX(sp.lane, sp.z, W, H, roadCurve) + sp.ox;
         const by = projectY(sp.z, 0, H) - 18 + sp.oy;
         const sz = sp.sz * sp.life;
-        ctx.fillStyle = sp.col;
-        ctx.fillRect(bx - sz * 0.5, by - sz * 0.5, sz, sz * 1.35);
+        ctx.save(); ctx.globalAlpha = Math.max(0, sp.life); ctx.fillStyle = sp.col;
+        ctx.fillRect(bx - sz * 0.5, by - sz * 0.5, sz, sz * 1.4);
+        ctx.restore();
     }
 
     if (isCarBoosting && globalSettings.graphics.speedLines) {
@@ -3861,19 +4140,20 @@ function renderSceneFrame(now) {
         }
     }
 
-    // Crisp Pill-Backed Floating Combat Callouts (zero measureText per frame!)
+    // Crisp Pill-Backed Floating Combat Callouts
     if (gameState.FloatingTexts.length) {
         ctx.font = "800 12.5px 'JetBrains Mono',monospace";
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
         for (let i = 0; i < gameState.FloatingTexts.length; i++) {
             const ft = gameState.FloatingTexts[i];
-            const pw = ft.pillW || 140, ph = 22;
+            const tw = ctx.measureText(ft.text).width;
+            const pw = tw + 18, ph = 22;
             ctx.save();
             ctx.globalAlpha = Math.max(0, Math.min(1, ft.life * 1.15));
             ctx.fillStyle = 'rgba(7,10,18,0.82)';
-            ctx.strokeStyle = ft.color;
-            ctx.lineWidth = 1.2;
+            ctx.strokeStyle = colorWithAlpha(ft.color, 0.72);
+            ctx.lineWidth = 1.25;
             ctx.beginPath(); ctx.roundRect(ft.x - pw * 0.5, ft.y - ph * 0.5, pw, ph, 7); ctx.fill(); ctx.stroke();
             ctx.fillStyle = ft.color;
             ctx.fillText(ft.text, ft.x, ft.y + 0.5);
