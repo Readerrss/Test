@@ -654,7 +654,6 @@ footer.hud-footer {
 .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 165px), 1fr)); gap: 8px; }
 .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 145px), 1fr)); gap: 7px; }
 .grid-4 { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 115px), 1fr)); gap: 6px; }
-.grid-5 { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 98px), 1fr)); gap: 6px; }
 .gameover-card .grid-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .truncate { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .hidden { display: none !important; }
@@ -718,7 +717,6 @@ footer.hud-footer {
     .hud-left-dock { transform: scale(0.86); transform-origin: top left; }
     .color-channel-tabs { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
-body.is-mobile .grid-5 { grid-template-columns: repeat(5, minmax(0, 1fr)); }
 body.is-mobile .grid-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 body.is-mobile .grid-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 body.is-mobile .grid-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
