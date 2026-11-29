@@ -3289,152 +3289,17 @@ function renderSceneFrame(now) {
     }
 
     if (gameState.empWaveRadius > 0) {
-        const maxEmpR = Math.hypot(W, H) * 0.95;
-        const ox = carCenterX, oy = rearY - carH * 0.45;
-        const r1 = Math.max(1, gameState.empWaveRadius);
-        const prog = Math.min(1, r1 / maxEmpR);
-        const fade = Math.max(0.08, 1 - prog);
-        const anim = globalSettings.graphics.transitions ? 1 : 0.25;
-        const coreR = Math.max(4, Math.min(carH * 0.58, r1 * 0.14)) * Math.min(1, fade * 1.35);
-
-        ctx.save();
-        ctx.globalAlpha = fade;
-
-        if (gameState.empFlashAlpha > 0) {
-            ctx.fillStyle = chroma.empFlash;
-            if (!chroma.isAllInOne) ctx.globalAlpha = gameState.empFlashAlpha * 0.22;
-            ctx.fillRect(0, 0, W, H);
-            ctx.globalAlpha = fade;
-        }
-
-        // Deep-space gravitational well & lensing halo
-        const wellR = Math.max(coreR + 2, r1 * 0.96);
-        const wellGrad = ctx.createRadialGradient(ox, oy, coreR * 0.5, ox, oy, wellR);
-        wellGrad.addColorStop(0, 'rgba(2,0,10,0.78)');
-        wellGrad.addColorStop(0.28, colorWithAlpha(chroma.empSecondary, 0.18));
-        wellGrad.addColorStop(0.74, colorWithAlpha(chroma.empPrimary, 0.12));
-        wellGrad.addColorStop(1, 'transparent');
-        ctx.fillStyle = wellGrad;
-        ctx.beginPath();
-        ctx.arc(ox, oy, wellR, 0, Math.PI * 2);
-        ctx.fill();
-
-        // Optional layered bloom (mobile-safe, no shadowBlur)
-        if (globalSettings.graphics.bloom) {
-            ctx.save();
-            ctx.globalAlpha = fade * 0.28;
-            ctx.strokeStyle = chroma.empPrimary; ctx.lineWidth = 18;
-            ctx.beginPath(); ctx.ellipse(ox, oy, r1, r1 * 0.44, 0, 0, Math.PI * 2); ctx.stroke();
-            ctx.strokeStyle = chroma.empSecondary; ctx.lineWidth = 12;
-            ctx.beginPath(); ctx.arc(ox, oy, r1 * 0.85, 0, Math.PI * 2); ctx.stroke();
-            ctx.restore();
-        }
-
-        // Starry space field spiraling & spaghettifying into the black hole core
-        if (globalSettings.graphics.particles > 0.05) {
-            const starCols = ['#ffffff', '#dbeafe', '#fef3c7', chroma.empPrimary, chroma.empSecondary, '#e9d5ff'];
-            const starCnt = Math.max(8, Math.floor((isMobileHardware ? 28 : 58) * globalSettings.graphics.particles));
-            const streakMul = (globalSettings.graphics.speedLines || isCarBoosting) ? 1.45 : 1.0;
-            const spanR = Math.max(6, r1 - coreR);
-
-            ctx.save();
-            ctx.lineCap = 'round';
-            for (let i = 0; i < starCnt; i++) {
-                const h1 = (Math.sin(i * 127.1 + 311.7) * 43758.5453) % 1;
-                const rnd1 = h1 < 0 ? h1 + 1 : h1;
-                const h2 = (Math.sin(i * 269.5 + 183.3) * 43758.5453) % 1;
-                const rnd2 = h2 < 0 ? h2 + 1 : h2;
-                const h3 = (Math.sin(i * 419.2 + 71.9) * 43758.5453) % 1;
-                const rnd3 = h3 < 0 ? h3 + 1 : h3;
-
-                // Pull stars inward from the outer wave boundary toward the event horizon
-                const pull = (prog * (1.25 + rnd3 * 0.75) + rnd1) % 1;
-                const baseAng = rnd2 * Math.PI * 2 + now * 0.0012 * anim;
-                const swirl = 2.6 + rnd3 * 1.8;
-                const yFlat = 0.44 + rnd2 * 0.42;
-
-                const sr1 = coreR + Math.pow(1 - pull, 2.05) * spanR;
-                const sa1 = baseAng + Math.pow(pull, 2.2) * swirl;
-                const sx1 = ox + Math.cos(sa1) * sr1;
-                const sy1 = oy + Math.sin(sa1) * sr1 * yFlat;
-
-                const tailDt = (0.04 + Math.pow(pull, 1.8) * 0.14) * streakMul;
-                const pMid = Math.max(0, pull - tailDt * 0.5);
-                const pTail = Math.max(0, pull - tailDt);
-
-                const srM = coreR + Math.pow(1 - pMid, 2.05) * spanR;
-                const saM = baseAng + Math.pow(pMid, 2.2) * swirl;
-                const sxM = ox + Math.cos(saM) * srM, syM = oy + Math.sin(saM) * srM * yFlat;
-
-                const sr0 = coreR + Math.pow(1 - pTail, 2.05) * spanR;
-                const sa0 = baseAng + Math.pow(pTail, 2.2) * swirl;
-                const sx0 = ox + Math.cos(sa0) * sr0, sy0 = oy + Math.sin(sa0) * sr0 * yFlat;
-
-                const sAlpha = fade * Math.min(1, pull * 4.5) * Math.min(1, (1 - pull) * 7.5);
-                if (sAlpha <= 0.02) continue;
-
-                const sCol = pull > 0.78 ? '#ffffff' : starCols[i % starCols.length];
-                const sz = (0.9 + rnd3 * 1.5) * (1 - pull * 0.25);
-
-                if (globalSettings.graphics.bloom && !isMobileHardware && pull > 0.45) {
-                    ctx.globalAlpha = sAlpha * 0.25;
-                    ctx.strokeStyle = sCol; ctx.lineWidth = sz * 2.5;
-                    ctx.beginPath(); ctx.moveTo(sx0, sy0); ctx.lineTo(sxM, syM); ctx.lineTo(sx1, sy1); ctx.stroke();
-                }
-
-                ctx.globalAlpha = sAlpha * 0.92;
-                ctx.strokeStyle = sCol; ctx.lineWidth = Math.max(0.85, sz * (0.75 + pull * 0.5));
-                ctx.beginPath(); ctx.moveTo(sx0, sy0); ctx.lineTo(sxM, syM); ctx.lineTo(sx1, sy1); ctx.stroke();
-
-                ctx.globalAlpha = sAlpha;
-                ctx.fillStyle = '#ffffff';
-                ctx.beginPath(); ctx.arc(sx1, sy1, sz, 0, Math.PI * 2); ctx.fill();
-
-                // 4-point star cross-glint on outer stars before spaghettification
-                if (pull < 0.52 && rnd3 > 0.68) {
-                    const gl = sz * 3.1;
-                    ctx.globalAlpha = sAlpha * 0.7;
-                    ctx.strokeStyle = sCol; ctx.lineWidth = 0.85;
-                    ctx.beginPath();
-                    ctx.moveTo(sx1 - gl, sy1); ctx.lineTo(sx1 + gl, sy1);
-                    ctx.moveTo(sx1, sy1 - gl); ctx.lineTo(sx1, sy1 + gl);
-                    ctx.stroke();
-                }
-            }
-            ctx.restore();
-        }
-
-        // Accretion shock rings & gravitational lensing rim
-        ctx.strokeStyle = chroma.empPrimary; ctx.lineWidth = 5.5;
-        ctx.beginPath(); ctx.ellipse(ox, oy, r1, r1 * 0.44, 0, 0, Math.PI * 2); ctx.stroke();
-        ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2.4;
-        ctx.beginPath(); ctx.ellipse(ox, oy, r1 * 0.72, r1 * 0.32, 0, 0, Math.PI * 2); ctx.stroke();
-        ctx.strokeStyle = chroma.empSecondary; ctx.lineWidth = 3.0;
-        ctx.beginPath(); ctx.arc(ox, oy, r1 * 0.85, 0, Math.PI * 2); ctx.stroke();
-
-        // Spiraling tidal filaments pulled toward the event horizon
-        const arcCount = isMobileHardware ? 6 : 10;
-        ctx.strokeStyle = '#e0f2fe'; ctx.lineWidth = 1.6;
-        ctx.beginPath();
-        for (let a = 0; a < arcCount; a++) {
-            const ba = (a / arcCount) * Math.PI * 2 + now * 0.008 * anim;
-            const j1 = Math.sin(now * 0.03 * anim + a * 4.1) * 0.14;
-            const j2 = Math.cos(now * 0.04 * anim + a * 2.7) * 0.14;
-            ctx.moveTo(ox + Math.cos(ba) * r1 * 0.96, oy + Math.sin(ba) * r1 * 0.96 * 0.48);
-            ctx.lineTo(ox + Math.cos(ba + 0.28 + j1) * r1 * 0.58, oy + Math.sin(ba + 0.28 + j1) * r1 * 0.58 * 0.48);
-            ctx.lineTo(ox + Math.cos(ba + 0.65 + j2) * Math.max(coreR, r1 * 0.22), oy + Math.sin(ba + 0.65 + j2) * Math.max(coreR, r1 * 0.22) * 0.48);
-        }
-        ctx.stroke();
-
-        // Event horizon core & photon ring
-        ctx.fillStyle = '#02000a';
-        ctx.beginPath(); ctx.arc(ox, oy, coreR, 0, Math.PI * 2); ctx.fill();
-        ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2.0;
-        ctx.beginPath(); ctx.arc(ox, oy, coreR + 1.5, 0, Math.PI * 2); ctx.stroke();
-        ctx.strokeStyle = chroma.empPrimary; ctx.lineWidth = 2.8;
-        ctx.beginPath(); ctx.ellipse(ox, oy, coreR * 2.1, coreR * 0.62, -0.14, 0, Math.PI * 2); ctx.stroke();
-
-        ctx.restore();
+        const ox = carCenterX, oy = rearY - carH * 0.45, r1 = gameState.empWaveRadius, fade = Math.max(0.12, 1 - (r1 / 1500));
+        ctx.save(); ctx.globalAlpha = fade;
+        if (gameState.empFlashAlpha > 0) { ctx.fillStyle = chroma.empFlash; if (!chroma.isAllInOne) ctx.globalAlpha = gameState.empFlashAlpha * 0.22; ctx.fillRect(0, 0, W, H); ctx.globalAlpha = fade; }
+        if (globalSettings.graphics.bloom) { ctx.shadowBlur = 18; ctx.shadowColor = chroma.empPrimary; }
+        ctx.strokeStyle = chroma.empPrimary; ctx.lineWidth = 6; ctx.beginPath(); ctx.ellipse(ox, oy, r1, r1 * 0.44, 0, 0, Math.PI * 2); ctx.stroke();
+        ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2.8; ctx.beginPath(); ctx.ellipse(ox, oy, r1 * 0.72, r1 * 0.32, 0, 0, Math.PI * 2); ctx.stroke();
+        ctx.strokeStyle = chroma.empSecondary; ctx.lineWidth = 3.2; ctx.beginPath(); ctx.arc(ox, oy, r1 * 0.85, 0, Math.PI * 2); ctx.stroke();
+        ctx.shadowBlur = 0;
+        const arcCount = isMobileHardware ? 6 : 10; ctx.strokeStyle = '#e0f2fe'; ctx.lineWidth = 1.8; ctx.beginPath();
+        for (let a = 0; a < arcCount; a++) { const ba = (a / arcCount) * Math.PI * 2 + now * 0.008, j1 = Math.sin(now * 0.03 + a * 4.1) * 0.14, j2 = Math.cos(now * 0.04 + a * 2.7) * 0.14; ctx.moveTo(ox + Math.cos(ba) * r1 * 0.25, oy + Math.sin(ba) * r1 * 0.25 * 0.48); ctx.lineTo(ox + Math.cos(ba + j1) * r1 * 0.62, oy + Math.sin(ba + j1) * r1 * 0.62 * 0.48); ctx.lineTo(ox + Math.cos(ba + j2) * r1 * 0.96, oy + Math.sin(ba + j2) * r1 * 0.96 * 0.48); }
+        ctx.stroke(); ctx.restore();
     }
 
     if (theme.weather !== 'none' && globalSettings.graphics.particles > 0.05) {
