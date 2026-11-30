@@ -61,21 +61,27 @@ function hslToHex(h, s, l) {
     return `#${to2(r)}${to2(g)}${to2(b)}`;
 }
 
+const alphaColorCache = new Map();
 function colorWithAlpha(col, alpha) {
+    const key = `${col}|${alpha}`;
+    const hit = alphaColorCache.get(key);
+    if (hit !== undefined) return hit;
     const s = String(col || '#38bdf8').trim();
     const a = Math.max(0, Math.min(1, Number(alpha) || 0));
+    let out = `rgba(56,189,248,${a})`;
     if (s.startsWith('#')) {
         const hex = normalizeHexColor(s).slice(1);
         const r = parseInt(hex.slice(0, 2), 16) || 0;
         const g = parseInt(hex.slice(2, 4), 16) || 0;
         const b = parseInt(hex.slice(4, 6), 16) || 0;
-        return `rgba(${r},${g},${b},${a})`;
-    }
-    if (s.startsWith('hsl(')) return s.replace(/^hsl\(/, 'hsla(').replace(/\)$/, `,${a})`);
-    if (s.startsWith('hsla(')) return s.replace(/,[^,]+\)$/, `,${a})`);
-    if (s.startsWith('rgb(')) return s.replace(/^rgb\(/, 'rgba(').replace(/\)$/, `,${a})`);
-    if (s.startsWith('rgba(')) return s.replace(/,[^,]+\)$/, `,${a})`);
-    return `rgba(56,189,248,${a})`;
+        out = `rgba(${r},${g},${b},${a})`;
+    } else if (s.startsWith('hsl(')) out = s.replace(/^hsl\(/, 'hsla(').replace(/\)$/, `,${a})`);
+    else if (s.startsWith('hsla(')) out = s.replace(/,[^,]+\)$/, `,${a})`);
+    else if (s.startsWith('rgb(')) out = s.replace(/^rgb\(/, 'rgba(').replace(/\)$/, `,${a})`);
+    else if (s.startsWith('rgba(')) out = s.replace(/,[^,]+\)$/, `,${a})`);
+    if (alphaColorCache.size > 128) alphaColorCache.clear();
+    alphaColorCache.set(key, out);
+    return out;
 }
 
 // =========================================================================
@@ -1133,7 +1139,7 @@ function connectRealtimeStream() {
     if (isPortalExiting) return;
     if (!rtPollTimer) {
         rtPollTimer = setInterval(async () => {
-            if (isPortalExiting || document.hidden) return;
+            if (isPortalExiting || document.hidden || (gameState.running && !gameState.paused)) return;
             const res = await fbRequest('/public/pulse', 'GET', null, 3000);
             if (res.ok && res.data && res.data.pid && res.data.pid !== lastSeenPulsePid) {
                 await handleFirebasePulse(res.data);
@@ -1169,14 +1175,18 @@ function forceManualCloudSync() {
 
 function refreshAllLiveViews(checkIncomingMailToast = false) {
     reconcileActiveAccountWithPublicState();
+    if (gameState.running && !gameState.paused) {
+        updateTopLeaderBanner();
+        return;
+    }
     refreshSeasonUI();
     updateTopLeaderBanner();
     refreshMenuAccountUI();
     refreshInboxBadgeUI(checkIncomingMailToast);
-    buildBiomeSelectorGrid();
     if (document.getElementById('leaderboardModal').style.display === 'flex') renderLeaderboardList();
     if (document.getElementById('inboxModal').style.display === 'flex') renderStaticInboxSlots();
     if (document.getElementById('pauseSettingsModal').style.display === 'flex') {
+        buildBiomeSelectorGrid();
         if (currentSettingsTab === 'dev') { renderDevAccountsList(); renderDevCustomSongsList(); }
         if (currentSettingsTab === 'garage') buildGarageUI();
     }
@@ -1724,7 +1734,11 @@ function ensureAudioEngine() {
             const AC = window.AudioContext || window.webkitAudioContext;
             if (!AC) return null;
             audioCtx = new AC();
-            crashNoiseBuf = null;
+            const cLen = Math.floor(audioCtx.sampleRate * 0.45);
+            const cBuf = audioCtx.createBuffer(1, cLen, audioCtx.sampleRate);
+            const cDat = cBuf.getChannelData(0);
+            for (let i = 0; i < cLen; i++) cDat[i] = Math.tanh((Math.random() * 2 - 1) * 2.2) * Math.pow(1 - i / cLen, 0.55);
+            crashNoiseBuf = cBuf;
             compressorNode = audioCtx.createDynamicsCompressor();
             compressorNode.threshold.setValueAtTime(-12, audioCtx.currentTime);
             compressorNode.knee.setValueAtTime(18, audioCtx.currentTime);
@@ -3276,7 +3290,7 @@ function renderSceneFrame(now) {
 
     ctx.save();
     if (invulnFlicker) ctx.globalAlpha = 0.55;
-    drawRoadsterVehicle(ctx, carCenterX, rearY, halfW, carH, hoodLeadPx, cust, isCarBoosting, gameState.running && gameState.braking, now, globalSettings.graphics.bloom, rollTotal);
+    drawRoadsterVehicle(ctx, carCenterX, rearY, halfW, carH, hoodLeadPx, cust, isCarBoosting, gameState.running && gameState.braking, now, globalSettings.graphics.bloom && !isMobileHardware, rollTotal);
     ctx.restore();
 
     if (isCarBoosting && globalSettings.graphics.speedLines) {
