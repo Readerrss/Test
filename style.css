@@ -150,6 +150,10 @@ canvas#gameCanvas {
     box-shadow: 0 10px 28px -6px rgba(0, 0, 0, 0.88);
 }
 body.is-pc .hardware-panel { backdrop-filter: blur(10px); }
+body.is-pc .hud-pill,
+body.is-pc .radar-panel,
+body.is-pc .meter-panel,
+body.is-pc .lead-bar { backdrop-filter: none !important; }
 
 .recessed-well {
     background-color: var(--surface-well);
