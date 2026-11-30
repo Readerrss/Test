@@ -61,27 +61,21 @@ function hslToHex(h, s, l) {
     return `#${to2(r)}${to2(g)}${to2(b)}`;
 }
 
-const alphaColorCache = new Map();
 function colorWithAlpha(col, alpha) {
-    const key = `${col}|${alpha}`;
-    const hit = alphaColorCache.get(key);
-    if (hit !== undefined) return hit;
     const s = String(col || '#38bdf8').trim();
     const a = Math.max(0, Math.min(1, Number(alpha) || 0));
-    let out = `rgba(56,189,248,${a})`;
     if (s.startsWith('#')) {
         const hex = normalizeHexColor(s).slice(1);
         const r = parseInt(hex.slice(0, 2), 16) || 0;
         const g = parseInt(hex.slice(2, 4), 16) || 0;
         const b = parseInt(hex.slice(4, 6), 16) || 0;
-        out = `rgba(${r},${g},${b},${a})`;
-    } else if (s.startsWith('hsl(')) out = s.replace(/^hsl\(/, 'hsla(').replace(/\)$/, `,${a})`);
-    else if (s.startsWith('hsla(')) out = s.replace(/,[^,]+\)$/, `,${a})`);
-    else if (s.startsWith('rgb(')) out = s.replace(/^rgb\(/, 'rgba(').replace(/\)$/, `,${a})`);
-    else if (s.startsWith('rgba(')) out = s.replace(/,[^,]+\)$/, `,${a})`);
-    if (alphaColorCache.size > 256) alphaColorCache.clear();
-    alphaColorCache.set(key, out);
-    return out;
+        return `rgba(${r},${g},${b},${a})`;
+    }
+    if (s.startsWith('hsl(')) return s.replace(/^hsl\(/, 'hsla(').replace(/\)$/, `,${a})`);
+    if (s.startsWith('hsla(')) return s.replace(/,[^,]+\)$/, `,${a})`);
+    if (s.startsWith('rgb(')) return s.replace(/^rgb\(/, 'rgba(').replace(/\)$/, `,${a})`);
+    if (s.startsWith('rgba(')) return s.replace(/,[^,]+\)$/, `,${a})`);
+    return `rgba(56,189,248,${a})`;
 }
 
 // =========================================================================
@@ -165,7 +159,7 @@ function getSeasonFeaturedSkin(sNum) {
 
 function getSkinChromaPalette(skinId, cust, now) {
     if (skinId === 'void_chroma') {
-        const h1 = Math.floor((now * 0.14) % 360), h2 = (h1 + 118) % 360, h3 = (h1 + 235) % 360;
+        const h1 = (now * 0.14) % 360, h2 = (h1 + 118) % 360, h3 = (h1 + 235) % 360;
         return {
             isAllInOne: true,
             primaryGlow: `hsl(${h1},100%,60%)`, secondaryGlow: `hsl(${h2},100%,64%)`, tertiaryGlow: `hsl(${h3},100%,68%)`,
@@ -177,7 +171,7 @@ function getSkinChromaPalette(skinId, cust, now) {
         };
     }
     if (skinId === 'aether_helix') {
-        const w = Math.sin(now * 0.0032), h1 = Math.round(186 + w * 34), h2 = Math.round(258 - w * 32);
+        const w = Math.sin(now * 0.0032), h1 = 186 + w * 34, h2 = 258 - w * 32;
         return {
             isAllInOne: true,
             primaryGlow: `hsl(${h1},98%,62%)`, secondaryGlow: `hsl(${h2},96%,70%)`, tertiaryGlow: '#e0f2fe',
@@ -189,7 +183,7 @@ function getSkinChromaPalette(skinId, cust, now) {
         };
     }
     if (skinId === 'solar_crown') {
-        const w = Math.sin(now * 0.0036), h1 = Math.round(38 + w * 18), h2 = Math.round(6 + (1 - w) * 14);
+        const w = Math.sin(now * 0.0036), h1 = 38 + w * 18, h2 = 6 + (1 - w) * 14;
         return {
             isAllInOne: true,
             primaryGlow: `hsl(${h1},100%,58%)`, secondaryGlow: `hsl(${h2},100%,58%)`, tertiaryGlow: '#fef9c3',
@@ -201,7 +195,7 @@ function getSkinChromaPalette(skinId, cust, now) {
         };
     }
     if (skinId === 'chrono_arc') {
-        const w = Math.sin(now * 0.0038), h1 = Math.round(152 + w * 24), h2 = Math.round(172 - w * 26);
+        const w = Math.sin(now * 0.0038), h1 = 152 + w * 24, h2 = 172 - w * 26;
         return {
             isAllInOne: true,
             primaryGlow: `hsl(${h1},96%,54%)`, secondaryGlow: `hsl(${h2},100%,64%)`, tertiaryGlow: '#d1fae5',
@@ -230,7 +224,7 @@ const BIOME_THEMES = [
     { label: '🔥 Solar Overdrive',    unlockEpoch: 20,  horizonType: 'solar',     skyTop: '#14040d', skyBot: '#3b0d24', roadDark: '#140914', roadLight: '#1d0e1e', curb: '#f59e0b', sun: '#f97316', weather: 'embers' },
     { label: '❄️ Cryo-Singularity',   unlockEpoch: 30,  horizonType: 'cryo',      skyTop: '#020b18', skyBot: '#0c3559', roadDark: '#0a1626', roadLight: '#102138', curb: '#7dd3fc', sun: '#e0f2fe', weather: 'snow' },
     { label: '☣️ Bio-Luminescent',    unlockEpoch: 40,  horizonType: 'bio',       skyTop: '#021008', skyBot: '#0a2e1c', roadDark: '#07140e', roadLight: '#0c2117', curb: '#4ade80', sun: '#22c55e', weather: 'spores' },
-    { label: '🩸 Crimson Eclipse',    unlockEpoch: 50,  horizonType: 'eclipse',   skyTop: '#090204', skyBot: '#2d0610', roadDark: '#120508', roadLight: '#1c09e',  curb: '#f43f5e', sun: '#e11d48', weather: 'embers' },
+    { label: '🩸 Crimson Eclipse',    unlockEpoch: 50,  horizonType: 'eclipse',   skyTop: '#090204', skyBot: '#2d0610', roadDark: '#120508', roadLight: '#1c090e', curb: '#f43f5e', sun: '#e11d48', weather: 'embers' },
     { label: '⚡ Tachyon Storm',      unlockEpoch: 60,  horizonType: 'tachyon',   skyTop: '#090418', skyBot: '#261054', roadDark: '#0e081c', roadLight: '#160d2b', curb: '#c084fc', sun: '#eab308', weather: 'rain' },
     { label: '🏜️ Dune Mirage 2077',   unlockEpoch: 70,  horizonType: 'dune',      skyTop: '#1c0d02', skyBot: '#452108', roadDark: '#1a1109', roadLight: '#26190d', curb: '#fbbf24', sun: '#f59e0b', weather: 'spores' },
     { label: '🌸 Neo-Tokyo Sakura',   unlockEpoch: 80,  horizonType: 'sakura',    skyTop: '#0d0417', skyBot: '#2e0c38', roadDark: '#12091c', roadLight: '#1b0e29', curb: '#f472b6', sun: '#ec4899', weather: 'petals' },
@@ -240,7 +234,6 @@ const BIOME_THEMES = [
     { label: '⚪ Astral Monolith',    unlockEpoch: 120, horizonType: 'astral',    skyTop: '#090b10', skyBot: '#1e2433', roadDark: '#0e1117', roadLight: '#171b24', curb: '#e2e8f0', sun: '#f8fafc', weather: 'snow' },
     { label: '✨ Cosmic Singularity', unlockEpoch: 251, horizonType: 'cosmic250', isEpoch250Special: true, skyTop: '#02000a', skyBot: '#14042d', roadDark: '#070214', roadLight: '#12052c', curb: '#00f5d4', sun: '#ff007f', weather: 'cosmic' }
 ];
-BIOME_THEMES[5].roadLight = '#1c090e';
 let biomeIdx = 0;
 
 const DEFAULT_VEHICLE_CUST = {
@@ -511,6 +504,7 @@ let lastLoggedOutPreview = null;
 
 let rtEventSource = null, rtReconnectTimer = null, rtPollTimer = null;
 let isSyncingFirebase = false, lastSeenPulsePid = '';
+const pendingPullState = { queued: false, refreshPrivate: false };
 const seenPulseIds = new Set();
 let knownNotifiedUnreadSigs = new Set();
 let hasInitializedInboxAlerts = false;
@@ -991,7 +985,7 @@ function hydratePublicSnapshot(pubSnap) {
 
     const nextRoster = {};
     if (pub.roster && typeof pub.roster === 'object') {
-        Object.entries(pub.roster).forEach(([pKey, val]) => {
+        Object.entries(pub.roster).forEach(([, val]) => {
             if (val && typeof val === 'object' && val.pubId && !revokedCache[val.pubId]) nextRoster[val.pubId] = val;
         });
     }
@@ -1024,7 +1018,12 @@ function hydratePublicSnapshot(pubSnap) {
 }
 
 async function pullPublicState(refreshPrivateToo = false) {
-    if (isSyncingFirebase || isPortalExiting) return false;
+    if (isPortalExiting) return false;
+    if (isSyncingFirebase) {
+        pendingPullState.queued = true;
+        pendingPullState.refreshPrivate = pendingPullState.refreshPrivate || Boolean(refreshPrivateToo);
+        return false;
+    }
     isSyncingFirebase = true;
     try {
         const reqs = [fbRequest('/public', 'GET', null, 6000)];
@@ -1059,6 +1058,12 @@ async function pullPublicState(refreshPrivateToo = false) {
         return true;
     } finally {
         isSyncingFirebase = false;
+        if (pendingPullState.queued) {
+            const nextPriv = pendingPullState.refreshPrivate;
+            pendingPullState.queued = false;
+            pendingPullState.refreshPrivate = false;
+            pullPublicState(nextPriv);
+        }
     }
 }
 
@@ -1140,13 +1145,12 @@ function connectRealtimeStream() {
     if (isPortalExiting) return;
     if (!rtPollTimer) {
         rtPollTimer = setInterval(async () => {
-            if (isPortalExiting || document.hidden || (gameState.running && !gameState.paused)) return;
-            if (rtEventSource && rtEventSource.readyState === 1) return;
+            if (isPortalExiting || document.hidden) return;
             const res = await fbRequest('/public/pulse', 'GET', null, 3000);
             if (res.ok && res.data && res.data.pid && res.data.pid !== lastSeenPulsePid) {
                 await handleFirebasePulse(res.data);
             }
-        }, 5000);
+        }, 4000);
     }
     if (typeof EventSource === 'undefined') return;
     if (rtEventSource) { try { rtEventSource.close(); } catch (e) {} rtEventSource = null; }
@@ -1177,18 +1181,14 @@ function forceManualCloudSync() {
 
 function refreshAllLiveViews(checkIncomingMailToast = false) {
     reconcileActiveAccountWithPublicState();
-    if (gameState.running && !gameState.paused) {
-        updateTopLeaderBanner();
-        return;
-    }
     refreshSeasonUI();
     updateTopLeaderBanner();
     refreshMenuAccountUI();
     refreshInboxBadgeUI(checkIncomingMailToast);
+    buildBiomeSelectorGrid();
     if (document.getElementById('leaderboardModal').style.display === 'flex') renderLeaderboardList();
     if (document.getElementById('inboxModal').style.display === 'flex') renderStaticInboxSlots();
     if (document.getElementById('pauseSettingsModal').style.display === 'flex') {
-        buildBiomeSelectorGrid();
         if (currentSettingsTab === 'dev') { renderDevAccountsList(); renderDevCustomSongsList(); }
         if (currentSettingsTab === 'garage') buildGarageUI();
     }
@@ -1593,7 +1593,10 @@ async function saveAccountCustomizationAtomic(acc) {
     rosterCache[acc.pubId] = rosterEntry;
 
     const ai = lbAllCache.findIndex(e => e.pubId === acc.pubId);
-    const updatedAll = ai >= 0 ? buildLeaderboardEntry(acc, lbAllCache[ai].score, lbAllCache[ai].epoch, lbAllCache[ai].ts) : null;
+    // Strict rules.json compliance: alltime/$pubId score & epoch MUST equal roster/$pubId allTimeBest & bestEpoch
+    const updatedAll = (ai >= 0 && rosterEntry.allTimeBest > 0)
+        ? buildLeaderboardEntry(acc, rosterEntry.allTimeBest, rosterEntry.bestEpoch, lbAllCache[ai].ts)
+        : null;
     if (updatedAll) lbAllCache[ai] = updatedAll;
 
     const seaArr = lbSeasonCache[curS] || [];
@@ -1621,6 +1624,9 @@ async function recordScoreToFirebase(acc, scoreVal, epochVal) {
 
     const allBest = Math.max(acc.stats.allTimeBest || 0, scoreVal);
     const bestEp = Math.max(acc.stats.bestEpoch || 1, epochVal);
+    acc.stats.allTimeBest = allBest;
+    acc.stats.bestEpoch = bestEp;
+
     const allEntry = buildLeaderboardEntry(acc, allBest, bestEp, nowTs);
     const rosterEntry = buildRosterEntry(acc, curS);
 
@@ -1633,15 +1639,16 @@ async function recordScoreToFirebase(acc, scoreVal, epochVal) {
     if (st.phase === 'ACTIVE') {
         sNum = curS;
         const sBest = Math.max((acc.stats.seasonScores && acc.stats.seasonScores[sNum]) || 0, scoreVal);
+        if (!acc.stats.seasonScores) acc.stats.seasonScores = {};
+        acc.stats.seasonScores[sNum] = sBest;
+        rosterEntry.seasonBest = sBest;
         seasonEntry = buildLeaderboardEntry(acc, sBest, bestEp, nowTs);
         const arr = lbSeasonCache[sNum] || [];
         const si = arr.findIndex(e => e.pubId === acc.pubId);
-        if (si >= 0) arr[si] = seasonEntry; else arr.push(seaEntrySafe(seasonEntry));
+        if (si >= 0) arr[si] = seasonEntry; else arr.push(seasonEntry);
         arr.sort((a, b) => b.score - a.score);
         lbSeasonCache[sNum] = arr.slice(0, 100);
     }
-
-    function seaEntrySafe(e) { return e; }
 
     const buildHofCandidate = () => {
         const curChampActive = Boolean(hofMeta.champPubId && rosterCache[hofMeta.champPubId] && !revokedCache[hofMeta.champPubId]);
@@ -1701,7 +1708,8 @@ async function recordScoreToFirebase(acc, scoreVal, epochVal) {
 // =========================================================================
 let audioCtx = null, crashNoiseBuf = null, compressorNode = null, masterGain = null, musicBus = null, sfxBus = null;
 let engineOsc1 = null, engineOsc2 = null, engineSub = null, engineTurbo = null, engineFilter = null, engineGain = null, engineTurboGain = null, engineLfo = null, engineLfoGain = null;
-let musicSchedId = null, synthStep = 0, menuStep = 0, nextGameNoteT = 0, nextMenuNoteT = 0, lastMusicTickNow = 0;
+let musicSchedId = null, synthStep = 0, menuStep = 0, nextGameNoteT = 0, nextMenuNoteT = 0;
+let lastEnginePitchUpdateTs = 0;
 const lastSfxTs = {};
 
 const MENU_ARP  = [293.66, 349.23, 440.00, 587.33, 523.25, 440.00, 349.23, 293.66, 261.63, 349.23, 440.00, 523.25, 440.00, 349.23, 329.63, 293.66];
@@ -1724,8 +1732,11 @@ let customSongObjUrl = null;
 function isAppAudible() { return document.visibilityState !== 'hidden' && !document.hidden && !isPortalExiting; }
 function safeGain(v) { return Number.isFinite(v) ? Math.max(0.0005, Math.min(1.5, v)) : 0.0005; }
 function safeFreq(f) { return Number.isFinite(f) ? Math.max(20, Math.min(18000, f)) : 220; }
-function bindOutDisconnect(srcNode, outNode) {
-    srcNode.onended = () => { try { outNode.disconnect(); } catch (e) {} };
+function bindAutoDisconnect(sourceNode, ...nodes) {
+    sourceNode.onended = () => {
+        try { sourceNode.disconnect(); } catch (e) {}
+        nodes.forEach(n => { try { if (n) n.disconnect(); } catch (e) {} });
+    };
 }
 
 function ensureAudioEngine() {
@@ -1735,11 +1746,7 @@ function ensureAudioEngine() {
             const AC = window.AudioContext || window.webkitAudioContext;
             if (!AC) return null;
             audioCtx = new AC();
-            const cLen = Math.floor(audioCtx.sampleRate * 0.45);
-            const cBuf = audioCtx.createBuffer(1, cLen, audioCtx.sampleRate);
-            const cDat = cBuf.getChannelData(0);
-            for (let i = 0; i < cLen; i++) cDat[i] = Math.tanh((Math.random() * 2 - 1) * 2.2) * Math.pow(1 - i / cLen, 0.55);
-            crashNoiseBuf = cBuf;
+            crashNoiseBuf = null;
             compressorNode = audioCtx.createDynamicsCompressor();
             compressorNode.threshold.setValueAtTime(-12, audioCtx.currentTime);
             compressorNode.knee.setValueAtTime(18, audioCtx.currentTime);
@@ -1786,8 +1793,11 @@ function ensureAudioEngine() {
     } catch (e) { return null; }
 }
 
-function updateEnginePitch() {
+function updateEnginePitch(forceImmediate = false) {
     if (!audioCtx || audioCtx.state !== 'running' || !engineGain) return;
+    const pNow = performance.now();
+    if (!forceImmediate && pNow - lastEnginePitchUpdateTs < 30) return;
+    lastEnginePitchUpdateTs = pNow;
     try {
         const now = audioCtx.currentTime, vol = globalSettings.audio.engine;
         if (!gameState.running || gameState.paused || !isAppAudible() || globalSettings.audio.master <= 0.01 || vol <= 0.01) {
@@ -1815,13 +1825,13 @@ function scheduleMenuNote(t) {
         const o1 = audioCtx.createOscillator(), o2 = audioCtx.createOscillator(), g = audioCtx.createGain();
         o1.type = 'triangle'; o2.type = 'sine'; o1.frequency.setValueAtTime(n, t); o2.frequency.setValueAtTime(n * 0.5, t);
         g.gain.setValueAtTime(0.0005, t); g.gain.linearRampToValueAtTime(safeGain(0.22 * v), t + 0.008); g.gain.exponentialRampToValueAtTime(0.0005, t + 0.195);
-        o1.connect(g); o2.connect(g); g.connect(musicBus); bindOutDisconnect(o2, g);
+        o1.connect(g); o2.connect(g); g.connect(musicBus); bindAutoDisconnect(o2, o1, g);
         o1.start(t); o2.start(t); o1.stop(t + 0.205); o2.stop(t + 0.205);
         if (i % 2 === 0) {
             const b = audioCtx.createOscillator(), f = audioCtx.createBiquadFilter(), bg = audioCtx.createGain();
             b.type = 'sawtooth'; b.frequency.setValueAtTime(MENU_BASS[(i >> 1) % MENU_BASS.length], t); f.type = 'lowpass'; f.frequency.setValueAtTime(380, t);
             bg.gain.setValueAtTime(0.0005, t); bg.gain.linearRampToValueAtTime(safeGain(0.18 * v), t + 0.008); bg.gain.exponentialRampToValueAtTime(0.0005, t + 0.205);
-            b.connect(f); f.connect(bg); bg.connect(musicBus); bindOutDisconnect(b, bg);
+            b.connect(f); f.connect(bg); bg.connect(musicBus); bindAutoDisconnect(b, f, bg);
             b.start(t); b.stop(t + 0.215);
         }
         menuStep++;
@@ -1837,25 +1847,25 @@ function scheduleGameNote(t) {
             const k = audioCtx.createOscillator(), kg = audioCtx.createGain();
             k.type = 'sine'; k.frequency.setValueAtTime(146.83, t); k.frequency.exponentialRampToValueAtTime(36.71, t + 0.13);
             kg.gain.setValueAtTime(0.0005, t); kg.gain.linearRampToValueAtTime(safeGain(0.42 * v), t + 0.005); kg.gain.exponentialRampToValueAtTime(0.0005, t + 0.14);
-            k.connect(kg); kg.connect(musicBus); bindOutDisconnect(k, kg);
+            k.connect(kg); kg.connect(musicBus); bindAutoDisconnect(k, kg);
             k.start(t); k.stop(t + 0.145);
         } else if (i % 4 === 2) {
             const s = audioCtx.createOscillator(), sg = audioCtx.createGain();
             s.type = 'triangle'; s.frequency.setValueAtTime(220, t); s.frequency.exponentialRampToValueAtTime(73.42, t + 0.085);
             sg.gain.setValueAtTime(0.0005, t); sg.gain.linearRampToValueAtTime(safeGain(0.20 * v), t + 0.005); sg.gain.exponentialRampToValueAtTime(0.0005, t + 0.09);
-            s.connect(sg); sg.connect(musicBus); bindOutDisconnect(s, sg);
+            s.connect(sg); sg.connect(musicBus); bindAutoDisconnect(s, sg);
             s.start(t); s.stop(t + 0.095);
         }
         const b = audioCtx.createOscillator(), bf = audioCtx.createBiquadFilter(), bg = audioCtx.createGain();
         b.type = 'sawtooth'; b.frequency.setValueAtTime(GAME_BASS[i], t); bf.type = 'lowpass'; bf.frequency.setValueAtTime(680, t);
         bg.gain.setValueAtTime(0.0005, t); bg.gain.linearRampToValueAtTime(safeGain(0.28 * v), t + 0.006); bg.gain.exponentialRampToValueAtTime(0.001, t + 0.11);
-        b.connect(bf); bf.connect(bg); bg.connect(musicBus); bindOutDisconnect(b, bg);
+        b.connect(bf); bf.connect(bg); bg.connect(musicBus); bindAutoDisconnect(b, bf, bg);
         b.start(t); b.stop(t + 0.115);
 
         const l1 = audioCtx.createOscillator(), l2 = audioCtx.createOscillator(), lg = audioCtx.createGain();
         l1.type = 'sawtooth'; l2.type = 'triangle'; l1.frequency.setValueAtTime(GAME_ARP[i], t); l2.frequency.setValueAtTime(GAME_ARP[i] * 1.004, t);
         lg.gain.setValueAtTime(0.0005, t); lg.gain.linearRampToValueAtTime(safeGain(0.20 * v), t + 0.006); lg.gain.exponentialRampToValueAtTime(0.001, t + 0.13);
-        l1.connect(lg); l2.connect(lg); lg.connect(musicBus); bindOutDisconnect(l2, lg);
+        l1.connect(lg); l2.connect(lg); lg.connect(musicBus); bindAutoDisconnect(l2, l1, lg);
         l1.start(t); l2.start(t); l1.stop(t + 0.135); l2.stop(t + 0.135);
         synthStep++;
     } catch (e) {}
@@ -1867,20 +1877,18 @@ function tickMusicScheduler() {
     const now = audioCtx.currentTime;
     if (!gameState.running || gameState.paused) {
         if (nextMenuNoteT < now - 0.05 || nextMenuNoteT > now + 1.0) nextMenuNoteT = now + 0.02;
-        let g = 0; while (nextMenuNoteT < now + 0.25 && g++ < 4) { scheduleMenuNote(nextMenuNoteT); nextMenuNoteT += 0.135; }
+        let g = 0; while (nextMenuNoteT < now + 0.22 && g++ < 4) { scheduleMenuNote(nextMenuNoteT); nextMenuNoteT += 0.135; }
         nextGameNoteT = 0;
     } else if (globalSettings.audio.ostMode === 'synth') {
         if (nextGameNoteT < now - 0.05 || nextGameNoteT > now + 1.0) nextGameNoteT = now + 0.02;
-        let g = 0; while (nextGameNoteT < now + 0.25 && g++ < 4) { scheduleGameNote(nextGameNoteT); nextGameNoteT += 0.1171875; }
+        let g = 0; while (nextGameNoteT < now + 0.22 && g++ < 4) { scheduleGameNote(nextGameNoteT); nextGameNoteT += 0.1171875; }
         nextMenuNoteT = 0;
     }
 }
 
 function startMusicScheduler() {
     if (musicSchedId) clearInterval(musicSchedId);
-    musicSchedId = setInterval(() => {
-        if (!gameState.running || gameState.paused) tickMusicScheduler();
-    }, 100);
+    musicSchedId = setInterval(tickMusicScheduler, 32);
 }
 
 function syncExternalTracks() {
@@ -1912,7 +1920,7 @@ function playSfx(type) {
             const o = actx.createOscillator(), g = actx.createGain();
             o.type = 'sine'; o.frequency.setValueAtTime(587.33, now); o.frequency.exponentialRampToValueAtTime(880, now + 0.045);
             g.gain.setValueAtTime(0.0005, now); g.gain.linearRampToValueAtTime(safeGain(0.11 * cv), now + 0.005); g.gain.exponentialRampToValueAtTime(0.0005, now + 0.05);
-            o.connect(g); g.connect(sfxBus); bindOutDisconnect(o, g); o.start(now); o.stop(now + 0.055);
+            o.connect(g); g.connect(sfxBus); bindAutoDisconnect(o, g); o.start(now); o.stop(now + 0.055);
             return;
         }
         if (sv <= 0.01) return;
@@ -1920,46 +1928,46 @@ function playSfx(type) {
             const o = actx.createOscillator(), g = actx.createGain();
             o.type = 'sine'; o.frequency.setValueAtTime(349.23, now); o.frequency.exponentialRampToValueAtTime(587.33, now + 0.05);
             g.gain.setValueAtTime(0.0005, now); g.gain.linearRampToValueAtTime(safeGain(0.11 * sv), now + 0.005); g.gain.exponentialRampToValueAtTime(0.0005, now + 0.055);
-            o.connect(g); g.connect(sfxBus); bindOutDisconnect(o, g); o.start(now); o.stop(now + 0.06);
+            o.connect(g); g.connect(sfxBus); bindAutoDisconnect(o, g); o.start(now); o.stop(now + 0.06);
         } else if (type === 'nitro') {
             const r1 = actx.createOscillator(), r2 = actx.createOscillator(), rf = actx.createBiquadFilter(), rg = actx.createGain();
             r1.type = 'sawtooth'; r2.type = 'square'; r1.frequency.setValueAtTime(95, now); r1.frequency.exponentialRampToValueAtTime(240, now + 0.34);
             r2.frequency.setValueAtTime(48, now); r2.frequency.exponentialRampToValueAtTime(120, now + 0.34);
             rf.type = 'lowpass'; rf.frequency.setValueAtTime(450, now); rf.frequency.exponentialRampToValueAtTime(2600, now + 0.28); rf.Q.setValueAtTime(3.5, now);
             rg.gain.setValueAtTime(0.0005, now); rg.gain.linearRampToValueAtTime(safeGain(0.28 * sv), now + 0.015); rg.gain.exponentialRampToValueAtTime(0.0005, now + 0.38);
-            r1.connect(rf); r2.connect(rf); rf.connect(rg); rg.connect(sfxBus); bindOutDisconnect(r2, rg); r1.start(now); r2.start(now); r1.stop(now + 0.39); r2.stop(now + 0.39);
+            r1.connect(rf); r2.connect(rf); rf.connect(rg); rg.connect(sfxBus); bindAutoDisconnect(r2, r1, rf, rg); r1.start(now); r2.start(now); r1.stop(now + 0.39); r2.stop(now + 0.39);
             const sp = actx.createOscillator(), sg = actx.createGain();
             sp.type = 'triangle'; sp.frequency.setValueAtTime(320, now); sp.frequency.exponentialRampToValueAtTime(980, now + 0.32);
             sg.gain.setValueAtTime(0.0005, now); sg.gain.linearRampToValueAtTime(safeGain(0.16 * sv), now + 0.02); sg.gain.exponentialRampToValueAtTime(0.0005, now + 0.35);
-            sp.connect(sg); sg.connect(sfxBus); bindOutDisconnect(sp, sg); sp.start(now); sp.stop(now + 0.36);
+            sp.connect(sg); sg.connect(sfxBus); bindAutoDisconnect(sp, sg); sp.start(now); sp.stop(now + 0.36);
         } else if (type === 'pickup') {
-            [587.33, 880, 1174.66].forEach((f, idx) => { const o = actx.createOscillator(), g = actx.createGain(), st = now + idx * 0.035; o.type = 'sine'; o.frequency.setValueAtTime(f, st); g.gain.setValueAtTime(0.0005, st); g.gain.linearRampToValueAtTime(safeGain(0.15 * sv), st + 0.005); g.gain.exponentialRampToValueAtTime(0.0005, st + 0.14); o.connect(g); g.connect(sfxBus); bindOutDisconnect(o, g); o.start(st); o.stop(st + 0.145); });
+            [587.33, 880, 1174.66].forEach((f, idx) => { const o = actx.createOscillator(), g = actx.createGain(), st = now + idx * 0.035; o.type = 'sine'; o.frequency.setValueAtTime(f, st); g.gain.setValueAtTime(0.0005, st); g.gain.linearRampToValueAtTime(safeGain(0.15 * sv), st + 0.005); g.gain.exponentialRampToValueAtTime(0.0005, st + 0.14); o.connect(g); g.connect(sfxBus); bindAutoDisconnect(o, g); o.start(st); o.stop(st + 0.145); });
         } else if (type === 'phantom') {
-            [587.33, 698.46, 880, 1174.66].forEach((f, idx) => { const o = actx.createOscillator(), g = actx.createGain(), st = now + idx * 0.03; o.type = 'triangle'; o.frequency.setValueAtTime(f, st); g.gain.setValueAtTime(0.0005, st); g.gain.linearRampToValueAtTime(safeGain(0.15 * sv), st + 0.005); g.gain.exponentialRampToValueAtTime(0.0005, st + 0.22); o.connect(g); g.connect(sfxBus); bindOutDisconnect(o, g); o.start(st); o.stop(st + 0.225); });
+            [587.33, 698.46, 880, 1174.66].forEach((f, idx) => { const o = actx.createOscillator(), g = actx.createGain(), st = now + idx * 0.03; o.type = 'triangle'; o.frequency.setValueAtTime(f, st); g.gain.setValueAtTime(0.0005, st); g.gain.linearRampToValueAtTime(safeGain(0.15 * sv), st + 0.005); g.gain.exponentialRampToValueAtTime(0.0005, st + 0.22); o.connect(g); g.connect(sfxBus); bindAutoDisconnect(o, g); o.start(st); o.stop(st + 0.225); });
         } else if (type === 'emp') {
             const o1 = actx.createOscillator(), o2 = actx.createOscillator(), g = actx.createGain();
             o1.type = 'sawtooth'; o2.type = 'triangle'; o1.frequency.setValueAtTime(880, now); o1.frequency.exponentialRampToValueAtTime(73.42, now + 0.52);
             o2.frequency.setValueAtTime(1174.66, now); o2.frequency.exponentialRampToValueAtTime(146.83, now + 0.52);
             g.gain.setValueAtTime(0.0005, now); g.gain.linearRampToValueAtTime(safeGain(0.20 * sv), now + 0.008); g.gain.exponentialRampToValueAtTime(0.0005, now + 0.55);
-            o1.connect(g); o2.connect(g); g.connect(sfxBus); bindOutDisconnect(o2, g); o1.start(now); o2.start(now); o1.stop(now + 0.56); o2.stop(now + 0.56);
+            o1.connect(g); o2.connect(g); g.connect(sfxBus); bindAutoDisconnect(o2, o1, g); o1.start(now); o2.start(now); o1.stop(now + 0.56); o2.stop(now + 0.56);
         } else if (type === 'siren250') {
-            for (let c = 0; c < 6; c++) { const st = now + c * 0.5, o = actx.createOscillator(), g = actx.createGain(); o.type = 'triangle'; o.frequency.setValueAtTime(440, st); o.frequency.linearRampToValueAtTime(880, st + 0.25); o.frequency.linearRampToValueAtTime(440, st + 0.48); g.gain.setValueAtTime(0.0005, st); g.gain.linearRampToValueAtTime(safeGain(0.20 * sv), st + 0.01); g.gain.exponentialRampToValueAtTime(0.0005, st + 0.49); o.connect(g); g.connect(sfxBus); bindOutDisconnect(o, g); o.start(st); o.stop(st + 0.495); }
+            for (let c = 0; c < 6; c++) { const st = now + c * 0.5, o = actx.createOscillator(), g = actx.createGain(); o.type = 'triangle'; o.frequency.setValueAtTime(440, st); o.frequency.linearRampToValueAtTime(880, st + 0.25); o.frequency.linearRampToValueAtTime(440, st + 0.48); g.gain.setValueAtTime(0.0005, st); g.gain.linearRampToValueAtTime(safeGain(0.20 * sv), st + 0.01); g.gain.exponentialRampToValueAtTime(0.0005, st + 0.49); o.connect(g); g.connect(sfxBus); bindAutoDisconnect(o, g); o.start(st); o.stop(st + 0.495); }
         } else if (type === 'hit') {
             if (!crashNoiseBuf) { const len = Math.floor(actx.sampleRate * 0.45), buf = actx.createBuffer(1, len, actx.sampleRate), d = buf.getChannelData(0); for (let i = 0; i < len; i++) d[i] = Math.tanh((Math.random() * 2 - 1) * 2.2) * Math.pow(1 - i / len, 0.55); crashNoiseBuf = buf; }
             const n1 = actx.createBufferSource(); n1.buffer = crashNoiseBuf;
             const f1 = actx.createBiquadFilter(); f1.type = 'bandpass'; f1.frequency.setValueAtTime(1850, now); f1.frequency.exponentialRampToValueAtTime(320, now + 0.32); f1.Q.setValueAtTime(1.4, now);
             const g1 = actx.createGain(); g1.gain.setValueAtTime(safeGain(0.46 * sv), now); g1.gain.exponentialRampToValueAtTime(0.0005, now + 0.34);
-            n1.connect(f1); f1.connect(g1); g1.connect(sfxBus); bindOutDisconnect(n1, g1); n1.start(now); n1.stop(now + 0.35);
+            n1.connect(f1); f1.connect(g1); g1.connect(sfxBus); bindAutoDisconnect(n1, f1, g1); n1.start(now); n1.stop(now + 0.35);
 
             const n2 = actx.createBufferSource(); n2.buffer = crashNoiseBuf;
             const f2 = actx.createBiquadFilter(); f2.type = 'highpass'; f2.frequency.setValueAtTime(3200, now);
             const g2 = actx.createGain(); g2.gain.setValueAtTime(safeGain(0.26 * sv), now); g2.gain.exponentialRampToValueAtTime(0.0005, now + 0.11);
-            n2.connect(f2); f2.connect(g2); g2.connect(sfxBus); bindOutDisconnect(n2, g2); n2.start(now); n2.stop(now + 0.12);
+            n2.connect(f2); f2.connect(g2); g2.connect(sfxBus); bindAutoDisconnect(n2, f2, g2); n2.start(now); n2.stop(now + 0.12);
 
             const p = actx.createOscillator(), pg = actx.createGain();
             p.type = 'sine'; p.frequency.setValueAtTime(165, now); p.frequency.exponentialRampToValueAtTime(28, now + 0.26);
             pg.gain.setValueAtTime(safeGain(0.50 * sv), now); pg.gain.exponentialRampToValueAtTime(0.0005, now + 0.28);
-            p.connect(pg); pg.connect(sfxBus); bindOutDisconnect(p, pg); p.start(now); p.stop(now + 0.29);
+            p.connect(pg); pg.connect(sfxBus); bindAutoDisconnect(p, pg); p.start(now); p.stop(now + 0.29);
         }
     } catch (e) {}
 }
@@ -1972,7 +1980,7 @@ function silenceAllAudio() {
 function resumeAudioForeground() {
     if (!isAppAudible() || !isBootSplashDismissed) return;
     if (hasTrustedGesture) ensureAudioEngine();
-    syncExternalTracks(); updateEnginePitch(); updateEqVisuals(gameState.running && !gameState.paused);
+    syncExternalTracks(); updateEnginePitch(true); updateEqVisuals(gameState.running && !gameState.paused);
 }
 function updateEqVisuals(playing) {
     const on = playing && globalSettings.audio.master > 0.01 && globalSettings.audio.music > 0.01;
@@ -2313,32 +2321,18 @@ const IDD_HAZARD_CLASSES = [
     { id: 7, name: 'speed_bump',    speedMul: 0.00, color: '#eab308', roof: '#422006', points: 90,  flat: true }
 ];
 
-// Calibrated to exact drawn sprite bounds (scaled by 0.84) so YOLO boxes never cut heads, ears, helmets, or roofs
-const REAL_LIFE_HAZARD_DIMS = {
-    0: { w: 20, h: 22 },
-    1: { w: 29, h: 30 },
-    2: { w: 25, h: 21 },
-    3: { w: 16, h: 24 },
-    4: { w: 15, h: 26 },
-    5: { w: 16, h: 22 },
-    6: { w: 23, h: 11 },
-    7: { w: 27, h: 10 }
-};
+const REAL_LIFE_HAZARD_DIMS = { 0: { w: 20, h: 22 }, 1: { w: 28, h: 29 }, 2: { w: 24, h: 21 }, 3: { w: 13, h: 21 }, 4: { w: 13, h: 22 }, 5: { w: 18, h: 17 }, 6: { w: 22, h: 10 }, 7: { w: 26, h: 9 } };
 const CLASS_SCALE_STOPPERS = {
-    0: { laneFrac: 0.38, zStop: 2.25, unitW: 20 },
-    1: { laneFrac: 0.48, zStop: 2.35, unitW: 29 },
-    2: { laneFrac: 0.44, zStop: 2.20, unitW: 25 },
-    3: { laneFrac: 0.28, zStop: 2.30, unitW: 16 },
-    4: { laneFrac: 0.26, zStop: 2.35, unitW: 15 },
-    5: { laneFrac: 0.27, zStop: 2.40, unitW: 16 },
-    6: { laneFrac: 0.46, zStop: 2.20, unitW: 23 },
-    7: { laneFrac: 0.56, zStop: 2.15, unitW: 27 },
+    0: { laneFrac: 0.38, zStop: 2.25, unitW: 20 }, 1: { laneFrac: 0.48, zStop: 2.35, unitW: 28 },
+    2: { laneFrac: 0.44, zStop: 2.20, unitW: 24 }, 3: { laneFrac: 0.26, zStop: 2.30, unitW: 13 },
+    4: { laneFrac: 0.24, zStop: 2.35, unitW: 13 }, 5: { laneFrac: 0.27, zStop: 2.40, unitW: 18 },
+    6: { laneFrac: 0.46, zStop: 2.20, unitW: 22 }, 7: { laneFrac: 0.56, zStop: 2.15, unitW: 26 },
     pickup: { laneFrac: 0.22, zStop: 2.30, unitW: 12 }
 };
 
 let spawnAccum = 0, pickupAccum = 0, radarAngle = Math.PI, lastHudTs = 0;
 let fairBag = [], variantCounters = { 0: 0, 1: 0, 2: 0, 3: 0, 4: 0, 5: 0, 6: 0, 7: 0 };
-let cachedGradients = { key: '', sky: null, sun: null, horizonMist: null };
+let cachedGradients = { key: '', sky: null, sun: null };
 
 function getNextFairHazardClass() {
     if (!fairBag.length) {
@@ -2397,13 +2391,11 @@ function projectX(laneOffset, zSafe, W, H, roadCurve = 0) {
     return W * 0.5 + ((laneOffset - gameState.egoLaneX * 0.82) * LANE_WIDTH_M) * scale * 0.24 + roadCurve * (zNorm * zNorm) * (W * 0.22);
 }
 function projectY(zSafe, yMeters, H) { return (H * 0.42) + (1.72 - yMeters) * ((H * 0.85) / zSafe) * 0.36; }
-
-// True 1/z perspective beyond zStop so hazards stay strictly proportional to road lanes all the way to the horizon
 function getRigidPerspectiveScale(zSafe, W, H, key) {
     const st = CLASS_SCALE_STOPPERS[key] || CLASS_SCALE_STOPPERS.pickup;
     const zC = Math.max(1.25, Math.min(60.0, zSafe));
     const sAt = (LANE_WIDTH_M * ((H * 0.85) / st.zStop) * 0.24 * st.laneFrac) / st.unitW;
-    return zC >= st.zStop ? sAt * (st.zStop / zC) : sAt * Math.pow(st.zStop / zC, 0.22);
+    return zC >= st.zStop ? sAt * Math.pow(st.zStop / zC, 0.85) : sAt * Math.pow(st.zStop / zC, 0.22);
 }
 
 function spawnFloat(text, color, oy = -42) {
@@ -2442,6 +2434,7 @@ function syncBiomeForEpoch(isInit = false) {
     setTextCached('hudBiomeName', BIOME_THEMES[biomeIdx].label);
 }
 
+// Phantom Flash near-miss dodge reward — awards full combo, score, nitro & EMP WITHOUT slowing game speed down
 function checkPhantomFlash(prevLane) {
     for (let i = 0; i < gameState.hazards.length; i++) {
         const h = gameState.hazards[i];
@@ -2510,7 +2503,6 @@ function updateGamePhysics(dt, now) {
 
     const activeDiffKey = (gameState.epoch === 250) ? 'void' : globalSettings.difficulty;
     const diff = DIFFICULTY_PRESETS[activeDiffKey] || DIFFICULTY_PRESETS.easy;
-    gameState.slowMoTimer = 0;
     const effDt = dt;
 
     const distTo250 = (249 * 70) - gameState.distanceM;
@@ -2536,7 +2528,7 @@ function updateGamePhysics(dt, now) {
     if (!gameState.pbBeatNotified && gameState.pbStartBest > 0 && gameState.score > gameState.pbStartBest) {
         gameState.pbBeatNotified = true; playSfx('pickup'); spawnFloat('👑 NEW PERSONAL BEST!', '#fcd34d', -64);
     }
-    updateEnginePitch();
+    updateEnginePitch(false);
 
     const laneDiff = gameState.targetLane - gameState.egoLaneX;
     if (Math.abs(laneDiff) < 0.003) { gameState.egoLaneX = gameState.targetLane; gameState.egoRoll *= Math.exp(-16 * dt); }
@@ -2556,24 +2548,11 @@ function updateGamePhysics(dt, now) {
         if (spawnAccum >= spawnInt) {
             spawnAccum = 0;
             const occ = new Set();
-            for (let i = 0; i < gameState.hazards.length; i++) {
-                if (gameState.hazards[i].z > 36) occ.add(Math.round(gameState.hazards[i].lane));
-            }
-            for (let i = 0; i < gameState.pickups.length; i++) {
-                if (gameState.pickups[i].z > 42) occ.add(Math.round(gameState.pickups[i].lane));
-            }
+            for (let i = 0; i < gameState.hazards.length; i++) if (gameState.hazards[i].z > 46) occ.add(Math.round(gameState.hazards[i].lane));
             const free = LANES.filter(l => !occ.has(l));
             if (free.length >= 2) {
                 const cls = getNextFairHazardClass(), lane = free[Math.floor(Math.random() * free.length)];
-                let newSpd = cls.speedMul * baseCruise * 0.52;
-                // Prevent a stationary/slower hazard from catching up to a moving vehicle ahead in the same lane
-                for (let i = 0; i < gameState.hazards.length; i++) {
-                    const existing = gameState.hazards[i];
-                    if (existing.lane === lane && existing.z > 20 && existing.speedMps > newSpd) {
-                        newSpd = existing.speedMps;
-                    }
-                }
-                const hz = { cls, lane, z: 56.0, speedMps: newSpd, dgi: +(Math.random() * 0.18 + 0.02).toFixed(2), phase: Math.random() * Math.PI * 2, nearMissed: false };
+                const hz = { cls, lane, z: 60.0, speedMps: cls.speedMul * baseCruise * 0.52, dgi: +(Math.random() * 0.18 + 0.02).toFixed(2), phase: Math.random() * Math.PI * 2, nearMissed: false, rFinal: 0, ttc: 99 };
                 initHazardVariant(hz); gameState.hazards.push(hz);
             }
         }
@@ -2581,39 +2560,14 @@ function updateGamePhysics(dt, now) {
 
     pickupAccum += gameState.speedMps * effDt;
     if (pickupAccum >= (diff.pickupSpacing / lvlScale) && gameState.pickups.length < 2) {
-        pickupAccum = 0;
-        const blocked = new Set();
-        for (let i = 0; i < gameState.hazards.length; i++) {
-            if (gameState.hazards[i].z > 34) blocked.add(Math.round(gameState.hazards[i].lane));
-        }
-        const availLanes = LANES.filter(l => !blocked.has(l));
-        if (availLanes.length > 0) {
-            const r = Math.random();
-            gameState.pickups.push({
-                lane: availLanes[Math.floor(Math.random() * availLanes.length)],
-                z: 55.0,
-                type: r < 0.3333 ? 'nitro' : (r < 0.6667 ? 'emp' : 'hull'),
-                spin: 0
-            });
-        }
+        pickupAccum = 0; const r = Math.random();
+        gameState.pickups.push({ lane: LANES[Math.floor(Math.random() * LANES.length)], z: 58.0, type: r < 0.3333 ? 'nitro' : (r < 0.6667 ? 'emp' : 'hull'), spin: 0 });
     }
 
-    // Sort front-to-back briefly to enforce minimum same-lane gap so hazards never overlap each other
-    gameState.hazards.sort((a, b) => a.z - b.z);
-    const laneLastZ = {};
     const hitThresh = 0.56 + (diff.hitboxScale - 0.75) * 0.50;
-    for (let i = 0; i < gameState.hazards.length; i++) {
-        const h = gameState.hazards[i];
-        h.z -= Math.max(4, gameState.speedMps - h.speedMps) * effDt;
-        const lk = Math.round(h.lane);
-        if (laneLastZ[lk] !== undefined && h.z < laneLastZ[lk] + 10.5) {
-            h.z = laneLastZ[lk] + 10.5;
-        }
-        laneLastZ[lk] = h.z;
-    }
-
     for (let i = gameState.hazards.length - 1; i >= 0; i--) {
         const h = gameState.hazards[i];
+        h.z -= Math.max(4, gameState.speedMps - h.speedMps) * effDt;
         if (h.z <= EGO_Z_FRONT + 0.35 && h.z >= EGO_Z_REAR - 0.22) {
             const lat = Math.min(Math.abs(h.lane - gameState.egoLaneX), Math.abs(h.lane - gameState.targetLane));
             if (lat < hitThresh) {
@@ -2641,13 +2595,6 @@ function updateGamePhysics(dt, now) {
     const fillMul = diff.pickupScale * lvlScale;
     for (let i = gameState.pickups.length - 1; i >= 0; i--) {
         const p = gameState.pickups[i]; p.z -= gameState.speedMps * effDt; p.spin += dt * 4.5;
-        // Keep pickups from visually overlapping hazards in the same lane
-        for (let j = 0; j < gameState.hazards.length; j++) {
-            const hz = gameState.hazards[j];
-            if (hz.lane === p.lane && Math.abs(hz.z - p.z) < 4.2) {
-                p.z = hz.z + 4.5;
-            }
-        }
         if (p.z <= EGO_Z_FRONT + 0.8 && p.z >= EGO_Z_REAR - 0.35 && Math.abs(p.lane - gameState.egoLaneX) < 0.68) {
             playSfx('pickup');
             if (p.type === 'nitro') { const g = Math.max(15, Math.round(42 * fillMul)); gameState.nitroFuel = Math.min(100, gameState.nitroFuel + g); gameState.score += Math.round(280 * gameState.combo); spawnFloat(`🟨 NITRO +${g}%`, '#fbbf24', -34); }
@@ -2670,7 +2617,7 @@ function triggerGameOver() {
     gameState.running = false; gameState.ep250WarnTimer = 0; gameState.hitFlashTimer = 0; gameState.boosting = false; gameState.braking = false;
     nextGameNoteT = 0; nextMenuNoteT = 0;
     document.getElementById('atmosphereOverlay').classList.remove('hit-flash');
-    syncEpoch250Banners(); syncExternalTracks(); updateEnginePitch(); updateEqVisuals(false);
+    syncEpoch250Banners(); syncExternalTracks(); updateEnginePitch(true); updateEqVisuals(false);
 
     const score = Math.max(0, Math.round(gameState.score)), ep = Math.max(1, Math.round(gameState.epoch)), st = seasonStatusCache;
     const isNewRecord = Boolean(activeAccount && score > 0 && score > (gameState.pbStartBest || 0));
@@ -2702,8 +2649,27 @@ function triggerGameOver() {
 }
 
 // =========================================================================
-// 11. RENDERER (60/120 FPS — SEAMLESS HORIZON BLEND, DE-COLLIDED YOLO LABELS, ZERO-STALL GLOW)
+// 11. RENDERER (60/120 FPS — 1:1 GARAGE COORDINATE SCALE & SPRITE CACHE)
 // =========================================================================
+const cosmicNebulaSprites = {};
+function getCosmicNebulaSprite(hueBucket) {
+    const key = Math.round(hueBucket / 15) * 15;
+    if (cosmicNebulaSprites[key]) return cosmicNebulaSprites[key];
+    const sz = 96;
+    const c = document.createElement('canvas');
+    c.width = sz; c.height = sz;
+    const cCtx = c.getContext('2d');
+    const r = sz * 0.5;
+    const g = cCtx.createRadialGradient(r, r, 0, r, r, r);
+    g.addColorStop(0, `hsla(${key},92%,64%,1)`);
+    g.addColorStop(0.45, `hsla(${(key + 28) % 360},86%,46%,0.48)`);
+    g.addColorStop(1, 'rgba(0,0,0,0)');
+    cCtx.fillStyle = g;
+    cCtx.fillRect(0, 0, sz, sz);
+    cosmicNebulaSprites[key] = c;
+    return c;
+}
+
 function ensureCachedBiomeGradients(W, H, horizonY, theme) {
     const key = `${W}_${H}_${biomeIdx}`;
     if (cachedGradients.key === key) return;
@@ -2716,22 +2682,10 @@ function ensureCachedBiomeGradients(W, H, horizonY, theme) {
     const sunGrad = ctx.createRadialGradient(W * 0.5, horizonY - 16, 6, W * 0.5, horizonY - 16, H * 0.34);
     sunGrad.addColorStop(0, '#ffffff'); sunGrad.addColorStop(0.26, theme.sun); sunGrad.addColorStop(1, 'transparent');
     cachedGradients.sun = sunGrad;
-
-    const mistGrad = ctx.createLinearGradient(0, horizonY - 18, 0, horizonY + 26);
-    mistGrad.addColorStop(0, 'transparent');
-    mistGrad.addColorStop(0.42, colorWithAlpha(theme.skyBot, 0.72));
-    mistGrad.addColorStop(0.48, colorWithAlpha(theme.curb, 0.22));
-    mistGrad.addColorStop(1, 'transparent');
-    cachedGradients.horizonMist = mistGrad;
 }
 
 function renderUniqueDimensionHorizon(W, H, horizonY, theme, now, dynamicWorldColor, cosmicHue) {
     const cx = W * 0.5, hType = theme.horizonType || 'cyber', u = Math.min(W, H), showP = globalSettings.graphics.pillars;
-
-    ctx.save();
-    ctx.beginPath();
-    ctx.rect(0, 0, W, horizonY + 1);
-    ctx.clip();
 
     if (hType === 'cosmic250' || gameState.epoch === 250) {
         const cy = horizonY - 22, bhR = u * 0.115;
@@ -2748,7 +2702,6 @@ function renderUniqueDimensionHorizon(W, H, horizonY, theme, now, dynamicWorldCo
         }
         ctx.fillStyle = '#010006'; ctx.beginPath(); ctx.arc(cx, cy, bhR * 0.88, 0, Math.PI * 2); ctx.fill();
         ctx.strokeStyle = dynamicWorldColor; ctx.lineWidth = 2.8; ctx.beginPath(); ctx.arc(cx, cy, bhR * 0.90, 0, Math.PI * 2); ctx.stroke();
-        ctx.restore();
         return;
     }
 
@@ -2775,7 +2728,9 @@ function renderUniqueDimensionHorizon(W, H, horizonY, theme, now, dynamicWorldCo
         if ((Math.floor(now * 0.009) % 11) === 0) { ctx.strokeStyle = '#a7f3d0'; ctx.lineWidth = 2.2; ctx.beginPath(); ctx.moveTo(cx + W * 0.12, 0); ctx.lineTo(cx + W * 0.09, horizonY * 0.38); ctx.lineTo(cx + W * 0.13, horizonY * 0.52); ctx.lineTo(cx + W * 0.07, horizonY); ctx.stroke(); }
         const spanW = W * 0.26, towerH = H * 0.19, deckY = horizonY - H * 0.045;
         ctx.strokeStyle = 'rgba(16,185,129,0.42)'; ctx.lineWidth = 1.2;
-        for (let x = cx - spanW; x <= cx + spanW; x += 18) { const norm = (x - cx) / spanW, cableY = (horizonY - towerH) + (1 - norm * norm) * (deckY - (horizonY - towerH) - 6); ctx.beginPath(); ctx.moveTo(x, cableY); ctx.lineTo(x, deckY); ctx.stroke(); }
+        ctx.beginPath();
+        for (let x = cx - spanW; x <= cx + spanW; x += 18) { const norm = (x - cx) / spanW, cableY = (horizonY - towerH) + (1 - norm * norm) * (deckY - (horizonY - towerH) - 6); ctx.moveTo(x, cableY); ctx.lineTo(x, deckY); }
+        ctx.stroke();
         ctx.strokeStyle = '#10b981'; ctx.lineWidth = 2.4; ctx.beginPath(); ctx.moveTo(cx - spanW, horizonY - towerH); ctx.quadraticCurveTo(cx, deckY - 6, cx + spanW, horizonY - towerH); ctx.stroke();
         ctx.beginPath(); ctx.moveTo(0, deckY); ctx.lineTo(cx - spanW, horizonY - towerH); ctx.moveTo(cx + spanW, horizonY - towerH); ctx.lineTo(W, deckY); ctx.stroke();
         ctx.fillStyle = '#041214'; ctx.fillRect(0, deckY, W, 4);
@@ -2827,22 +2782,14 @@ function renderUniqueDimensionHorizon(W, H, horizonY, theme, now, dynamicWorldCo
         const cy = horizonY - H * 0.12, r = u * 0.075; ctx.save(); ctx.translate(cx, cy); ctx.rotate(now * 0.0008); ctx.strokeStyle = '#f8fafc'; ctx.lineWidth = 1.8; ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.stroke(); ctx.strokeRect(-r * 0.7, -r * 0.7, r * 1.4, r * 1.4); ctx.restore();
         for (let m = -3; m <= 3; m++) { if (m === 0) continue; const mx = cx + m * (W * 0.105), mh = 34 - Math.abs(m) * 4, fy = horizonY - 18 - Math.sin(now * 0.0022 + m) * 6; ctx.fillStyle = '#0b0f19'; ctx.strokeStyle = '#e2e8f0'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(mx - 8, fy); ctx.lineTo(mx - 8, fy - mh); ctx.lineTo(mx, fy - mh - 8); ctx.lineTo(mx + 8, fy - mh); ctx.lineTo(mx + 8, fy); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.fillStyle = '#38bdf8'; ctx.fillRect(mx - 1.5, fy - mh + 4, 3, mh - 10); }
     }
-
-    ctx.restore();
 }
 
 function renderHighTexturePickup(pk, W, H, roadCurve, now) {
-    const zSafe = Math.max(0.55, pk.z);
-    if (zSafe > 55.0) return;
-    const px = projectX(pk.lane, zSafe, W, H, roadCurve), roadY = projectY(zSafe, 0, H);
+    const zSafe = Math.max(0.55, pk.z), px = projectX(pk.lane, zSafe, W, H, roadCurve), roadY = projectY(zSafe, 0, H);
     const s = getRigidPerspectiveScale(zSafe, W, H, 'pickup'), r = 6.0 * s;
-    const distAlpha = zSafe > 46.0 ? Math.max(0.15, 1 - (zSafe - 46.0) / 9.0) : 1.0;
     const mainCol = pk.type === 'nitro' ? '#fbbf24' : (pk.type === 'emp' ? '#38bdf8' : '#10b981');
-
-    ctx.save();
-    if (distAlpha < 0.99) ctx.globalAlpha = distAlpha;
     if (globalSettings.graphics.legacyModels) {
-        ctx.translate(px, roadY - r * 1.4); ctx.rotate(pk.spin);
+        ctx.save(); ctx.translate(px, roadY - r * 1.4); ctx.rotate(pk.spin);
         ctx.fillStyle = mainCol; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = Math.max(1.1, 1.4 * s);
         ctx.fillRect(-r, -r, r * 2, r * 2); ctx.strokeRect(-r, -r, r * 2, r * 2); ctx.fillStyle = '#ffffff'; ctx.fillRect(-r * 0.35, -r * 0.35, r * 0.7, r * 0.7);
         ctx.restore(); return;
@@ -2851,16 +2798,12 @@ function renderHighTexturePickup(pk, W, H, roadCurve, now) {
     const coreCol = pk.type === 'nitro' ? '#fef08a' : (pk.type === 'emp' ? '#e0f2fe' : '#a7f3d0'), darkCol = pk.type === 'nitro' ? '#78350f' : (pk.type === 'emp' ? '#0c4a6e' : '#064e3b');
     const hiDet = globalSettings.graphics.preset === 'high' || globalSettings.graphics.preset === 'ultra';
     ctx.fillStyle = 'rgba(0,0,0,0.52)'; ctx.beginPath(); ctx.ellipse(px, roadY + 1.2 * s, r * 0.92, r * 0.26, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.translate(px, py);
+    ctx.save(); ctx.translate(px, py);
     if (hiDet) { ctx.save(); ctx.rotate(-pk.spin * 0.65); ctx.strokeStyle = colorWithAlpha(mainCol, 0.53); ctx.lineWidth = Math.max(0.9, 1.05 * s); const ro = r * 1.14; ctx.strokeRect(-ro, -ro, ro * 2, ro * 2); ctx.restore(); }
     ctx.rotate(pk.spin);
-    if (globalSettings.graphics.bloom) {
-        ctx.strokeStyle = colorWithAlpha(mainCol, 0.38);
-        ctx.lineWidth = Math.max(2.2, 3.0 * s);
-        ctx.strokeRect(-r * 1.08, -r * 1.08, r * 2.16, r * 2.16);
-    }
+    if (globalSettings.graphics.bloom && !isMobileHardware && zSafe < 28) { ctx.shadowBlur = 8; ctx.shadowColor = mainCol; }
     ctx.fillStyle = mainCol; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = Math.max(1.1, 1.4 * s);
-    ctx.fillRect(-r, -r, r * 2, r * 2); ctx.strokeRect(-r, -r, r * 2, r * 2);
+    ctx.fillRect(-r, -r, r * 2, r * 2); ctx.shadowBlur = 0; ctx.strokeRect(-r, -r, r * 2, r * 2);
     ctx.fillStyle = darkCol; ctx.fillRect(-r * 0.66, -r * 0.66, r * 1.32, r * 1.32);
     ctx.strokeStyle = coreCol; ctx.lineWidth = Math.max(0.8, 0.95 * s); ctx.strokeRect(-r * 0.66, -r * 0.66, r * 1.32, r * 1.32);
     ctx.fillStyle = '#ffffff'; ctx.fillRect(-r * 0.35, -r * 0.35, r * 0.70, r * 0.70);
@@ -2894,24 +2837,20 @@ function renderLegacyHazardModel(hz, bx, by, s, boxW, boxH, primaryCol) {
     }
 }
 
-function renderHighTextureDistinctHazard(hz, zSafe, W, H, roadCurve, dynamicWorldColor, isCosmic250, cosmicHue, now, labelQueue) {
-    if (zSafe > 55.5) return;
+function renderHighTextureDistinctHazard(hz, zSafe, W, H, roadCurve, dynamicWorldColor, isCosmic250, cosmicHue, now) {
     const bx = projectX(hz.lane, zSafe, W, H, roadCurve), by = projectY(zSafe, 0, H);
     const cid = hz.cls.id, s = getRigidPerspectiveScale(zSafe, W, H, cid);
-    const dims = globalSettings.graphics.legacyModels ? { w: 25, h: 23 } : (REAL_LIFE_HAZARD_DIMS[cid] || { w: 25, h: 21 });
+    const dims = globalSettings.graphics.legacyModels ? { w: 25, h: 23 } : (REAL_LIFE_HAZARD_DIMS[cid] || { w: 24, h: 21 });
     const boxW = dims.w * s, boxH = dims.h * s, x1 = bx - boxW * 0.5, y2 = by, y1 = y2 - boxH;
-    const tierCol = hz.rFinal >= 0.85 ? '#ef4444' : (hz.rFinal >= 0.65 ? '#f97316' : (hz.rFinal >= 0.35 ? '#f59e0b' : dynamicWorldColor));
-    const distAlpha = zSafe > 47.0 ? Math.max(0.15, 1 - (zSafe - 47.0) / 8.5) : 1.0;
-
-    ctx.save();
-    if (distAlpha < 0.99) ctx.globalAlpha = distAlpha;
-
+    const rf = hz.rFinal || 0;
+    const tierCol = rf >= 0.85 ? '#ef4444' : (rf >= 0.65 ? '#f97316' : (rf >= 0.35 ? '#f59e0b' : dynamicWorldColor));
     ctx.fillStyle = 'rgba(0,0,0,0.62)'; ctx.beginPath(); ctx.ellipse(bx, y2 + 1.8 * s, boxW * 0.50, 3.0 * s, 0, 0, Math.PI * 2); ctx.fill();
 
     if (globalSettings.graphics.legacyModels) {
         renderLegacyHazardModel(hz, bx, by, s * 0.84, boxW, boxH, isCosmic250 ? `hsl(${(cosmicHue + cid * 45) % 360},90%,58%)` : hz.cls.color);
     } else {
-        const highDetail = globalSettings.graphics.preset === 'high' || globalSettings.graphics.preset === 'ultra', ms = s * 0.84, pal = hz.palette || {};
+        const highDetail = (globalSettings.graphics.preset === 'high' || globalSettings.graphics.preset === 'ultra') && zSafe < 44;
+        const ms = s * 0.84, pal = hz.palette || {};
         ctx.save(); ctx.translate(bx, y2); ctx.scale(ms, ms);
         if (cid === 0) {
             ctx.fillStyle = '#05070b'; ctx.fillRect(-10.5, -6, 3.2, 6); ctx.fillRect(7.3, -6, 3.2, 6); ctx.fillRect(-1.8, -5, 3.6, 5.5);
@@ -2938,7 +2877,11 @@ function renderHighTextureDistinctHazard(hz, zSafe, W, H, roadCurve, dynamicWorl
                 ctx.fillStyle = pal.cab; ctx.strokeStyle = pal.trim; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.roundRect(-14, -26, 28, 24, 3); ctx.fill(); ctx.stroke();
                 ctx.fillStyle = '#7dd3fc'; ctx.fillRect(-12, -23.5, 11, 7); ctx.fillRect(1, -23.5, 11, 7);
                 ctx.fillStyle = '#0f172a'; ctx.strokeStyle = '#f8fafc'; ctx.lineWidth = 1.3; ctx.beginPath(); ctx.roundRect(-8, -14.5, 16, 9.5, 1.5); ctx.fill(); ctx.stroke();
-                for (let g = -5; g <= 5; g += 2.5) { ctx.beginPath(); ctx.moveTo(g, -14); ctx.lineTo(g, -5.5); ctx.stroke(); }
+                if (zSafe < 44) {
+                    ctx.beginPath();
+                    for (let g = -5; g <= 5; g += 2.5) { ctx.moveTo(g, -14); ctx.lineTo(g, -5.5); }
+                    ctx.stroke();
+                }
                 ctx.fillStyle = '#fef08a'; ctx.fillRect(-13, -11.5, 3.8, 3.2); ctx.fillRect(9.2, -11.5, 3.8, 3.2);
             }
         } else if (cid === 2) {
@@ -2990,115 +2933,22 @@ function renderHighTextureDistinctHazard(hz, zSafe, W, H, roadCurve, dynamicWorl
         } else {
             const isY = hz.variantIdx === 0; ctx.fillStyle = isY ? '#090d16' : '#334155'; ctx.strokeStyle = isY ? '#fde047' : '#cbd5e1'; ctx.lineWidth = 1.5;
             ctx.beginPath(); ctx.moveTo(-15.5, -1.2); ctx.quadraticCurveTo(-14, -9.8, -11, -9.8); ctx.lineTo(11, -9.8); ctx.quadraticCurveTo(14, -9.8, 15.5, -1.2); ctx.closePath(); ctx.fill(); ctx.stroke();
-            ctx.fillStyle = isY ? '#facc15' : '#ffffff'; for (let c = -2; c <= 2; c++) { const sx = c * 5.2; ctx.beginPath(); ctx.moveTo(sx - 1.8, -1.8); ctx.lineTo(sx - 0.2, -9.0); ctx.lineTo(sx + 2.2, -9.0); ctx.lineTo(sx + 0.6, -1.8); ctx.closePath(); ctx.fill(); }
+            ctx.fillStyle = isY ? '#facc15' : '#ffffff';
+            ctx.beginPath();
+            for (let c = -2; c <= 2; c++) { const sx = c * 5.2; ctx.moveTo(sx - 1.8, -1.8); ctx.lineTo(sx - 0.2, -9.0); ctx.lineTo(sx + 2.2, -9.0); ctx.lineTo(sx + 0.6, -1.8); ctx.closePath(); }
+            ctx.fill();
             ctx.fillStyle = '#ef4444'; ctx.fillRect(-13.5, -4.5, 2.5, 1.8); ctx.fillRect(11, -4.5, 2.5, 1.8);
         }
         ctx.restore();
     }
 
-    if (globalSettings.graphics.hudBoxes && zSafe <= 48.0) {
-        const bxPad = 2.5;
-        ctx.strokeStyle = tierCol;
-        ctx.lineWidth = hz.rFinal >= 0.65 ? 1.8 : 1.25;
-        ctx.strokeRect(x1 - bxPad, y1 - bxPad, boxW + bxPad * 2, boxH + bxPad * 2);
-        if (hz.z < 34 && hz.z >= EGO_Z_REAR - 0.1 && labelQueue) {
-            labelQueue.push({
-                hz,
-                bx,
-                boxTopY: y1 - bxPad,
-                boxLeft: x1 - bxPad,
-                boxRight: x1 + boxW + bxPad,
-                boxBotY: y2 + bxPad,
-                tierCol
-            });
-        }
+    if (globalSettings.graphics.hudBoxes) {
+        ctx.strokeStyle = tierCol; ctx.lineWidth = rf >= 0.65 ? 1.8 : 1.2; ctx.strokeRect(x1 - 2, y1 - 2, boxW + 4, boxH + 4);
+        if (hz.z < 34) { const label = `${hz.cls.name} ${hz.z.toFixed(1)}m | DGI ${hz.dgi}`, ew = label.length * 6.0 + 8; ctx.fillStyle = 'rgba(9,11,16,0.88)'; ctx.fillRect(bx - ew * 0.5, y1 - 17, ew, 13); ctx.fillStyle = tierCol; ctx.fillText(label, bx - ew * 0.5 + 4, y1 - 7); }
     }
-    ctx.restore();
 }
 
-// 2D Anti-Collision YOLO Label Renderer — preserves exact "${hz.cls.name} ${hz.z.toFixed(1)}m | DGI ${hz.dgi}" label
-function renderDeCollidedHazardLabels(labelQueue, W, H, horizonY) {
-    if (!labelQueue.length) return;
-    ctx.save();
-    ctx.font = "bold 10px 'JetBrains Mono',monospace";
-    ctx.textAlign = 'left';
-    ctx.textBaseline = 'alphabetic';
-
-    // Sort closest-first so closer hazards get primary label placement right above their box
-    labelQueue.sort((a, b) => a.hz.z - b.hz.z);
-
-    const occupiedRects = [];
-    // Register closer hazard bounding boxes so farther labels don't draw over closer vehicles
-    for (let i = 0; i < labelQueue.length; i++) {
-        const item = labelQueue[i];
-        occupiedRects.push({
-            x1: item.boxLeft - 2,
-            y1: item.boxTopY - 2,
-            x2: item.boxRight + 2,
-            y2: item.boxBotY + 2,
-            isBox: true,
-            ownerIdx: i
-        });
-    }
-
-    const minTopY = Math.max(46, horizonY - 28);
-
-    for (let i = 0; i < labelQueue.length; i++) {
-        const item = labelQueue[i], hz = item.hz;
-        const label = `${hz.cls.name} ${hz.z.toFixed(1)}m | DGI ${hz.dgi}`;
-        const textW = ctx.measureText(label).width;
-        const ew = Math.ceil(textW + 10), eh = 14;
-
-        let lx = Math.round(item.bx - ew * 0.5);
-        lx = Math.max(6, Math.min(W - ew - 6, lx));
-        let ly = Math.round(item.boxTopY - eh - 3);
-
-        // Push upward or nudge sideways if overlapping any already-placed label or a closer vehicle box
-        for (let attempt = 0; attempt < 8; attempt++) {
-            let hit = null;
-            for (let r = 0; r < occupiedRects.length; r++) {
-                const rc = occupiedRects[r];
-                if (rc.isBox && rc.ownerIdx >= i) continue; // Only avoid closer vehicle boxes
-                if (lx < rc.x2 + 3 && lx + ew > rc.x1 - 3 && ly < rc.y2 + 2 && ly + eh > rc.y1 - 2) {
-                    hit = rc;
-                    break;
-                }
-            }
-            if (!hit) break;
-            ly = hit.y1 - eh - 3;
-            if (ly < minTopY) {
-                ly = Math.max(38, minTopY - attempt * 2);
-                break;
-            }
-        }
-
-        occupiedRects.push({ x1: lx, y1: ly, x2: lx + ew, y2: ly + eh, isBox: false, ownerIdx: i });
-
-        // Draw leader tick if label was stacked upward away from its YOLO box
-        const anchorY = item.boxTopY;
-        if (anchorY - (ly + eh) > 5) {
-            const tx = Math.max(lx + 4, Math.min(lx + ew - 4, item.bx));
-            ctx.strokeStyle = colorWithAlpha(item.tierCol, 0.72);
-            ctx.lineWidth = 1;
-            ctx.beginPath();
-            ctx.moveTo(tx, ly + eh);
-            ctx.lineTo(item.bx, anchorY);
-            ctx.stroke();
-        }
-
-        ctx.fillStyle = 'rgba(7, 10, 17, 0.92)';
-        ctx.fillRect(lx, ly, ew, eh);
-        ctx.strokeStyle = colorWithAlpha(item.tierCol, 0.65);
-        ctx.lineWidth = 1;
-        ctx.strokeRect(lx + 0.5, ly + 0.5, ew - 1, eh - 1);
-        ctx.fillStyle = item.tierCol;
-        ctx.fillText(label, lx + 5, ly + 10.5);
-    }
-
-    ctx.restore();
-}
-
-// 1:1 Garage-Normalized Roadster Renderer (Zero-Stall Layered Glow — No Expensive Gaussian shadowBlur Stutter)
+// 1:1 Garage-Normalized Roadster Renderer (Scoped shadowBlur passes for 10x faster GPU rendering with zero visual loss)
 function drawRoadsterVehicle(tCtx, carCenterX, rearY, halfW, carH, hoodLeadX, cust, isBoosting, isBraking, now, allowBloom, rollRad = 0) {
     const u = Math.max(0.4, halfW / 54);
     const L_HW = 54;
@@ -3110,7 +2960,7 @@ function drawRoadsterVehicle(tCtx, carCenterX, rearY, halfW, carH, hoodLeadX, cu
     const borderGlowCol = chroma.primaryGlow, secGlowCol = chroma.secondaryGlow, tertGlowCol = chroma.tertiaryGlow || secGlowCol;
     const primary = cust.bodyPrimary || '#1e293b';
     const boostCol = cust.boostColor || '#fbbf24';
-    const voidHue = Math.floor((now * 0.16) % 360);
+    const voidHue = (now * 0.16) % 360;
 
     const ringPulse = 1.0 + Math.sin(now * (isBoosting ? 0.018 : 0.007)) * (isBoosting ? 0.15 : 0.075);
     const ringR = L_HW * (isBoosting ? 1.64 : 1.38) * ringPulse;
@@ -3131,12 +2981,10 @@ function drawRoadsterVehicle(tCtx, carCenterX, rearY, halfW, carH, hoodLeadX, cu
     tCtx.beginPath(); tCtx.ellipse(0, 3, ugR, Math.max(9, L_HW * (isBoosting ? 0.29 : 0.24)), 0, 0, Math.PI * 2); tCtx.fill();
 
     tCtx.save();
-    if (allowBloom) {
-        tCtx.strokeStyle = ringPrimaryCol; tCtx.globalAlpha = isBoosting ? 0.28 : 0.18; tCtx.lineWidth = isBoosting ? 6.5 : 4.8;
-        tCtx.beginPath(); tCtx.ellipse(0, 3, ringR, ringRY, 0, 0, Math.PI * 2); tCtx.stroke();
-    }
+    if (allowBloom) { tCtx.shadowBlur = (isBoosting ? (isMobileHardware ? 11 : 18) : (isMobileHardware ? 7 : 12)) * u; tCtx.shadowColor = ringPrimaryCol; }
     tCtx.strokeStyle = ringPrimaryCol; tCtx.globalAlpha = isBoosting ? 0.94 : 0.72; tCtx.lineWidth = isBoosting ? 2.8 : 2.0;
     tCtx.beginPath(); tCtx.ellipse(0, 3, ringR, ringRY, 0, 0, Math.PI * 2); tCtx.stroke();
+    tCtx.shadowBlur = 0;
 
     if (isBoosting) {
         tCtx.strokeStyle = chroma.isAllInOne ? tertGlowCol : '#ffffff'; tCtx.globalAlpha = 0.62; tCtx.lineWidth = 1.6;
@@ -3179,7 +3027,7 @@ function drawRoadsterVehicle(tCtx, carCenterX, rearY, halfW, carH, hoodLeadX, cu
     const bodyGrad = tCtx.createLinearGradient(-L_HW * 0.5, roofTopY, L_HW * 0.5, diffuserBotY);
     if (chroma.isAllInOne) { bodyGrad.addColorStop(0, '#0a0f1c'); bodyGrad.addColorStop(0.32, chroma.bodyTint); bodyGrad.addColorStop(0.66, chroma.bodyMidTint); bodyGrad.addColorStop(1, '#070a12'); }
     else { bodyGrad.addColorStop(0, primary); bodyGrad.addColorStop(0.45, chroma.bodyTint); bodyGrad.addColorStop(1, '#080c15'); }
-    tCtx.fillStyle = bodyGrad;
+    tCtx.fillStyle = bodyGrad; tCtx.strokeStyle = borderGlowCol; tCtx.lineWidth = chroma.isAllInOne ? 2.4 : 2.25;
     tCtx.beginPath();
     tCtx.moveTo(-L_HW + 2, diffuserBotY - 3);
     tCtx.quadraticCurveTo(-L_HW - 4, fasciaTopY + 4, -shoulderHalfW, shoulderY);
@@ -3189,14 +3037,9 @@ function drawRoadsterVehicle(tCtx, carCenterX, rearY, halfW, carH, hoodLeadX, cu
     tCtx.quadraticCurveTo(L_HW + 4, fasciaTopY + 4, L_HW - 2, diffuserBotY - 3);
     tCtx.closePath();
     tCtx.fill();
-    if (allowBloom) {
-        tCtx.save();
-        tCtx.strokeStyle = borderGlowCol; tCtx.globalAlpha = 0.28; tCtx.lineWidth = 5.5;
-        tCtx.stroke();
-        tCtx.restore();
-    }
-    tCtx.strokeStyle = borderGlowCol; tCtx.lineWidth = chroma.isAllInOne ? 2.4 : 2.25;
+    if (allowBloom) { tCtx.shadowBlur = (isMobileHardware ? 10 : (skin === 'void_chroma' ? 18 : 15)) * u; tCtx.shadowColor = borderGlowCol; }
     tCtx.stroke();
+    tCtx.shadowBlur = 0;
 
     if (skin === 'void_chroma') {
         tCtx.save(); tCtx.strokeStyle = `hsla(${(voidHue + 180) % 360},100%,70%,0.62)`; tCtx.lineWidth = 1.45;
@@ -3246,14 +3089,12 @@ function drawRoadsterVehicle(tCtx, carCenterX, rearY, halfW, carH, hoodLeadX, cu
 
     const tailCol = isBraking ? '#ff1e42' : chroma.tailColor;
     const bladeW = Math.round(fasciaW * 0.42), bladeY = fasciaTopY + 2;
-    tCtx.beginPath(); tCtx.roundRect(-fasciaW + 3, bladeY, bladeW, 3.5, 2); tCtx.roundRect(fasciaW - bladeW - 3, bladeY, bladeW, 3.5, 2); tCtx.roundRect(-4, bladeY + 0.5, 8, 2.5, 1);
     if (allowBloom) {
-        tCtx.save();
-        tCtx.strokeStyle = tailCol; tCtx.globalAlpha = isBraking ? 0.55 : 0.32; tCtx.lineWidth = isBraking ? 5.0 : 3.2;
-        tCtx.stroke();
-        tCtx.restore();
+        tCtx.fillStyle = colorWithAlpha(tailCol, isBraking ? 0.36 : 0.22);
+        tCtx.beginPath(); tCtx.roundRect(-fasciaW + 1, bladeY - 1.5, bladeW + 4, 6.5, 3); tCtx.roundRect(fasciaW - bladeW - 5, bladeY - 1.5, bladeW + 4, 6.5, 3); tCtx.fill();
     }
-    tCtx.fillStyle = tailCol; tCtx.fill();
+    tCtx.fillStyle = tailCol;
+    tCtx.beginPath(); tCtx.roundRect(-fasciaW + 3, bladeY, bladeW, 3.5, 2); tCtx.roundRect(fasciaW - bladeW - 3, bladeY, bladeW, 3.5, 2); tCtx.roundRect(-4, bladeY + 0.5, 8, 2.5, 1); tCtx.fill();
 
     const diffY = diffuserBotY - 8;
     tCtx.strokeStyle = chroma.isAllInOne ? borderGlowCol : colorWithAlpha(borderGlowCol, 0.53); tCtx.lineWidth = 1.25;
@@ -3269,7 +3110,16 @@ function drawRoadsterVehicle(tCtx, carCenterX, rearY, halfW, carH, hoodLeadX, cu
         tCtx.beginPath(); tCtx.ellipse(leftNozX, diffY + 3.5, 3.5, 1.4, 0, 0, Math.PI * 2); tCtx.ellipse(rightNozX, diffY + 3.5, 3.5, 1.4, 0, 0, Math.PI * 2); tCtx.ellipse(0, diffY + 3.6, 5.0, 1.6, 0, 0, Math.PI * 2); tCtx.fill(); tCtx.restore();
     } else {
         const pulse = Math.sin(now * 0.042);
-        const flameLen = 19 + pulse * 4.2 + Math.sin(now * 0.11) * 3.5;
+        const flameLen = 19 + pulse * 4.2 + Math.sin(now * 0.11) * 3.8;
+
+        if (allowBloom) {
+            const haloCol = chroma.isAllInOne ? borderGlowCol : boostCol;
+            const haloG = tCtx.createRadialGradient(0, diffuserBotY + flameLen * 0.55, 2, 0, diffuserBotY + flameLen * 0.55, flameLen * 1.45);
+            haloG.addColorStop(0, colorWithAlpha(haloCol, 0.38));
+            haloG.addColorStop(1, 'transparent');
+            tCtx.fillStyle = haloG;
+            tCtx.beginPath(); tCtx.ellipse(0, diffuserBotY + flameLen * 0.55, L_HW * 0.75, flameLen * 1.25, 0, 0, Math.PI * 2); tCtx.fill();
+        }
 
         if (skin === 'void_chroma') {
             const c1 = `hsl(${voidHue},100%,60%)`, c2 = `hsl(${(voidHue + 95) % 360},100%,64%)`, c3 = `hsl(${(voidHue + 205) % 360},100%,66%)`, c4 = `hsl(${(voidHue + 300) % 360},100%,72%)`;
@@ -3300,11 +3150,13 @@ function drawRoadsterVehicle(tCtx, carCenterX, rearY, halfW, carH, hoodLeadX, cu
             for (let arc = 0; arc < 2; arc++) { const a0 = now * 0.014 + arc * Math.PI; tCtx.strokeStyle = arc === 0 ? c1 : c2; tCtx.lineWidth = 2.0; tCtx.beginPath(); tCtx.ellipse(0, 0, 10, 4.1, 0, a0, a0 + 2.1); tCtx.stroke(); }
             tCtx.restore();
             tCtx.strokeStyle = '#ffffff'; tCtx.lineWidth = 1.35;
+            tCtx.beginPath();
             for (let w = -1; w <= 1; w += 2) {
-                tCtx.beginPath(); tCtx.moveTo(w * 9, diffuserBotY);
+                tCtx.moveTo(w * 9, diffuserBotY);
                 tCtx.lineTo(w * 13 + Math.sin(now * 0.055 + w * 3) * 6, diffuserBotY + flameLen * 0.48);
-                tCtx.lineTo(w * 5 + Math.cos(now * 0.048 + w * 5) * 7, diffuserBotY + flameLen * 1.08); tCtx.stroke();
+                tCtx.lineTo(w * 5 + Math.cos(now * 0.048 + w * 5) * 7, diffuserBotY + flameLen * 1.08);
             }
+            tCtx.stroke();
             for (let sp = 0; sp < 6; sp++) {
                 const p = (now * 0.0052 + sp * 0.166) % 1, sx = Math.sin(sp * 2.4 + now * 0.01) * (5 + p * 15), sy = diffuserBotY + 3 + p * flameLen * 1.7;
                 tCtx.fillStyle = `hsl(${(voidHue + sp * 60) % 360},100%,76%)`; tCtx.fillRect(sx - 1.5, sy - 1.5, 3 * (1 - p * 0.5), 5 * (1 - p * 0.4));
@@ -3393,7 +3245,7 @@ function renderSceneFrame(now) {
     if (gameState.screenShake > 0 && globalSettings.graphics.shake) ctx.translate((Math.random() - 0.5) * gameState.screenShake, (Math.random() - 0.5) * gameState.screenShake);
 
     ctx.fillStyle = cachedGradients.sky; ctx.fillRect(0, 0, W, H);
-    const cosmicHue = Math.floor((now * 0.08) % 360), dynamicWorldColor = isCosmic250 ? `hsl(${cosmicHue},95%,62%)` : theme.curb;
+    const cosmicHue = (now * 0.08) % 360, dynamicWorldColor = isCosmic250 ? `hsl(${cosmicHue},95%,62%)` : theme.curb;
 
     const starCount = Math.min(gameState.stars.length, Math.floor((isMobileHardware ? 42 : 65) * globalSettings.graphics.particles));
     const streakLen = (globalSettings.graphics.speedLines || isCosmic250 || gameState.boosting) ? 5.8 : 1.5;
@@ -3409,13 +3261,14 @@ function renderSceneFrame(now) {
     const roadCurve = Math.sin(activeDist * 0.012) * 0.65;
     const totalSlices = globalSettings.graphics.roadSlices || (isMobileHardware ? 26 : 36), sliceStep = 55.0 / totalSlices;
 
-    // Batched road slice rendering (1 fill pass + 1 curb stroke pass instead of 70+ individual path flushes)
+    // Batch alternating road polygons and curb strokes for fast single-pass submission
     ctx.fillStyle = theme.roadLight;
     ctx.beginPath();
     for (let i = totalSlices; i >= 1; i--) {
-        const zN = 0.55 + (i - 1) * sliceStep, zF = 0.55 + i * sliceStep;
-        if ((Math.floor((activeDist + zN) / 3.2) & 1) !== 0) continue;
-        const yN = projectY(zN, 0, H), yF = Math.max(horizonY, projectY(zF, 0, H));
+        const zN = 0.55 + (i - 1) * sliceStep;
+        if (((Math.floor((activeDist + zN) / 3.2) & 1) !== 0)) continue;
+        const zF = 0.55 + i * sliceStep;
+        const yN = projectY(zN, 0, H), yF = i === totalSlices ? horizonY : projectY(zF, 0, H);
         const xNL = projectX(-2.6, zN, W, H, roadCurve), xNR = projectX(2.6, zN, W, H, roadCurve);
         const xFL = projectX(-2.6, zF, W, H, roadCurve), xFR = projectX(2.6, zF, W, H, roadCurve);
         ctx.moveTo(xFL, yF); ctx.lineTo(xFR, yF); ctx.lineTo(xNR, yN); ctx.lineTo(xNL, yN); ctx.closePath();
@@ -3426,9 +3279,10 @@ function renderSceneFrame(now) {
     ctx.lineWidth = 2;
     ctx.beginPath();
     for (let i = totalSlices; i >= 1; i--) {
-        const zN = 0.55 + (i - 1) * sliceStep, zF = 0.55 + i * sliceStep;
-        if ((Math.floor((activeDist + zN) / 3.2) & 1) !== 0) continue;
-        const yN = projectY(zN, 0, H), yF = Math.max(horizonY, projectY(zF, 0, H));
+        const zN = 0.55 + (i - 1) * sliceStep;
+        if (((Math.floor((activeDist + zN) / 3.2) & 1) !== 0)) continue;
+        const zF = 0.55 + i * sliceStep;
+        const yN = projectY(zN, 0, H), yF = i === totalSlices ? horizonY : projectY(zF, 0, H);
         const xNL = projectX(-2.6, zN, W, H, roadCurve), xNR = projectX(2.6, zN, W, H, roadCurve);
         const xFL = projectX(-2.6, zF, W, H, roadCurve), xFR = projectX(2.6, zF, W, H, roadCurve);
         ctx.moveTo(xFL, yF); ctx.lineTo(xNL, yN);
@@ -3436,13 +3290,7 @@ function renderSceneFrame(now) {
     }
     ctx.stroke();
 
-    // Soft atmospheric horizon mist blend so Dimension sky and 3D highway mix seamlessly
-    if (cachedGradients.horizonMist) {
-        ctx.fillStyle = cachedGradients.horizonMist;
-        ctx.fillRect(0, horizonY - 18, W, 44);
-    }
-
-    ctx.strokeStyle = colorWithAlpha(dynamicWorldColor, 0.62); ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(0, horizonY); ctx.lineTo(W, horizonY); ctx.stroke();
+    ctx.strokeStyle = colorWithAlpha(dynamicWorldColor, 0.53); ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(0, horizonY); ctx.lineTo(W, horizonY); ctx.stroke();
     if (globalSettings.graphics.reflections) { ctx.fillStyle = colorWithAlpha(dynamicWorldColor, 0.07); ctx.beginPath(); ctx.moveTo(W * 0.46, horizonY); ctx.lineTo(W * 0.54, horizonY); ctx.lineTo(W * 0.64, H); ctx.lineTo(W * 0.36, H); ctx.closePath(); ctx.fill(); }
 
     ctx.strokeStyle = colorWithAlpha(dynamicWorldColor, 0.34); ctx.lineWidth = 1.2; ctx.beginPath();
@@ -3464,20 +3312,18 @@ function renderSceneFrame(now) {
     for (let s = 0; s <= cSteps; s++) { const z = 0.58 + s * cStepM, xR = projectX(gameState.egoLaneX + 0.46, z, W, H, roadCurve), y = projectY(z, 0, H); if (s === 0) ctx.moveTo(xR, y); else ctx.lineTo(xR, y); }
     ctx.stroke();
 
-    const labelQueue = [];
     if (gameState.running) {
         for (let i = gameState.pickups.length - 1; i >= 0; i--) renderHighTexturePickup(gameState.pickups[i], W, H, roadCurve, now);
         gameState.hazards.sort((a, b) => b.z - a.z);
-        for (let i = 0; i < gameState.hazards.length; i++) {
-            renderHighTextureDistinctHazard(gameState.hazards[i], Math.max(0.55, gameState.hazards[i].z), W, H, roadCurve, dynamicWorldColor, isCosmic250, cosmicHue, now, labelQueue);
-        }
+        ctx.font = "bold 10px 'JetBrains Mono',monospace";
+        for (let i = 0; i < gameState.hazards.length; i++) renderHighTextureDistinctHazard(gameState.hazards[i], Math.max(0.55, gameState.hazards[i].z), W, H, roadCurve, dynamicWorldColor, isCosmic250, cosmicHue, now);
     }
 
     for (let i = gameState.empFX.length - 1; i >= 0; i--) {
         const fx = gameState.empFX[i]; fx.life -= dtRender * 1.65;
         if (fx.life <= 0) { gameState.empFX.splice(i, 1); continue; }
         const prog = 1 - fx.life, bx = projectX(fx.lane, fx.z, W, H, roadCurve), by = projectY(fx.z, 0, H) - prog * 18;
-        const s = getRigidPerspectiveScale(fx.z, W, H, fx.cls.id), dims = globalSettings.graphics.legacyModels ? { w: 25, h: 23 } : (REAL_LIFE_HAZARD_DIMS[fx.cls.id] || { w: 25, h: 21 });
+        const s = getRigidPerspectiveScale(fx.z, W, H, fx.cls.id), dims = globalSettings.graphics.legacyModels ? { w: 25, h: 23 } : (REAL_LIFE_HAZARD_DIMS[fx.cls.id] || { w: 24, h: 21 });
         const boxW = dims.w * s * (1 + prog * 0.35), boxH = dims.h * s * (1 - prog * 0.25);
 
         ctx.save(); ctx.globalAlpha = Math.max(0, fx.life * 0.32); ctx.fillStyle = fx.empCol;
@@ -3507,15 +3353,12 @@ function renderSceneFrame(now) {
     drawRoadsterVehicle(ctx, carCenterX, rearY, halfW, carH, hoodLeadPx, cust, isCarBoosting, gameState.running && gameState.braking, now, globalSettings.graphics.bloom, rollTotal);
     ctx.restore();
 
-    // Render all YOLO telemetry labels on a dedicated top pass with 2D anti-overlap de-collision
-    if (labelQueue.length > 0) {
-        renderDeCollidedHazardLabels(labelQueue, W, H, horizonY);
-    }
-
     if (isCarBoosting && globalSettings.graphics.speedLines) {
         ctx.save(); ctx.strokeStyle = chroma.primaryGlow; ctx.globalAlpha = 0.28; ctx.lineWidth = 1.6;
         const lineCnt = isMobileHardware ? 8 : 14;
-        for (let i = 0; i < lineCnt; i++) { const ang = (i / lineCnt) * Math.PI * 2 + (now * 0.0015), rIn = Math.min(W, H) * (0.34 + ((now * 0.003 + i * 0.17) % 0.14)), rOut = Math.max(W, H) * 0.72; ctx.beginPath(); ctx.moveTo(W * 0.5 + Math.cos(ang) * rIn, H * 0.45 + Math.sin(ang) * rIn); ctx.lineTo(W * 0.5 + Math.cos(ang) * rOut, H * 0.45 + Math.sin(ang) * rOut); ctx.stroke(); }
+        ctx.beginPath();
+        for (let i = 0; i < lineCnt; i++) { const ang = (i / lineCnt) * Math.PI * 2 + (now * 0.0015), rIn = Math.min(W, H) * (0.34 + ((now * 0.003 + i * 0.17) % 0.14)), rOut = Math.max(W, H) * 0.72; ctx.moveTo(W * 0.5 + Math.cos(ang) * rIn, H * 0.45 + Math.sin(ang) * rIn); ctx.lineTo(W * 0.5 + Math.cos(ang) * rOut, H * 0.45 + Math.sin(ang) * rOut); }
+        ctx.stroke();
         ctx.restore();
     }
 
@@ -3525,7 +3368,9 @@ function renderSceneFrame(now) {
         const anim = globalSettings.graphics.transitions ? 1 : 0.25;
         ctx.save(); ctx.globalAlpha = fade;
         if (gameState.empFlashAlpha > 0) { ctx.fillStyle = chroma.empFlash; if (!chroma.isAllInOne) ctx.globalAlpha = gameState.empFlashAlpha * 0.22; ctx.fillRect(0, 0, W, H); ctx.globalAlpha = fade; }
+        if (globalSettings.graphics.bloom) { ctx.shadowBlur = 14; ctx.shadowColor = chroma.empPrimary; }
         ctx.strokeStyle = chroma.empPrimary; ctx.lineWidth = 6; ctx.beginPath(); ctx.ellipse(ox, oy, r1, r1 * 0.44, 0, 0, Math.PI * 2); ctx.stroke();
+        ctx.shadowBlur = 0;
         ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2.8; ctx.beginPath(); ctx.ellipse(ox, oy, r1 * 0.72, r1 * 0.32, 0, 0, Math.PI * 2); ctx.stroke();
         ctx.strokeStyle = chroma.empSecondary; ctx.lineWidth = 3.2; ctx.beginPath(); ctx.arc(ox, oy, r1 * 0.85, 0, Math.PI * 2); ctx.stroke();
         const arcCount = isMobileHardware ? 6 : 10; ctx.strokeStyle = '#e0f2fe'; ctx.lineWidth = 1.8; ctx.beginPath();
@@ -3548,9 +3393,10 @@ function renderSceneFrame(now) {
             ctx.save();
             ctx.beginPath(); ctx.rect(0, 0, W, horizonY); ctx.clip();
             ctx.lineCap = 'round';
+            if (globalSettings.graphics.bloom) ctx.globalCompositeOperation = 'lighter';
 
-            // Zero-allocation swirling nebula clouds & filaments
-            const cloudCnt = Math.max(4, Math.round((isMobileHardware ? 5 : 10) * Math.min(1.2, pScale)));
+            // 1. Volumetric swirling nebula clouds using pre-rendered offscreen sprite cache (zero per-frame gradient allocation!)
+            const cloudCnt = Math.max(4, Math.round((isMobileHardware ? 6 : 12) * Math.min(1.25, pScale)));
             for (let c = 0; c < cloudCnt; c++) {
                 const u1 = hash(c * 127.1 + 19.3), u2 = hash(c * 269.5 + 73.7), u3 = hash(c * 419.2 + 41.1);
                 const prog = (now * flowSpd * (0.55 + u3 * 0.45) + (c / cloudCnt) + u1 * 0.18) % 1;
@@ -3560,22 +3406,24 @@ function renderSceneFrame(now) {
                 const lx = Math.cos(ang) * rad, ly = Math.sin(ang) * rad * flatY;
                 const nx = bhX + (lx * cosT - ly * sinT), ny = bhY + (lx * sinT + ly * cosT);
 
-                const nebA = Math.sin(prog * Math.PI) * 0.12;
+                const nebA = Math.sin(prog * Math.PI) * (globalSettings.graphics.bloom ? 0.22 : 0.15);
                 if (nebA <= 0.008) continue;
 
-                const hue = Math.floor((nebHues[c % nebHues.length] + cosmicHue * 0.20) % 360);
-                const cr = Math.max(20, uMin * (0.11 + u3 * 0.11) * (1 - prog * 0.42));
+                const hue = (nebHues[c % nebHues.length] + cosmicHue * 0.20) % 360;
+                const cr = Math.max(24, uMin * (0.14 + u3 * 0.14) * (1 - prog * 0.42));
+                const spr = getCosmicNebulaSprite(hue);
 
                 ctx.save();
                 ctx.translate(nx, ny);
                 ctx.rotate(Math.atan2(bhY - ny, bhX - nx));
-                ctx.scale(1.65 + prog * 1.05, 0.42 - prog * 0.08);
-                ctx.fillStyle = `hsla(${hue},90%,58%,${nebA.toFixed(3)})`;
-                ctx.beginPath(); ctx.arc(0, 0, cr, 0, Math.PI * 2); ctx.fill();
+                ctx.scale(1.65 + prog * 1.05, 0.46 - prog * 0.10);
+                ctx.globalAlpha = nebA;
+                ctx.drawImage(spr, -cr, -cr, cr * 2, cr * 2);
                 ctx.restore();
             }
 
-            const wispCnt = Math.max(4, Math.round((isMobileHardware ? 7 : 14) * pScale));
+            // 2. Curved nebula gas filaments spiraling into the accretion plane
+            const wispCnt = Math.max(4, Math.round((isMobileHardware ? 8 : 16) * pScale));
             const lenMul = globalSettings.graphics.speedLines ? 1.42 : 1.0;
             for (let w = 0; w < wispCnt; w++) {
                 const u1 = hash(w * 151.7 + 91.3), u2 = hash(w * 311.3 + 27.9), u3 = hash(w * 523.1 + 61.7);
@@ -3591,18 +3439,22 @@ function renderSceneFrame(now) {
                     return [bhX + (lx * cosT - ly * sinT), bhY + (lx * sinT + ly * cosT)];
                 };
                 const [x1, y1] = evalPt(prog), [xm, ym] = evalPt(pM), [x0, y0] = evalPt(p0);
-                const wA = Math.sin(prog * Math.PI) * 0.34;
+                const wA = Math.sin(prog * Math.PI) * (globalSettings.graphics.bloom ? 0.38 : 0.28);
                 if (wA <= 0.01 || Math.hypot(x1 - x0, y1 - y0) < 2) continue;
 
-                const hue = Math.floor((nebHues[w % nebHues.length] + cosmicHue * 0.22 + prog * 30) % 360);
-                const cpx = 2 * xm - 0.5 * (x0 + x1), cpy = 2 * ym - 0.5 * (y0 + y1);
-                const lw = (1.5 + u3 * 1.8) * (1 - prog * 0.3);
-                ctx.strokeStyle = `hsla(${hue},94%,68%,${wA.toFixed(3)})`;
-                ctx.lineWidth = lw;
-                ctx.beginPath(); ctx.moveTo(x0, y0); ctx.quadraticCurveTo(cpx, cpy, x1, y1); ctx.stroke();
+                const hue = Math.round(nebHues[w % nebHues.length] + cosmicHue * 0.22 + prog * 30) % 360;
+                const cx = 2 * xm - 0.5 * (x0 + x1), cy = 2 * ym - 0.5 * (y0 + y1);
+                const lw = (1.5 + u3 * 2.0) * (1 - prog * 0.3);
+                if (globalSettings.graphics.bloom && !isMobileHardware) {
+                    ctx.globalAlpha = wA * 0.32; ctx.strokeStyle = `hsl(${hue},92%,62%)`; ctx.lineWidth = lw * 2.6;
+                    ctx.beginPath(); ctx.moveTo(x0, y0); ctx.quadraticCurveTo(cx, cy, x1, y1); ctx.stroke();
+                }
+                ctx.globalAlpha = wA; ctx.strokeStyle = `hsl(${(hue + 24) % 360},100%,76%)`; ctx.lineWidth = lw;
+                ctx.beginPath(); ctx.moveTo(x0, y0); ctx.quadraticCurveTo(cx, cy, x1, y1); ctx.stroke();
             }
 
-            const dustCnt = Math.max(12, Math.round((isMobileHardware ? 28 : 56) * pScale));
+            // 3. Drifting cosmic space dust motes pulled toward the black hole
+            const dustCnt = Math.max(12, Math.round((isMobileHardware ? 32 : 72) * pScale));
             const dustCols = ['#ffffff', '#e0f2fe', '#e9d5ff', '#fbcfe8', '#a5f3fc', '#fde68a'];
             for (let d = 0; d < dustCnt; d++) {
                 const u1 = hash(d * 73.1 + 11.7), u2 = hash(d * 197.3 + 53.9), u3 = hash(d * 389.7 + 89.1);
@@ -3619,11 +3471,25 @@ function renderSceneFrame(now) {
 
                 const dCol = prog > 0.82 ? '#ffffff' : dustCols[d % dustCols.length];
                 const dSz = (0.75 + u3 * 1.35) * (1 - prog * 0.3);
+
+                if (prog > 0.25) {
+                    const lag = (0.012 + Math.pow(prog, 1.7) * 0.036) * lenMul;
+                    const p0 = Math.max(0, prog - lag);
+                    const rad0 = eventR + Math.pow(1 - p0, 1.85) * (maxR * 1.06 - eventR);
+                    const ang0 = baseAng + Math.pow(p0, 1.9) * swirl + now * flowSpd * 0.35;
+                    const lx0 = Math.cos(ang0) * rad0, ly0 = Math.sin(ang0) * rad0 * flatY;
+                    const x0 = bhX + (lx0 * cosT - ly0 * sinT), y0 = bhY + (lx0 * sinT + ly0 * cosT);
+                    ctx.globalAlpha = dA * 0.48;
+                    ctx.strokeStyle = dCol; ctx.lineWidth = Math.max(0.7, dSz * 0.85);
+                    ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
+                }
+
                 ctx.globalAlpha = dA;
                 ctx.fillStyle = dCol;
                 ctx.fillRect(x1 - dSz, y1 - dSz, dSz * 2, dSz * 2);
             }
 
+            ctx.globalCompositeOperation = 'source-over';
             ctx.globalAlpha = 1;
             ctx.fillStyle = '#010006';
             ctx.beginPath(); ctx.arc(bhX, bhY, bhR * 0.88, 0, Math.PI * 2); ctx.fill();
@@ -3632,22 +3498,29 @@ function renderSceneFrame(now) {
             ctx.restore();
         } else {
             const pCnt = Math.floor((isMobileHardware ? 18 : 32) * globalSettings.graphics.particles);
-            for (let r = 0; r < pCnt; r++) {
-                const rxp = (r * 97 + now * (theme.weather === 'matrix' ? 0.06 : 0.42)) % W;
-                const ryp = (r * 61 + now * (theme.weather === 'snow' || theme.weather === 'petals' ? 0.58 : 1.05)) % H;
-                if (theme.weather === 'rain') {
-                    ctx.strokeStyle = 'rgba(125,211,252,0.36)'; ctx.lineWidth = 1.3;
-                    ctx.beginPath(); ctx.moveTo(rxp, ryp); ctx.lineTo(rxp - 6, ryp + 16); ctx.stroke();
-                } else if (theme.weather === 'matrix') {
-                    ctx.fillStyle = 'rgba(34,197,94,0.42)'; ctx.fillRect(rxp, ryp, 2.2, 10);
-                    ctx.fillStyle = '#bbf7d0'; ctx.fillRect(rxp, ryp + 9, 2.2, 2.4);
-                } else if (theme.weather === 'petals') {
-                    const swayX = rxp + Math.sin(now * 0.004 + r) * 14;
-                    ctx.fillStyle = r % 2 === 0 ? 'rgba(244,114,182,0.82)' : 'rgba(251,207,232,0.82)';
-                    ctx.beginPath(); ctx.ellipse(swayX, ryp, 3.6, 1.8, (now * 0.003 + r) % Math.PI, 0, Math.PI * 2); ctx.fill();
-                } else {
-                    ctx.fillStyle = theme.weather === 'snow' ? 'rgba(241,245,249,0.78)' : (theme.weather === 'embers' ? 'rgba(251,146,60,0.80)' : dynamicWorldColor);
-                    ctx.fillRect(rxp, theme.weather === 'embers' ? H - ryp : ryp, 2.8, 2.8);
+            if (theme.weather === 'rain') {
+                ctx.strokeStyle = 'rgba(125,211,252,0.36)'; ctx.lineWidth = 1.3;
+                ctx.beginPath();
+                for (let r = 0; r < pCnt; r++) {
+                    const rxp = (r * 97 + now * 0.42) % W, ryp = (r * 61 + now * 1.05) % H;
+                    ctx.moveTo(rxp, ryp); ctx.lineTo(rxp - 6, ryp + 16);
+                }
+                ctx.stroke();
+            } else {
+                for (let r = 0; r < pCnt; r++) {
+                    const rxp = (r * 97 + now * (theme.weather === 'matrix' ? 0.06 : 0.42)) % W;
+                    const ryp = (r * 61 + now * (theme.weather === 'snow' || theme.weather === 'petals' ? 0.58 : 1.05)) % H;
+                    if (theme.weather === 'matrix') {
+                        ctx.fillStyle = 'rgba(34,197,94,0.42)'; ctx.fillRect(rxp, ryp, 2.2, 10);
+                        ctx.fillStyle = '#bbf7d0'; ctx.fillRect(rxp, ryp + 9, 2.2, 2.4);
+                    } else if (theme.weather === 'petals') {
+                        const swayX = rxp + Math.sin(now * 0.004 + r) * 14;
+                        ctx.fillStyle = r % 2 === 0 ? 'rgba(244,114,182,0.82)' : 'rgba(251,207,232,0.82)';
+                        ctx.beginPath(); ctx.ellipse(swayX, ryp, 3.6, 1.8, (now * 0.003 + r) % Math.PI, 0, Math.PI * 2); ctx.fill();
+                    } else {
+                        ctx.fillStyle = theme.weather === 'snow' ? 'rgba(241,245,249,0.78)' : (theme.weather === 'embers' ? 'rgba(251,146,60,0.80)' : dynamicWorldColor);
+                        ctx.fillRect(rxp, theme.weather === 'embers' ? H - ryp : ryp, 2.8, 2.8);
+                    }
                 }
             }
         }
@@ -3679,8 +3552,10 @@ function renderGaragePreview(now, dtRender, cust) {
     gCtx.fillStyle = '#050810'; gCtx.fillRect(0, 0, W, H);
     const chroma = getSkinChromaPalette(cust.nitroSkin, cust, now), scrollOff = (now * 0.08) % 20;
     gCtx.strokeStyle = chroma.isAllInOne ? chroma.railFill : colorWithAlpha(chroma.railColor, 0.20); gCtx.lineWidth = 1;
-    for (let x = 20; x < W; x += 28) { gCtx.beginPath(); gCtx.moveTo(W * 0.5 + (x - W * 0.5) * 0.30, 22); gCtx.lineTo(x, H); gCtx.stroke(); }
-    for (let y = 28 + scrollOff; y < H; y += 20) { gCtx.beginPath(); gCtx.moveTo(0, y); gCtx.lineTo(W, y); gCtx.stroke(); }
+    gCtx.beginPath();
+    for (let x = 20; x < W; x += 28) { gCtx.moveTo(W * 0.5 + (x - W * 0.5) * 0.30, 22); gCtx.lineTo(x, H); }
+    for (let y = 28 + scrollOff; y < H; y += 20) { gCtx.moveTo(0, y); gCtx.lineTo(W, y); }
+    gCtx.stroke();
 
     gCtx.fillStyle = chroma.railFill; gCtx.beginPath(); gCtx.moveTo(W * 0.5 - 38, 22); gCtx.lineTo(W * 0.5 + 38, 22); gCtx.lineTo(W * 0.5 + 112, H); gCtx.lineTo(W * 0.5 - 112, H); gCtx.closePath(); gCtx.fill();
     gCtx.strokeStyle = chroma.railColor; gCtx.lineWidth = 2; gCtx.beginPath(); gCtx.moveTo(W * 0.5 - 38, 22); gCtx.lineTo(W * 0.5 - 112, H); gCtx.moveTo(W * 0.5 + 38, 22); gCtx.lineTo(W * 0.5 + 112, H); gCtx.stroke();
@@ -3756,7 +3631,8 @@ function renderMiniRadar(now = performance.now()) {
     for (let i = 0; i < gameState.hazards.length; i++) {
         const hz = gameState.hazards[i]; if (hz.z > 55) continue;
         const bx = cx + (hz.lane - gameState.egoLaneX) * 9, by = cy - hz.z * 1.18;
-        if (by > 2 && by < h) { rCtx.fillStyle = hz.rFinal >= 0.85 ? '#ef4444' : (hz.rFinal >= 0.65 ? '#f97316' : (hz.rFinal >= 0.35 ? '#f59e0b' : '#38bdf8')); rCtx.fillRect(bx - 2, by - 2, 4, 4); }
+        const rf = hz.rFinal || 0;
+        if (by > 2 && by < h) { rCtx.fillStyle = rf >= 0.85 ? '#ef4444' : (rf >= 0.65 ? '#f97316' : (rf >= 0.35 ? '#f59e0b' : '#38bdf8')); rCtx.fillRect(bx - 2, by - 2, 4, 4); }
     }
 }
 
@@ -3847,13 +3723,22 @@ async function signInWithUid() {
         if (!norm.isDev && revokedCache[norm.pubId]) {
             fbRootPatch({ [`accounts/${norm.uid}`]: null, [`po/${norm.pubId}`]: null });
             if (lastLoggedOutUid === norm.uid) { lastLoggedOutUid = ''; lastLoggedOutPreview = null; lsRemove(LS_LAST_OUT_UID); }
-            showAuthFeedback('This account was deleted.', false); playSfx('hit'); return;
-        }
+            showAuthFeedback('This account was deleted.', false); playSfx('hit'); return; }
 
         if (!rosterCache[norm.pubId]) {
             const rEntry = buildRosterEntry(norm, seasonStatusCache.seasonNum);
             rosterCache[norm.pubId] = rEntry;
-            fbPlayerAtomicPatch(norm, a => ({ [`accounts/${a.uid}`]: packAccount(a), [`public/roster/${a.pubId}`]: rEntry }));
+            const repairRes = await fbPlayerAtomicPatch(norm, a => ({
+                [`accounts/${a.uid}`]: packAccount(a),
+                [`public/roster/${a.pubId}`]: rEntry
+            }));
+            if (!repairRes.ok) {
+                fbPlayerAtomicPatch(norm, a => ({
+                    [`accounts/${a.uid}`]: packAccount(a),
+                    [`po/${a.pubId}`]: a.uid,
+                    [`public/roster/${a.pubId}`]: rEntry
+                }));
+            }
         }
 
         inp.value = ''; showNewUidBanner = false;
@@ -3990,6 +3875,7 @@ function refreshMenuAccountUI() {
     document.getElementById('profDeleteSection').classList.toggle('hidden', Boolean(acc.isDev));
 }
 
+// Bulletproof Owner Account Self-Deletion
 async function deleteActiveAccountSelf() {
     if (!activeAccount || activeAccount.isDev) return;
     const acc = activeAccount;
@@ -4109,7 +3995,7 @@ function renderLeaderboardList() {
 function openSettingsModal(tab = 'game') {
     if (!activeAccount) { showToast('Sign in or create an account first.', 'err'); return; }
     ensureAudioEngine();
-    if (gameState.running && !gameState.paused) { gameState.paused = true; gameState.boosting = false; gameState.braking = false; nextGameNoteT = 0; nextMenuNoteT = 0; syncExternalTracks(); updateEnginePitch(); updateEqVisuals(false); }
+    if (gameState.running && !gameState.paused) { gameState.paused = true; gameState.boosting = false; gameState.braking = false; nextGameNoteT = 0; nextMenuNoteT = 0; syncExternalTracks(); updateEnginePitch(true); updateEqVisuals(false); }
     setTextCached('settingsModalTitle', gameState.running ? '⏸ PAUSED' : '⚙️ SETTINGS');
     document.getElementById('resumeOrCloseSettingsBtn').innerText = gameState.running ? '▶ Resume' : '← Back';
     document.getElementById('inGameRestartBtn').classList.toggle('hidden', !gameState.running);
@@ -4130,7 +4016,7 @@ function resumeFromSettings() {
         if (isMobileHardware) requestMobileFullscreenSafe();
         if (globalSettings.controls.mobileMode === 'tilt') calibrateTiltSensor(true);
         gameState.paused = false; nextGameNoteT = 0; nextMenuNoteT = 0;
-        syncExternalTracks(); updateEnginePitch(); updateEqVisuals(true);
+        syncExternalTracks(); updateEnginePitch(true); updateEqVisuals(true);
     }
     syncCursorVisibility();
 }
@@ -4186,7 +4072,7 @@ function updateVolumeSetting(ch, val) {
     globalSettings.audio[ch] = n; setTextCached(`volLbl_${ch}`, `${Math.round(n * 100)}%`);
     const s = document.getElementById(`volSld_${ch}`); if (s && String(s.value) !== String(Math.round(n * 100))) s.value = Math.round(n * 100);
     if (masterGain && audioCtx) masterGain.gain.setTargetAtTime(Math.max(0.0001, globalSettings.audio.master), audioCtx.currentTime, 0.03);
-    syncExternalTracks(); updateEnginePitch(); saveGlobalSettings();
+    syncExternalTracks(); updateEnginePitch(true); saveGlobalSettings();
 }
 function syncOstButtonsUI() {
     const canMix = Boolean(activeAccount && activeAccount.isDev);
@@ -4750,14 +4636,14 @@ function startGameSession(startEp = 1) {
     syncBiomeForEpoch(true);
     if (ep === 249) triggerEpoch250Warning();
     else if (ep !== 250) { syncEpoch250Banners(); spawnFloat('⚡ OVERDRIVE ENGAGED', '#00f5d4', -45); }
-    syncExternalTracks(); updateEnginePitch(); updateEqVisuals(true); updateHudDOM(true); renderMiniRadar(); syncCursorVisibility();
+    syncExternalTracks(); updateEnginePitch(true); updateEqVisuals(true); updateHudDOM(true); renderMiniRadar(); syncCursorVisibility();
 }
 
 function returnToMainMenu() {
     gameState.running = false; gameState.paused = false; gameState.ep250WarnTimer = 0; gameState.hitFlashTimer = 0; gameState.boosting = false; gameState.braking = false;
     nextGameNoteT = 0; nextMenuNoteT = 0;
     document.getElementById('atmosphereOverlay').classList.remove('hit-flash');
-    syncEpoch250Banners(); syncExternalTracks(); updateEnginePitch(); updateEqVisuals(false);
+    syncEpoch250Banners(); syncExternalTracks(); updateEnginePitch(true); updateEqVisuals(false);
     ['pauseSettingsModal', 'gameOverModal', 'leaderboardModal', 'inboxModal', 'confirmModal'].forEach(id => { document.getElementById(id).style.display = 'none'; });
     document.getElementById('startModal').style.display = 'flex';
     refreshAllLiveViews(false); syncCursorVisibility();
@@ -4802,14 +4688,8 @@ function resizeGameCanvas() {
         wrap.style.left = '0px'; wrap.style.width = `${winW}px`; wrap.style.height = `${winH}px`;
         wrap.style.transformOrigin = ''; wrap.style.transform = 'none';
     }
-    const baseDpr = Math.min(window.devicePixelRatio || 1, isMobileHardware ? 1.10 : 1.25);
-    let effDpr = Math.max(0.6, Math.min(1.65, baseDpr * (globalSettings.graphics.resScale || 1.0)));
-    // Cap physical software canvas pixels so 1440p/4K/Retina displays never bottleneck 2D fill-rate
-    const maxPixels = isMobileHardware ? 1100000 : 2150000;
-    const totalPixels = (w * effDpr) * (h * effDpr);
-    if (totalPixels > maxPixels) {
-        effDpr *= Math.sqrt(maxPixels / totalPixels);
-    }
+    const baseDpr = Math.min(window.devicePixelRatio || 1, isMobileHardware ? 1.15 : 1.45);
+    const effDpr = Math.max(0.6, Math.min(2.0, baseDpr * (globalSettings.graphics.resScale || 1.0)));
     canvas.width = Math.max(1, Math.floor(w * effDpr)); canvas.height = Math.max(1, Math.floor(h * effDpr));
     ctx.setTransform(effDpr, 0, 0, effDpr, 0, 0);
     gameState.viewW = w; gameState.viewH = h; cachedGradients.key = '';
@@ -5041,6 +4921,11 @@ async function bootEngine() {
     }
 
     if (signedInAcc) {
+        if (!rosterCache[signedInAcc.pubId]) {
+            const rEntry = buildRosterEntry(signedInAcc, seasonStatusCache.seasonNum);
+            rosterCache[signedInAcc.pubId] = rEntry;
+            fbPlayerAtomicPatch(signedInAcc, a => ({ [`accounts/${a.uid}`]: packAccount(a), [`public/roster/${a.pubId}`]: rEntry }));
+        }
         activateAccountSession(signedInAcc);
     } else {
         await loadLastLoggedOutPreview();
@@ -5067,21 +4952,14 @@ setInterval(() => {
     }
 }, 1000);
 
-let lastLoopTs = performance.now(), smoothDt = 0.01667;
+let lastLoopTs = performance.now();
 function mainLoop(now) {
     requestAnimationFrame(mainLoop);
     try {
-        const rawDt = (now - lastLoopTs) / 1000;
+        const dt = Math.min(0.05, Math.max(0.001, (now - lastLoopTs) / 1000));
         lastLoopTs = now;
-        if (rawDt > 0.12 || rawDt <= 0) smoothDt = 0.01667;
-        else smoothDt += (Math.min(0.05, Math.max(0.002, rawDt)) - smoothDt) * 0.35;
-
-        updateGamePhysics(smoothDt, now);
+        updateGamePhysics(dt, now);
         renderSceneFrame(now);
-        if (now - lastMusicTickNow >= 36) {
-            lastMusicTickNow = now;
-            tickMusicScheduler();
-        }
     } catch (err) {
         console.error('Frame error:', err);
     }
