@@ -1,0 +1,624 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>RoadSense: Overdrive — AAA Icon Studio</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; min-height: 100vh; padding: 24px;
+    background: radial-gradient(circle at 50% 20%, #0e1830 0%, #05070b 70%);
+    color: #e2e8f0; font-family: system-ui, -apple-system, sans-serif;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 20px;
+  }
+  h1 { margin: 0; font-size: 20px; letter-spacing: 0.08em; color: #fff; text-align: center; }
+  .sub { margin: -12px 0 0; font-size: 12.5px; color: #94a3b8; text-align: center; }
+  .panel {
+    background: rgba(13, 16, 24, 0.92); border: 1px solid #232836; border-radius: 16px;
+    padding: 18px 22px; display: flex; flex-direction: column; align-items: center; gap: 16px;
+    box-shadow: 0 18px 44px rgba(0, 0, 0, 0.78); max-width: 680px; width: 100%;
+  }
+  .row { display: flex; flex-wrap: wrap; gap: 18px; align-items: flex-end; justify-content: center; }
+  .prev-box { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+  .prev-label { font-size: 11px; color: #94a3b8; font-weight: 600; letter-spacing: 0.04em; }
+  canvas.sq { width: 184px; height: 184px; border-radius: 38px; border: 1px solid rgba(255,255,255,0.14); box-shadow: 0 14px 36px rgba(0,0,0,0.75); }
+  canvas.cir { width: 132px; height: 132px; border-radius: 50%; border: 1px solid rgba(255,255,255,0.14); box-shadow: 0 12px 28px rgba(0,0,0,0.75); }
+  canvas.mini { width: 64px; height: 64px; border-radius: 15px; border: 1px solid rgba(255,255,255,0.16); box-shadow: 0 8px 20px rgba(0,0,0,0.75); }
+  .btn-row { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; }
+  button {
+    padding: 10px 16px; border-radius: 10px; font-weight: 700; font-size: 13px; cursor: pointer;
+    border: 1px solid #2a344a; background: #141a29; color: #e2e8f0; transition: transform 0.08s ease, filter 0.12s ease;
+  }
+  button:hover { filter: brightness(1.14); }
+  button:active { transform: scale(0.97); }
+  button.active { background: #38bdf8; color: #03131c; border-color: #7dd3fc; }
+  button.dl { background: linear-gradient(135deg, #059669, #10b981 55%, #0284c7); color: #02140e; border-color: rgba(255,255,255,0.3); font-weight: 800; }
+  button.dl-sec { background: rgba(56,189,248,0.16); color: #7dd3fc; border-color: rgba(56,189,248,0.45); }
+</style>
+</head>
+<body>
+  <h1>ROADSENSE: OVERDRIVE — ICON STUDIO</h1>
+  <p class="sub">1024×1024 supersampled • Safe for Android circle, iOS rounded square &amp; Desktop</p>
+
+  <div class="panel">
+    <div class="btn-row">
+      <button id="t_overdrive" class="active" onclick="setTheme('overdrive')">⚡ Overdrive Prism</button>
+      <button id="t_void" onclick="setTheme('void')">🌌 Void Singularity</button>
+      <button id="t_solar" onclick="setTheme('solar')">🔥 Solar Crown</button>
+    </div>
+
+    <div class="row">
+      <div class="prev-box">
+        <canvas id="c512" class="sq" width="512" height="512"></canvas>
+        <span class="prev-label">iOS / Desktop (512px)</span>
+      </div>
+      <div class="prev-box">
+        <canvas id="c192" class="cir" width="192" height="192"></canvas>
+        <span class="prev-label">Android Maskable (192px)</span>
+      </div>
+      <div class="prev-box">
+        <canvas id="cMini" class="mini" width="128" height="128"></canvas>
+        <span class="prev-label">Home Screen</span>
+      </div>
+    </div>
+
+    <div class="btn-row">
+      <button class="dl" onclick="downloadBoth()">⬇ Download Both PNGs</button>
+      <button class="dl-sec" onclick="dlCanvas('c192', 'icon-192.png')">⬇ icon-192.png</button>
+      <button class="dl-sec" onclick="dlCanvas('c512', 'icon-512.png')">⬇ icon-512.png</button>
+    </div>
+    <p class="sub" style="margin:0;">Place <b>icon-192.png</b> &amp; <b>icon-512.png</b> next to <b>index.html</b>, then delete this file.</p>
+  </div>
+
+<script>
+const THEMES = {
+  overdrive: {
+    skyTop: '#03050d', skyMid: '#0b1838', skyBot: '#1f0d36',
+    sunTop: '#00f5d4', sunMid: '#38bdf8', sunBot: '#ff007f',
+    leftRim: '#00f5d4', rightRim: '#ff2a85', curb: '#38bdf8',
+    rail: '#00f5d4', flame1: '#fbbf24', flame2: '#00f5d4', flame3: '#ff007f',
+    body1: '#283956', body2: '#10243d', body3: '#070b14',
+    canopy1: '#e0f2fe', canopy2: '#0ea5e9', canopy3: '#09142a'
+  },
+  void: {
+    skyTop: '#02010a', skyMid: '#150834', skyBot: '#2d0a4d',
+    sunTop: '#e0f2fe', sunMid: '#c084fc', sunBot: '#00f5d4',
+    leftRim: '#00f5d4', rightRim: '#c084fc', curb: '#c084fc',
+    rail: '#00f5d4', flame1: '#f472b6', flame2: '#c084fc', flame3: '#00f5d4',
+    body1: '#231645', body2: '#0d263d', body3: '#060712',
+    canopy1: '#f5d0fe', canopy2: '#7c3aed', canopy3: '#0c0820'
+  },
+  solar: {
+    skyTop: '#0b0308', skyMid: '#2b0b18', skyBot: '#4c1608',
+    sunTop: '#fef9c3', sunMid: '#fbbf24', sunBot: '#ef4444',
+    leftRim: '#fbbf24', rightRim: '#f43f5e', curb: '#fb923c',
+    rail: '#fbbf24', flame1: '#fef08a', flame2: '#f97316', flame3: '#ef4444',
+    body1: '#3b2416', body2: '#231018', body3: '#0b060a',
+    canopy1: '#fef3c7', canopy2: '#f59e0b', canopy3: '#1c0a0d'
+  }
+};
+
+const master = document.createElement('canvas');
+master.width = 1024; master.height = 1024;
+const ctx = master.getContext('2d');
+
+function rRect(c, x, y, w, h, r) {
+  const rad = Math.min(r, w * 0.5, h * 0.5);
+  c.beginPath();
+  c.moveTo(x + rad, y);
+  c.arcTo(x + w, y, x + w, y + h, rad);
+  c.arcTo(x + w, y + h, x, y + h, rad);
+  c.arcTo(x, y + h, x, y, rad);
+  c.arcTo(x, y, x + w, y, rad);
+  c.closePath();
+}
+
+function renderIcon(themeKey) {
+  const T = THEMES[themeKey] || THEMES.overdrive;
+  const W = 1024, H = 1024, cx = 512, hy = 466;
+  ctx.clearRect(0, 0, W, H);
+
+  // 1. DEEP VOLUMETRIC SKY + ASPHALT BASE
+  const skyG = ctx.createLinearGradient(0, 0, 0, H);
+  skyG.addColorStop(0, T.skyTop);
+  skyG.addColorStop(0.28, T.skyMid);
+  skyG.addColorStop(0.455, T.skyBot);
+  skyG.addColorStop(0.46, '#070a14');
+  skyG.addColorStop(1, '#04060c');
+  ctx.fillStyle = skyG;
+  ctx.fillRect(0, 0, W, H);
+
+  // Atmospheric dual nebula glows
+  const nebL = ctx.createRadialGradient(240, 270, 20, 240, 270, 420);
+  nebL.addColorStop(0, T.leftRim + '33');
+  nebL.addColorStop(1, 'transparent');
+  ctx.fillStyle = nebL; ctx.fillRect(0, 0, W, hy + 80);
+
+  const nebR = ctx.createRadialGradient(790, 310, 20, 790, 310, 420);
+  nebR.addColorStop(0, T.rightRim + '33');
+  nebR.addColorStop(1, 'transparent');
+  ctx.fillStyle = nebR; ctx.fillRect(0, 0, W, hy + 80);
+
+  // Crisp stars + 4-point sparkles
+  const stars = [
+    [172,154,3.5],[248,112,2.4],[312,186,2.8],[404,128,2.2],[622,120,2.6],[718,176,3.6],
+    [820,148,2.5],[874,234,2.8],[146,246,2.6],[214,296,2.2],[786,282,2.4],[358,256,2.0],
+    [664,244,2.2],[464,162,2.0],[560,152,2.8]
+  ];
+  stars.forEach(([x, y, r], i) => {
+    ctx.fillStyle = i % 3 === 0 ? T.leftRim : (i % 3 === 1 ? '#ffffff' : T.rightRim);
+    ctx.globalAlpha = 0.85;
+    ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+    if (r >= 3.2) {
+      ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2; ctx.globalAlpha = 0.7;
+      ctx.beginPath();
+      ctx.moveTo(x - 12, y); ctx.lineTo(x + 12, y);
+      ctx.moveTo(x, y - 12); ctx.lineTo(x, y + 12);
+      ctx.stroke();
+    }
+  });
+  ctx.globalAlpha = 1;
+
+  // Volumetric cyber searchlights
+  ctx.save();
+  [[-260, -0.34, T.leftRim], [260, 0.34, T.rightRim]].forEach(([ox, tilt, col]) => {
+    const bx = cx + ox;
+    const beamG = ctx.createLinearGradient(bx, hy, bx + Math.sin(tilt) * 480, 0);
+    beamG.addColorStop(0, col + '38');
+    beamG.addColorStop(1, 'transparent');
+    ctx.fillStyle = beamG;
+    ctx.beginPath();
+    ctx.moveTo(bx - 16, hy); ctx.lineTo(bx + 16, hy);
+    ctx.lineTo(bx + Math.sin(tilt) * 480 + 82, 0);
+    ctx.lineTo(bx + Math.sin(tilt) * 480 - 82, 0);
+    ctx.closePath(); ctx.fill();
+  });
+  ctx.restore();
+
+  // 2. GLOWING CYBER-SINGULARITY SUN ORB
+  const sunR = 192;
+  const sunAura = ctx.createRadialGradient(cx, hy - 22, 30, cx, hy - 22, sunR * 2.15);
+  sunAura.addColorStop(0, T.sunTop + '88');
+  sunAura.addColorStop(0.35, T.sunMid + '55');
+  sunAura.addColorStop(0.68, T.sunBot + '24');
+  sunAura.addColorStop(1, 'transparent');
+  ctx.fillStyle = sunAura;
+  ctx.beginPath(); ctx.arc(cx, hy - 22, sunR * 2.15, 0, Math.PI * 2); ctx.fill();
+
+  // Subtle orbital ring behind sun
+  ctx.save();
+  ctx.translate(cx, hy - 28);
+  ctx.rotate(-0.18);
+  ctx.strokeStyle = T.leftRim + '77';
+  ctx.lineWidth = 5;
+  ctx.beginPath(); ctx.ellipse(0, 0, sunR * 1.48, sunR * 0.28, 0, Math.PI * 1.05, Math.PI * 1.95); ctx.stroke();
+  ctx.restore();
+
+  // Main synth sun body with horizon scan-slices
+  ctx.save();
+  ctx.beginPath();
+  ctx.arc(cx, hy + 8, sunR, Math.PI, 0, false);
+  ctx.closePath();
+  ctx.clip();
+  const sunG = ctx.createLinearGradient(cx, hy - sunR, cx, hy + 8);
+  sunG.addColorStop(0, '#ffffff');
+  sunG.addColorStop(0.18, T.sunTop);
+  sunG.addColorStop(0.56, T.sunMid);
+  sunG.addColorStop(1, T.sunBot);
+  ctx.fillStyle = sunG;
+  ctx.fillRect(cx - sunR, hy - sunR, sunR * 2, sunR + 12);
+
+  // Scan-cut stripes
+  ctx.fillStyle = T.skyBot;
+  const cuts = [
+    [hy - 12, 11], [hy - 32, 9], [hy - 51, 7], [hy - 69, 5.5], [hy - 86, 4], [hy - 102, 2.8]
+  ];
+  cuts.forEach(([y, h]) => ctx.fillRect(cx - sunR, y, sunR * 2, h));
+  ctx.restore();
+
+  // Front orbital arc in front of sun
+  ctx.save();
+  ctx.translate(cx, hy - 28);
+  ctx.rotate(-0.18);
+  ctx.strokeStyle = T.rightRim + 'aa';
+  ctx.lineWidth = 6;
+  ctx.shadowBlur = 18; ctx.shadowColor = T.rightRim;
+  ctx.beginPath(); ctx.ellipse(0, 0, sunR * 1.48, sunR * 0.28, 0, 0.08, Math.PI - 0.08); ctx.stroke();
+  ctx.restore();
+
+  // Cyberpunk skyline silhouette
+  const towers = [
+    [32,62,88],[102,54,142],[162,46,108],[214,56,162],[276,42,96],[322,38,68],
+    [664,38,68],[706,44,104],[756,56,166],[818,48,118],[872,58,146],[936,64,92]
+  ];
+  towers.forEach(([x, w, h], idx) => {
+    ctx.fillStyle = '#04060e';
+    ctx.fillRect(x, hy - h, w, h + 4);
+    ctx.strokeStyle = (idx < 6 ? T.leftRim : T.rightRim) + '66';
+    ctx.lineWidth = 2.2;
+    ctx.strokeRect(x, hy - h, w, h + 4);
+    // Tiny lit spire antenna & neon window strip
+    ctx.fillStyle = (idx % 2 === 0 ? T.leftRim : T.rightRim) + 'aa';
+    ctx.fillRect(x + 8, hy - h + 12, w - 16, 4);
+    ctx.fillRect(x + 8, hy - h + 26, (w - 16) * 0.65, 3);
+    if (h > 135) {
+      ctx.strokeStyle = idx < 6 ? T.leftRim : T.rightRim;
+      ctx.beginPath(); ctx.moveTo(x + w * 0.5, hy - h); ctx.lineTo(x + w * 0.5, hy - h - 26); ctx.stroke();
+    }
+  });
+
+  // 3. WET REFLECTIVE PERSPECTIVE HIGHWAY
+  const roadTopW = 54, roadBotW = 470;
+  ctx.fillStyle = '#070b15';
+  ctx.beginPath();
+  ctx.moveTo(cx - roadTopW, hy); ctx.lineTo(cx + roadTopW, hy);
+  ctx.lineTo(cx + roadBotW, H); ctx.lineTo(cx - roadBotW, H);
+  ctx.closePath(); ctx.fill();
+
+  // Perspective speed bands on asphalt
+  ctx.save();
+  ctx.beginPath();
+  ctx.moveTo(cx - roadTopW, hy); ctx.lineTo(cx + roadTopW, hy);
+  ctx.lineTo(cx + roadBotW, H); ctx.lineTo(cx - roadBotW, H);
+  ctx.closePath(); ctx.clip();
+
+  const bandYs = [474, 492, 520, 560, 616, 694, 798, 932];
+  for (let i = 0; i < bandYs.length; i += 2) {
+    ctx.fillStyle = 'rgba(255,255,255,0.035)';
+    ctx.fillRect(0, bandYs[i], W, (bandYs[i + 1] || H) - bandYs[i]);
+  }
+
+  // Wet-asphalt reflection of the glowing sun
+  const wetG = ctx.createLinearGradient(cx, hy, cx, H);
+  wetG.addColorStop(0, T.sunBot + '55');
+  wetG.addColorStop(0.28, T.sunMid + '28');
+  wetG.addColorStop(0.62, T.leftRim + '16');
+  wetG.addColorStop(1, 'transparent');
+  ctx.fillStyle = wetG;
+  ctx.beginPath();
+  ctx.moveTo(cx - 88, hy); ctx.lineTo(cx + 88, hy);
+  ctx.lineTo(cx + 220, H); ctx.lineTo(cx - 220, H);
+  ctx.closePath(); ctx.fill();
+
+  // Outer lane dividers
+  ctx.strokeStyle = T.curb + '44'; ctx.lineWidth = 3.5;
+  [-0.56, 0.56].forEach(f => {
+    ctx.beginPath();
+    ctx.moveTo(cx + roadTopW * f, hy);
+    ctx.lineTo(cx + roadBotW * f, H);
+    ctx.stroke();
+  });
+
+  // Glowing center hero lane guide-rails
+  const laneFill = ctx.createLinearGradient(cx, hy, cx, H);
+  laneFill.addColorStop(0, T.rail + '14');
+  laneFill.addColorStop(0.55, T.rail + '26');
+  laneFill.addColorStop(1, T.rail + '0a');
+  ctx.fillStyle = laneFill;
+  ctx.beginPath();
+  ctx.moveTo(cx - 16, hy); ctx.lineTo(cx + 16, hy);
+  ctx.lineTo(cx + 168, H); ctx.lineTo(cx - 168, H);
+  ctx.closePath(); ctx.fill();
+
+  ctx.strokeStyle = T.rail; ctx.lineWidth = 5;
+  ctx.shadowBlur = 16; ctx.shadowColor = T.rail;
+  ctx.beginPath();
+  ctx.moveTo(cx - 16, hy); ctx.lineTo(cx - 168, H);
+  ctx.moveTo(cx + 16, hy); ctx.lineTo(cx + 168, H);
+  ctx.stroke();
+  ctx.shadowBlur = 0;
+  ctx.restore();
+
+  // Outer highway neon curbs (dual-tone left/right glow!)
+  ctx.save();
+  ctx.lineWidth = 10; ctx.shadowBlur = 24;
+  ctx.strokeStyle = T.leftRim; ctx.shadowColor = T.leftRim;
+  ctx.beginPath(); ctx.moveTo(cx - roadTopW, hy); ctx.lineTo(cx - roadBotW, H); ctx.stroke();
+  ctx.strokeStyle = T.rightRim; ctx.shadowColor = T.rightRim;
+  ctx.beginPath(); ctx.moveTo(cx + roadTopW, hy); ctx.lineTo(cx + roadBotW, H); ctx.stroke();
+  ctx.restore();
+
+  // Glowing horizon light flare beam
+  const horG = ctx.createLinearGradient(0, hy, W, hy);
+  horG.addColorStop(0, 'transparent');
+  horG.addColorStop(0.22, T.leftRim);
+  horG.addColorStop(0.5, '#ffffff');
+  horG.addColorStop(0.78, T.rightRim);
+  horG.addColorStop(1, 'transparent');
+  ctx.save();
+  ctx.strokeStyle = horG; ctx.lineWidth = 6;
+  ctx.shadowBlur = 24; ctx.shadowColor = T.sunMid;
+  ctx.beginPath(); ctx.moveTo(40, hy); ctx.lineTo(W - 40, hy); ctx.stroke();
+  ctx.restore();
+
+  // Hyper-speed diagonal warp streaks around edges
+  ctx.save();
+  for (let i = 0; i < 16; i++) {
+    const side = i % 2 === 0 ? -1 : 1;
+    const ang = (side < 0 ? Math.PI : 0) + side * (0.28 + (i >> 1) * 0.145);
+    const r1 = 275 + (i % 3) * 35, r2 = r1 + 125 + (i % 4) * 30;
+    const g = ctx.createLinearGradient(
+      cx + Math.cos(ang) * r1, hy + Math.sin(ang) * r1,
+      cx + Math.cos(ang) * r2, hy + Math.sin(ang) * r2
+    );
+    const col = side < 0 ? T.leftRim : T.rightRim;
+    g.addColorStop(0, 'transparent'); g.addColorStop(0.5, col + '88'); g.addColorStop(1, 'transparent');
+    ctx.strokeStyle = g; ctx.lineWidth = 3 + (i % 2) * 1.8;
+    ctx.beginPath();
+    ctx.moveTo(cx + Math.cos(ang) * r1, hy + Math.sin(ang) * r1);
+    ctx.lineTo(cx + Math.cos(ang) * r2, hy + Math.sin(ang) * r2);
+    ctx.stroke();
+  }
+  ctx.restore();
+
+  // 4. UNDERGLOW, CONTACT SHADOW & ENERGY HALO RINGS
+  const carY = 708, sc = 4.05;
+
+  // Wet red taillight + plasma reflection pool on road
+  const poolG = ctx.createRadialGradient(cx, carY + 34, 24, cx, carY + 46, 330);
+  poolG.addColorStop(0, T.flame2 + '88');
+  poolG.addColorStop(0.42, '#ff1e4244');
+  poolG.addColorStop(0.72, T.rightRim + '24');
+  poolG.addColorStop(1, 'transparent');
+  ctx.fillStyle = poolG;
+  ctx.beginPath(); ctx.ellipse(cx, carY + 38, 330, 88, 0, 0, Math.PI * 2); ctx.fill();
+
+  // Signature Overdrive Energy Rings under chassis
+  ctx.save();
+  ctx.shadowBlur = 26; ctx.shadowColor = T.leftRim;
+  ctx.strokeStyle = T.leftRim; ctx.lineWidth = 7; ctx.globalAlpha = 0.88;
+  ctx.beginPath(); ctx.ellipse(cx, carY + 12, 298, 62, 0, 0, Math.PI * 2); ctx.stroke();
+  ctx.shadowBlur = 16; ctx.shadowColor = T.rightRim;
+  ctx.strokeStyle = T.rightRim; ctx.lineWidth = 5; ctx.globalAlpha = 0.78;
+  ctx.beginPath(); ctx.ellipse(cx, carY + 12, 250, 48, 0, 0.4, 2.75); ctx.stroke();
+  ctx.beginPath(); ctx.ellipse(cx, carY + 12, 250, 48, 0, Math.PI + 0.4, Math.PI + 2.75); ctx.stroke();
+  ctx.restore();
+
+  // Deep contact shadow
+  ctx.fillStyle = 'rgba(0,0,0,0.86)';
+  ctx.beginPath(); ctx.ellipse(cx, carY + 12, 218, 28, 0, 0, Math.PI * 2); ctx.fill();
+
+  // 5. TRIPLE-NOZZLE MACH PLASMA AFTERBURNERS
+  ctx.save();
+  ctx.translate(cx, carY);
+  ctx.scale(sc, sc);
+
+  // Expanding plasma shock-rings trailing behind car
+  for (let r = 0; r < 3; r++) {
+    const ry = 12 + r * 14, rx = 14 + r * 7;
+    ctx.strokeStyle = r === 0 ? '#ffffff' : (r === 1 ? T.flame1 : T.flame2);
+    ctx.globalAlpha = 0.85 - r * 0.22;
+    ctx.lineWidth = 2.6 - r * 0.5;
+    ctx.beginPath(); ctx.ellipse(0, ry, rx, rx * 0.26, 0, 0, Math.PI * 2); ctx.stroke();
+  }
+  ctx.globalAlpha = 1;
+
+  // Side plasma plumes
+  [-18, 18].forEach(nx => {
+    const sg = ctx.createLinearGradient(nx, -2, nx, 36);
+    sg.addColorStop(0, '#ffffff');
+    sg.addColorStop(0.28, T.flame1);
+    sg.addColorStop(0.68, T.flame2);
+    sg.addColorStop(1, 'transparent');
+    ctx.fillStyle = sg;
+    ctx.beginPath();
+    ctx.moveTo(nx - 6.5, -2);
+    ctx.quadraticCurveTo(nx - 5, 16, nx, 36);
+    ctx.quadraticCurveTo(nx + 5, 16, nx + 6.5, -2);
+    ctx.closePath(); ctx.fill();
+  });
+
+  // Main central afterburner jet
+  ctx.shadowBlur = 24; ctx.shadowColor = T.flame2;
+  const cg = ctx.createLinearGradient(0, -3, 0, 52);
+  cg.addColorStop(0, '#ffffff');
+  cg.addColorStop(0.22, T.flame1);
+  cg.addColorStop(0.58, T.flame2);
+  cg.addColorStop(0.86, T.flame3);
+  cg.addColorStop(1, 'transparent');
+  ctx.fillStyle = cg;
+  ctx.beginPath();
+  ctx.moveTo(-12.5, -3);
+  ctx.quadraticCurveTo(-14, 18, 0, 52);
+  ctx.quadraticCurveTo(14, 18, 12.5, -3);
+  ctx.closePath(); ctx.fill();
+
+  // White-hot inner spear + Mach shock diamonds
+  ctx.shadowBlur = 0;
+  ctx.fillStyle = '#ffffff';
+  ctx.beginPath(); ctx.moveTo(-5.8, -2); ctx.lineTo(0, 34); ctx.lineTo(5.8, -2); ctx.closePath(); ctx.fill();
+
+  [[8, 7.2, '#ffffff'], [18, 5.5, T.flame1], [28, 4.0, T.flame2]].forEach(([dy, dw, col]) => {
+    ctx.fillStyle = col;
+    ctx.beginPath();
+    ctx.moveTo(0, dy - 3.2); ctx.lineTo(dw, dy); ctx.lineTo(0, dy + 4.4); ctx.lineTo(-dw, dy);
+    ctx.closePath(); ctx.fill();
+  });
+
+  // Plasma sparks
+  [[-16,24,1.6],[18,28,1.8],[-10,40,1.4],[12,44,1.5],[-24,16,1.3],[25,18,1.3]].forEach(([sx,sy,sr], i) => {
+    ctx.fillStyle = i % 2 === 0 ? '#ffffff' : T.flame1;
+    ctx.beginPath(); ctx.arc(sx, sy, sr, 0, Math.PI * 2); ctx.fill();
+  });
+
+  // 6. ULTRA-DETAILED ROADSENSE HYPER-ROADSTER
+  // Wide rear slick tires
+  ctx.fillStyle = '#03050a';
+  ctx.strokeStyle = T.leftRim + '88'; ctx.lineWidth = 1.4;
+  rRect(ctx, -56.5, -18, 15.5, 20.5, 3.5); ctx.fill(); ctx.stroke();
+  ctx.strokeStyle = T.rightRim + '88';
+  rRect(ctx, 41, -18, 15.5, 20.5, 3.5); ctx.fill(); ctx.stroke();
+
+  // Sculpted metallic widebody chassis with dual-tone neon edge light
+  const bodyRimG = ctx.createLinearGradient(-56, -24, 56, -24);
+  bodyRimG.addColorStop(0, T.leftRim);
+  bodyRimG.addColorStop(0.5, '#ffffff');
+  bodyRimG.addColorStop(1, T.rightRim);
+
+  const bodyG = ctx.createLinearGradient(-48, -54, 48, 0);
+  bodyG.addColorStop(0, T.body1);
+  bodyG.addColorStop(0.45, T.body2);
+  bodyG.addColorStop(1, T.body3);
+
+  ctx.save();
+  ctx.shadowBlur = 22; ctx.shadowColor = T.leftRim;
+  ctx.fillStyle = bodyG;
+  ctx.strokeStyle = bodyRimG;
+  ctx.lineWidth = 2.6;
+  ctx.beginPath();
+  ctx.moveTo(-53, -3);
+  ctx.quadraticCurveTo(-58, -16, -52, -30);
+  ctx.quadraticCurveTo(-36, -45, -24, -50);
+  ctx.quadraticCurveTo(0, -56, 24, -50);
+  ctx.quadraticCurveTo(36, -45, 52, -30);
+  ctx.quadraticCurveTo(58, -16, 53, -3);
+  ctx.closePath();
+  ctx.fill(); ctx.stroke();
+  ctx.restore();
+
+  // Sculpted metallic shoulder creases
+  ctx.strokeStyle = 'rgba(255,255,255,0.28)'; ctx.lineWidth = 1.3;
+  ctx.beginPath();
+  ctx.moveTo(-48, -28); ctx.quadraticCurveTo(-34, -22, -22, -18);
+  ctx.moveTo(48, -28); ctx.quadraticCurveTo(34, -22, 22, -18);
+  ctx.stroke();
+
+  // Aero side mirrors
+  ctx.fillStyle = T.body1;
+  ctx.strokeStyle = T.leftRim; ctx.lineWidth = 1.25;
+  ctx.beginPath(); ctx.moveTo(-33, -37); ctx.lineTo(-40, -39.5); ctx.lineTo(-37, -34); ctx.closePath(); ctx.fill(); ctx.stroke();
+  ctx.strokeStyle = T.rightRim;
+  ctx.beginPath(); ctx.moveTo(33, -37); ctx.lineTo(40, -39.5); ctx.lineTo(37, -34); ctx.closePath(); ctx.fill(); ctx.stroke();
+
+  // Panoramic reflective cockpit canopy
+  const glassG = ctx.createLinearGradient(0, -50, 0, -25);
+  glassG.addColorStop(0, T.canopy1);
+  glassG.addColorStop(0.42, T.canopy2);
+  glassG.addColorStop(0.82, T.canopy3);
+  glassG.addColorStop(1, '#040710');
+  ctx.fillStyle = glassG;
+  ctx.strokeStyle = bodyRimG; ctx.lineWidth = 1.4;
+  ctx.beginPath();
+  ctx.moveTo(-20.5, -48);
+  ctx.quadraticCurveTo(0, -52.5, 20.5, -48);
+  ctx.lineTo(29.5, -28);
+  ctx.quadraticCurveTo(0, -24.5, -29.5, -28);
+  ctx.closePath();
+  ctx.fill(); ctx.stroke();
+
+  // Specular sky-gleam streak across canopy glass
+  ctx.strokeStyle = 'rgba(255,255,255,0.68)'; ctx.lineWidth = 1.6;
+  ctx.beginPath();
+  ctx.moveTo(-19, -43.5); ctx.quadraticCurveTo(0, -46.5, 19, -43.5);
+  ctx.stroke();
+
+  // Active Aero Rear Wing + Support Struts + Glowing Endplates
+  ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 2.6;
+  ctx.beginPath(); ctx.moveTo(-22, -23); ctx.lineTo(-20, -17); ctx.moveTo(22, -23); ctx.lineTo(20, -17); ctx.stroke();
+
+  ctx.fillStyle = '#070b14';
+  ctx.strokeStyle = bodyRimG; ctx.lineWidth = 1.9;
+  ctx.beginPath();
+  ctx.moveTo(-50, -24.5); ctx.quadraticCurveTo(0, -29.5, 50, -24.5);
+  ctx.lineTo(46.5, -20); ctx.quadraticCurveTo(0, -24.2, -46.5, -20);
+  ctx.closePath(); ctx.fill(); ctx.stroke();
+
+  // Wingtip neon accents
+  ctx.fillStyle = T.leftRim; ctx.fillRect(-50.5, -25, 3, 5.5);
+  ctx.fillStyle = T.rightRim; ctx.fillRect(47.5, -25, 3, 5.5);
+
+  // Recessed dark carbon rear fascia
+  ctx.fillStyle = '#05070f';
+  ctx.strokeStyle = '#1e293b'; ctx.lineWidth = 1.25;
+  rRect(ctx, -47, -18, 94, 15.5, 4); ctx.fill(); ctx.stroke();
+
+  // Blazing crimson-neon LED taillight blades (double pass + hot white core)
+  ctx.save();
+  ctx.shadowBlur = 20; ctx.shadowColor = '#ff1e42';
+  ctx.fillStyle = '#ff1e42';
+  rRect(ctx, -43.5, -15.2, 34, 4.4, 2); ctx.fill();
+  rRect(ctx, 9.5, -15.2, 34, 4.4, 2); ctx.fill();
+  rRect(ctx, -5, -14.8, 10, 3.2, 1.5); ctx.fill();
+  ctx.shadowBlur = 0;
+  ctx.fillStyle = '#ffd6dc';
+  rRect(ctx, -40, -14.1, 27, 1.8, 1); ctx.fill();
+  rRect(ctx, 13, -14.1, 27, 1.8, 1); ctx.fill();
+  ctx.restore();
+
+  // Carbon diffuser fins
+  ctx.strokeStyle = T.leftRim + '88'; ctx.lineWidth = 1.3;
+  ctx.beginPath();
+  [-30, -10, 10, 30].forEach(fx => { ctx.moveTo(fx, -8.5); ctx.lineTo(fx, -2.5); });
+  ctx.stroke();
+
+  // Triple glowing exhaust nozzles
+  ctx.fillStyle = '#0a0f1c';
+  ctx.strokeStyle = T.flame1; ctx.lineWidth = 1.5;
+  rRect(ctx, -24, -7.2, 12, 4.6, 2); ctx.fill(); ctx.stroke();
+  rRect(ctx, 12, -7.2, 12, 4.6, 2); ctx.fill(); ctx.stroke();
+  rRect(ctx, -8.5, -7.4, 17, 5.2, 2); ctx.fill(); ctx.stroke();
+
+  ctx.fillStyle = '#ffffff';
+  rRect(ctx, -21.5, -6, 7, 2.2, 1); ctx.fill();
+  rRect(ctx, 14.5, -6, 7, 2.2, 1); ctx.fill();
+  rRect(ctx, -6, -6.1, 12, 2.6, 1); ctx.fill();
+
+  ctx.restore(); // end car transform
+
+  // 7. CINEMATIC VIGNETTE & TOP SPECULAR SHEEN
+  const vig = ctx.createRadialGradient(cx, 520, 310, cx, 520, 720);
+  vig.addColorStop(0, 'transparent');
+  vig.addColorStop(0.75, 'rgba(3,5,11,0.34)');
+  vig.addColorStop(1, 'rgba(2,4,9,0.72)');
+  ctx.fillStyle = vig;
+  ctx.fillRect(0, 0, W, H);
+
+  // Subtle glossy top-arc sheen
+  const sheen = ctx.createLinearGradient(0, 0, 0, 260);
+  sheen.addColorStop(0, 'rgba(255,255,255,0.09)');
+  sheen.addColorStop(1, 'transparent');
+  ctx.fillStyle = sheen;
+  ctx.beginPath(); ctx.ellipse(cx, 30, 560, 210, 0, 0, Math.PI * 2); ctx.fill();
+
+  // Supersampled crisp downscale to 512, 192 & 128 previews
+  [['c512', 512], ['c192', 192], ['cMini', 128]].forEach(([id, sz]) => {
+    const c = document.getElementById(id), g = c.getContext('2d');
+    g.clearRect(0, 0, sz, sz);
+    g.imageSmoothingEnabled = true;
+    g.imageSmoothingQuality = 'high';
+    g.drawImage(master, 0, 0, sz, sz);
+  });
+}
+
+function setTheme(key) {
+  ['overdrive', 'void', 'solar'].forEach(k => {
+    document.getElementById('t_' + k).classList.toggle('active', k === key);
+  });
+  renderIcon(key);
+}
+
+function dlCanvas(id, filename) {
+  const c = document.getElementById(id);
+  if (c.toBlob) {
+    c.toBlob(blob => {
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.download = filename; a.href = url; a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1500);
+    }, 'image/png');
+  } else {
+    const a = document.createElement('a');
+    a.download = filename; a.href = c.toDataURL('image/png'); a.click();
+  }
+}
+
+function downloadBoth() {
+  dlCanvas('c192', 'icon-192.png');
+  setTimeout(() => dlCanvas('c512', 'icon-512.png'), 300);
+}
+
+renderIcon('overdrive');
+</script>
+</body>
+</html>
