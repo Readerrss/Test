@@ -2417,7 +2417,6 @@ function checkPhantomFlash(prevLane) {
             gameState.combo = Math.min(8.0, +(gameState.combo + 0.5).toFixed(1));
             const bonus = Math.round(250 * gameState.combo);
             gameState.score += bonus; gameState.nitroFuel = Math.min(100, gameState.nitroFuel + 18); gameState.empCharge = Math.min(100, gameState.empCharge + 14);
-            if (globalSettings.graphics.transitions) gameState.slowMoTimer = 0.42;
             playSfx('phantom'); spawnFloat(`⚡ PHANTOM FLASH +${bonus}`, '#00f5d4', -45); break;
         }
     }
@@ -2478,9 +2477,8 @@ function updateGamePhysics(dt, now) {
 
     const activeDiffKey = (gameState.epoch === 250) ? 'void' : globalSettings.difficulty;
     const diff = DIFFICULTY_PRESETS[activeDiffKey] || DIFFICULTY_PRESETS.easy;
-    let timeScale = 1.0;
-    if (gameState.slowMoTimer > 0) { gameState.slowMoTimer = Math.max(0, gameState.slowMoTimer - dt); timeScale = 0.50; }
-    const effDt = dt * timeScale;
+    gameState.slowMoTimer = 0;
+    const effDt = dt;
 
     const distTo250 = (249 * 70) - gameState.distanceM;
     if (!gameState.ep250WarnTriggered && distTo250 > 0 && distTo250 <= gameState.speedMps * 3.1) triggerEpoch250Warning();
