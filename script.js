@@ -504,7 +504,6 @@ let lastLoggedOutPreview = null;
 
 let rtEventSource = null, rtReconnectTimer = null, rtPollTimer = null;
 let isSyncingFirebase = false, lastSeenPulsePid = '';
-const pendingPullState = { queued: false, refreshPrivate: false };
 const seenPulseIds = new Set();
 let knownNotifiedUnreadSigs = new Set();
 let hasInitializedInboxAlerts = false;
@@ -985,7 +984,7 @@ function hydratePublicSnapshot(pubSnap) {
 
     const nextRoster = {};
     if (pub.roster && typeof pub.roster === 'object') {
-        Object.entries(pub.roster).forEach(([, val]) => {
+        Object.entries(pub.roster).forEach(([pKey, val]) => {
             if (val && typeof val === 'object' && val.pubId && !revokedCache[val.pubId]) nextRoster[val.pubId] = val;
         });
     }
@@ -1018,12 +1017,7 @@ function hydratePublicSnapshot(pubSnap) {
 }
 
 async function pullPublicState(refreshPrivateToo = false) {
-    if (isPortalExiting) return false;
-    if (isSyncingFirebase) {
-        pendingPullState.queued = true;
-        pendingPullState.refreshPrivate = pendingPullState.refreshPrivate || Boolean(refreshPrivateToo);
-        return false;
-    }
+    if (isSyncingFirebase || isPortalExiting) return false;
     isSyncingFirebase = true;
     try {
         const reqs = [fbRequest('/public', 'GET', null, 6000)];
@@ -1058,12 +1052,6 @@ async function pullPublicState(refreshPrivateToo = false) {
         return true;
     } finally {
         isSyncingFirebase = false;
-        if (pendingPullState.queued) {
-            const nextPriv = pendingPullState.refreshPrivate;
-            pendingPullState.queued = false;
-            pendingPullState.refreshPrivate = false;
-            pullPublicState(nextPriv);
-        }
     }
 }
 
@@ -1593,10 +1581,7 @@ async function saveAccountCustomizationAtomic(acc) {
     rosterCache[acc.pubId] = rosterEntry;
 
     const ai = lbAllCache.findIndex(e => e.pubId === acc.pubId);
-    // Strict rules.json compliance: alltime/$pubId score & epoch MUST equal roster/$pubId allTimeBest & bestEpoch
-    const updatedAll = (ai >= 0 && rosterEntry.allTimeBest > 0)
-        ? buildLeaderboardEntry(acc, rosterEntry.allTimeBest, rosterEntry.bestEpoch, lbAllCache[ai].ts)
-        : null;
+    const updatedAll = ai >= 0 ? buildLeaderboardEntry(acc, lbAllCache[ai].score, lbAllCache[ai].epoch, lbAllCache[ai].ts) : null;
     if (updatedAll) lbAllCache[ai] = updatedAll;
 
     const seaArr = lbSeasonCache[curS] || [];
@@ -1624,9 +1609,6 @@ async function recordScoreToFirebase(acc, scoreVal, epochVal) {
 
     const allBest = Math.max(acc.stats.allTimeBest || 0, scoreVal);
     const bestEp = Math.max(acc.stats.bestEpoch || 1, epochVal);
-    acc.stats.allTimeBest = allBest;
-    acc.stats.bestEpoch = bestEp;
-
     const allEntry = buildLeaderboardEntry(acc, allBest, bestEp, nowTs);
     const rosterEntry = buildRosterEntry(acc, curS);
 
@@ -1639,9 +1621,6 @@ async function recordScoreToFirebase(acc, scoreVal, epochVal) {
     if (st.phase === 'ACTIVE') {
         sNum = curS;
         const sBest = Math.max((acc.stats.seasonScores && acc.stats.seasonScores[sNum]) || 0, scoreVal);
-        if (!acc.stats.seasonScores) acc.stats.seasonScores = {};
-        acc.stats.seasonScores[sNum] = sBest;
-        rosterEntry.seasonBest = sBest;
         seasonEntry = buildLeaderboardEntry(acc, sBest, bestEp, nowTs);
         const arr = lbSeasonCache[sNum] || [];
         const si = arr.findIndex(e => e.pubId === acc.pubId);
@@ -1709,7 +1688,6 @@ async function recordScoreToFirebase(acc, scoreVal, epochVal) {
 let audioCtx = null, crashNoiseBuf = null, compressorNode = null, masterGain = null, musicBus = null, sfxBus = null;
 let engineOsc1 = null, engineOsc2 = null, engineSub = null, engineTurbo = null, engineFilter = null, engineGain = null, engineTurboGain = null, engineLfo = null, engineLfoGain = null;
 let musicSchedId = null, synthStep = 0, menuStep = 0, nextGameNoteT = 0, nextMenuNoteT = 0;
-let lastEnginePitchUpdateTs = 0;
 const lastSfxTs = {};
 
 const MENU_ARP  = [293.66, 349.23, 440.00, 587.33, 523.25, 440.00, 349.23, 293.66, 261.63, 349.23, 440.00, 523.25, 440.00, 349.23, 329.63, 293.66];
@@ -1793,11 +1771,8 @@ function ensureAudioEngine() {
     } catch (e) { return null; }
 }
 
-function updateEnginePitch(forceImmediate = false) {
+function updateEnginePitch() {
     if (!audioCtx || audioCtx.state !== 'running' || !engineGain) return;
-    const pNow = performance.now();
-    if (!forceImmediate && pNow - lastEnginePitchUpdateTs < 30) return;
-    lastEnginePitchUpdateTs = pNow;
     try {
         const now = audioCtx.currentTime, vol = globalSettings.audio.engine;
         if (!gameState.running || gameState.paused || !isAppAudible() || globalSettings.audio.master <= 0.01 || vol <= 0.01) {
@@ -1980,7 +1955,7 @@ function silenceAllAudio() {
 function resumeAudioForeground() {
     if (!isAppAudible() || !isBootSplashDismissed) return;
     if (hasTrustedGesture) ensureAudioEngine();
-    syncExternalTracks(); updateEnginePitch(true); updateEqVisuals(gameState.running && !gameState.paused);
+    syncExternalTracks(); updateEnginePitch(); updateEqVisuals(gameState.running && !gameState.paused);
 }
 function updateEqVisuals(playing) {
     const on = playing && globalSettings.audio.master > 0.01 && globalSettings.audio.music > 0.01;
@@ -2434,7 +2409,6 @@ function syncBiomeForEpoch(isInit = false) {
     setTextCached('hudBiomeName', BIOME_THEMES[biomeIdx].label);
 }
 
-// Phantom Flash near-miss dodge reward — awards full combo, score, nitro & EMP WITHOUT slowing game speed down
 function checkPhantomFlash(prevLane) {
     for (let i = 0; i < gameState.hazards.length; i++) {
         const h = gameState.hazards[i];
@@ -2443,6 +2417,7 @@ function checkPhantomFlash(prevLane) {
             gameState.combo = Math.min(8.0, +(gameState.combo + 0.5).toFixed(1));
             const bonus = Math.round(250 * gameState.combo);
             gameState.score += bonus; gameState.nitroFuel = Math.min(100, gameState.nitroFuel + 18); gameState.empCharge = Math.min(100, gameState.empCharge + 14);
+            if (globalSettings.graphics.transitions) gameState.slowMoTimer = 0.42;
             playSfx('phantom'); spawnFloat(`⚡ PHANTOM FLASH +${bonus}`, '#00f5d4', -45); break;
         }
     }
@@ -2503,7 +2478,9 @@ function updateGamePhysics(dt, now) {
 
     const activeDiffKey = (gameState.epoch === 250) ? 'void' : globalSettings.difficulty;
     const diff = DIFFICULTY_PRESETS[activeDiffKey] || DIFFICULTY_PRESETS.easy;
-    const effDt = dt;
+    let timeScale = 1.0;
+    if (gameState.slowMoTimer > 0) { gameState.slowMoTimer = Math.max(0, gameState.slowMoTimer - dt); timeScale = 0.50; }
+    const effDt = dt * timeScale;
 
     const distTo250 = (249 * 70) - gameState.distanceM;
     if (!gameState.ep250WarnTriggered && distTo250 > 0 && distTo250 <= gameState.speedMps * 3.1) triggerEpoch250Warning();
@@ -2528,7 +2505,7 @@ function updateGamePhysics(dt, now) {
     if (!gameState.pbBeatNotified && gameState.pbStartBest > 0 && gameState.score > gameState.pbStartBest) {
         gameState.pbBeatNotified = true; playSfx('pickup'); spawnFloat('👑 NEW PERSONAL BEST!', '#fcd34d', -64);
     }
-    updateEnginePitch(false);
+    updateEnginePitch();
 
     const laneDiff = gameState.targetLane - gameState.egoLaneX;
     if (Math.abs(laneDiff) < 0.003) { gameState.egoLaneX = gameState.targetLane; gameState.egoRoll *= Math.exp(-16 * dt); }
@@ -2552,7 +2529,7 @@ function updateGamePhysics(dt, now) {
             const free = LANES.filter(l => !occ.has(l));
             if (free.length >= 2) {
                 const cls = getNextFairHazardClass(), lane = free[Math.floor(Math.random() * free.length)];
-                const hz = { cls, lane, z: 60.0, speedMps: cls.speedMul * baseCruise * 0.52, dgi: +(Math.random() * 0.18 + 0.02).toFixed(2), phase: Math.random() * Math.PI * 2, nearMissed: false, rFinal: 0, ttc: 99 };
+                const hz = { cls, lane, z: 60.0, speedMps: cls.speedMul * baseCruise * 0.52, dgi: +(Math.random() * 0.18 + 0.02).toFixed(2), phase: Math.random() * Math.PI * 2, nearMissed: false };
                 initHazardVariant(hz); gameState.hazards.push(hz);
             }
         }
@@ -2617,7 +2594,7 @@ function triggerGameOver() {
     gameState.running = false; gameState.ep250WarnTimer = 0; gameState.hitFlashTimer = 0; gameState.boosting = false; gameState.braking = false;
     nextGameNoteT = 0; nextMenuNoteT = 0;
     document.getElementById('atmosphereOverlay').classList.remove('hit-flash');
-    syncEpoch250Banners(); syncExternalTracks(); updateEnginePitch(true); updateEqVisuals(false);
+    syncEpoch250Banners(); syncExternalTracks(); updateEnginePitch(); updateEqVisuals(false);
 
     const score = Math.max(0, Math.round(gameState.score)), ep = Math.max(1, Math.round(gameState.epoch)), st = seasonStatusCache;
     const isNewRecord = Boolean(activeAccount && score > 0 && score > (gameState.pbStartBest || 0));
@@ -2649,27 +2626,8 @@ function triggerGameOver() {
 }
 
 // =========================================================================
-// 11. RENDERER (60/120 FPS — 1:1 GARAGE COORDINATE SCALE & SPRITE CACHE)
+// 11. RENDERER (60/120 FPS — 1:1 GARAGE COORDINATE SCALE FOR CAR, NITRO & EMP)
 // =========================================================================
-const cosmicNebulaSprites = {};
-function getCosmicNebulaSprite(hueBucket) {
-    const key = Math.round(hueBucket / 15) * 15;
-    if (cosmicNebulaSprites[key]) return cosmicNebulaSprites[key];
-    const sz = 96;
-    const c = document.createElement('canvas');
-    c.width = sz; c.height = sz;
-    const cCtx = c.getContext('2d');
-    const r = sz * 0.5;
-    const g = cCtx.createRadialGradient(r, r, 0, r, r, r);
-    g.addColorStop(0, `hsla(${key},92%,64%,1)`);
-    g.addColorStop(0.45, `hsla(${(key + 28) % 360},86%,46%,0.48)`);
-    g.addColorStop(1, 'rgba(0,0,0,0)');
-    cCtx.fillStyle = g;
-    cCtx.fillRect(0, 0, sz, sz);
-    cosmicNebulaSprites[key] = c;
-    return c;
-}
-
 function ensureCachedBiomeGradients(W, H, horizonY, theme) {
     const key = `${W}_${H}_${biomeIdx}`;
     if (cachedGradients.key === key) return;
@@ -2728,9 +2686,7 @@ function renderUniqueDimensionHorizon(W, H, horizonY, theme, now, dynamicWorldCo
         if ((Math.floor(now * 0.009) % 11) === 0) { ctx.strokeStyle = '#a7f3d0'; ctx.lineWidth = 2.2; ctx.beginPath(); ctx.moveTo(cx + W * 0.12, 0); ctx.lineTo(cx + W * 0.09, horizonY * 0.38); ctx.lineTo(cx + W * 0.13, horizonY * 0.52); ctx.lineTo(cx + W * 0.07, horizonY); ctx.stroke(); }
         const spanW = W * 0.26, towerH = H * 0.19, deckY = horizonY - H * 0.045;
         ctx.strokeStyle = 'rgba(16,185,129,0.42)'; ctx.lineWidth = 1.2;
-        ctx.beginPath();
-        for (let x = cx - spanW; x <= cx + spanW; x += 18) { const norm = (x - cx) / spanW, cableY = (horizonY - towerH) + (1 - norm * norm) * (deckY - (horizonY - towerH) - 6); ctx.moveTo(x, cableY); ctx.lineTo(x, deckY); }
-        ctx.stroke();
+        for (let x = cx - spanW; x <= cx + spanW; x += 18) { const norm = (x - cx) / spanW, cableY = (horizonY - towerH) + (1 - norm * norm) * (deckY - (horizonY - towerH) - 6); ctx.beginPath(); ctx.moveTo(x, cableY); ctx.lineTo(x, deckY); ctx.stroke(); }
         ctx.strokeStyle = '#10b981'; ctx.lineWidth = 2.4; ctx.beginPath(); ctx.moveTo(cx - spanW, horizonY - towerH); ctx.quadraticCurveTo(cx, deckY - 6, cx + spanW, horizonY - towerH); ctx.stroke();
         ctx.beginPath(); ctx.moveTo(0, deckY); ctx.lineTo(cx - spanW, horizonY - towerH); ctx.moveTo(cx + spanW, horizonY - towerH); ctx.lineTo(W, deckY); ctx.stroke();
         ctx.fillStyle = '#041214'; ctx.fillRect(0, deckY, W, 4);
@@ -2801,9 +2757,9 @@ function renderHighTexturePickup(pk, W, H, roadCurve, now) {
     ctx.save(); ctx.translate(px, py);
     if (hiDet) { ctx.save(); ctx.rotate(-pk.spin * 0.65); ctx.strokeStyle = colorWithAlpha(mainCol, 0.53); ctx.lineWidth = Math.max(0.9, 1.05 * s); const ro = r * 1.14; ctx.strokeRect(-ro, -ro, ro * 2, ro * 2); ctx.restore(); }
     ctx.rotate(pk.spin);
-    if (globalSettings.graphics.bloom && !isMobileHardware && zSafe < 28) { ctx.shadowBlur = 8; ctx.shadowColor = mainCol; }
+    if (globalSettings.graphics.bloom && !isMobileHardware) { ctx.shadowBlur = 10; ctx.shadowColor = mainCol; }
     ctx.fillStyle = mainCol; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = Math.max(1.1, 1.4 * s);
-    ctx.fillRect(-r, -r, r * 2, r * 2); ctx.shadowBlur = 0; ctx.strokeRect(-r, -r, r * 2, r * 2);
+    ctx.fillRect(-r, -r, r * 2, r * 2); ctx.strokeRect(-r, -r, r * 2, r * 2); ctx.shadowBlur = 0;
     ctx.fillStyle = darkCol; ctx.fillRect(-r * 0.66, -r * 0.66, r * 1.32, r * 1.32);
     ctx.strokeStyle = coreCol; ctx.lineWidth = Math.max(0.8, 0.95 * s); ctx.strokeRect(-r * 0.66, -r * 0.66, r * 1.32, r * 1.32);
     ctx.fillStyle = '#ffffff'; ctx.fillRect(-r * 0.35, -r * 0.35, r * 0.70, r * 0.70);
@@ -2842,15 +2798,13 @@ function renderHighTextureDistinctHazard(hz, zSafe, W, H, roadCurve, dynamicWorl
     const cid = hz.cls.id, s = getRigidPerspectiveScale(zSafe, W, H, cid);
     const dims = globalSettings.graphics.legacyModels ? { w: 25, h: 23 } : (REAL_LIFE_HAZARD_DIMS[cid] || { w: 24, h: 21 });
     const boxW = dims.w * s, boxH = dims.h * s, x1 = bx - boxW * 0.5, y2 = by, y1 = y2 - boxH;
-    const rf = hz.rFinal || 0;
-    const tierCol = rf >= 0.85 ? '#ef4444' : (rf >= 0.65 ? '#f97316' : (rf >= 0.35 ? '#f59e0b' : dynamicWorldColor));
+    const tierCol = hz.rFinal >= 0.85 ? '#ef4444' : (hz.rFinal >= 0.65 ? '#f97316' : (hz.rFinal >= 0.35 ? '#f59e0b' : dynamicWorldColor));
     ctx.fillStyle = 'rgba(0,0,0,0.62)'; ctx.beginPath(); ctx.ellipse(bx, y2 + 1.8 * s, boxW * 0.50, 3.0 * s, 0, 0, Math.PI * 2); ctx.fill();
 
     if (globalSettings.graphics.legacyModels) {
         renderLegacyHazardModel(hz, bx, by, s * 0.84, boxW, boxH, isCosmic250 ? `hsl(${(cosmicHue + cid * 45) % 360},90%,58%)` : hz.cls.color);
     } else {
-        const highDetail = (globalSettings.graphics.preset === 'high' || globalSettings.graphics.preset === 'ultra') && zSafe < 44;
-        const ms = s * 0.84, pal = hz.palette || {};
+        const highDetail = globalSettings.graphics.preset === 'high' || globalSettings.graphics.preset === 'ultra', ms = s * 0.84, pal = hz.palette || {};
         ctx.save(); ctx.translate(bx, y2); ctx.scale(ms, ms);
         if (cid === 0) {
             ctx.fillStyle = '#05070b'; ctx.fillRect(-10.5, -6, 3.2, 6); ctx.fillRect(7.3, -6, 3.2, 6); ctx.fillRect(-1.8, -5, 3.6, 5.5);
@@ -2877,11 +2831,7 @@ function renderHighTextureDistinctHazard(hz, zSafe, W, H, roadCurve, dynamicWorl
                 ctx.fillStyle = pal.cab; ctx.strokeStyle = pal.trim; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.roundRect(-14, -26, 28, 24, 3); ctx.fill(); ctx.stroke();
                 ctx.fillStyle = '#7dd3fc'; ctx.fillRect(-12, -23.5, 11, 7); ctx.fillRect(1, -23.5, 11, 7);
                 ctx.fillStyle = '#0f172a'; ctx.strokeStyle = '#f8fafc'; ctx.lineWidth = 1.3; ctx.beginPath(); ctx.roundRect(-8, -14.5, 16, 9.5, 1.5); ctx.fill(); ctx.stroke();
-                if (zSafe < 44) {
-                    ctx.beginPath();
-                    for (let g = -5; g <= 5; g += 2.5) { ctx.moveTo(g, -14); ctx.lineTo(g, -5.5); }
-                    ctx.stroke();
-                }
+                for (let g = -5; g <= 5; g += 2.5) { ctx.beginPath(); ctx.moveTo(g, -14); ctx.lineTo(g, -5.5); ctx.stroke(); }
                 ctx.fillStyle = '#fef08a'; ctx.fillRect(-13, -11.5, 3.8, 3.2); ctx.fillRect(9.2, -11.5, 3.8, 3.2);
             }
         } else if (cid === 2) {
@@ -2933,22 +2883,21 @@ function renderHighTextureDistinctHazard(hz, zSafe, W, H, roadCurve, dynamicWorl
         } else {
             const isY = hz.variantIdx === 0; ctx.fillStyle = isY ? '#090d16' : '#334155'; ctx.strokeStyle = isY ? '#fde047' : '#cbd5e1'; ctx.lineWidth = 1.5;
             ctx.beginPath(); ctx.moveTo(-15.5, -1.2); ctx.quadraticCurveTo(-14, -9.8, -11, -9.8); ctx.lineTo(11, -9.8); ctx.quadraticCurveTo(14, -9.8, 15.5, -1.2); ctx.closePath(); ctx.fill(); ctx.stroke();
-            ctx.fillStyle = isY ? '#facc15' : '#ffffff';
-            ctx.beginPath();
-            for (let c = -2; c <= 2; c++) { const sx = c * 5.2; ctx.moveTo(sx - 1.8, -1.8); ctx.lineTo(sx - 0.2, -9.0); ctx.lineTo(sx + 2.2, -9.0); ctx.lineTo(sx + 0.6, -1.8); ctx.closePath(); }
-            ctx.fill();
+            ctx.fillStyle = isY ? '#facc15' : '#ffffff'; for (let c = -2; c <= 2; c++) { const sx = c * 5.2; ctx.beginPath(); ctx.moveTo(sx - 1.8, -1.8); ctx.lineTo(sx - 0.2, -9.0); ctx.lineTo(sx + 2.2, -9.0); ctx.lineTo(sx + 0.6, -1.8); ctx.closePath(); ctx.fill(); }
             ctx.fillStyle = '#ef4444'; ctx.fillRect(-13.5, -4.5, 2.5, 1.8); ctx.fillRect(11, -4.5, 2.5, 1.8);
         }
         ctx.restore();
     }
 
     if (globalSettings.graphics.hudBoxes) {
-        ctx.strokeStyle = tierCol; ctx.lineWidth = rf >= 0.65 ? 1.8 : 1.2; ctx.strokeRect(x1 - 2, y1 - 2, boxW + 4, boxH + 4);
+        ctx.strokeStyle = tierCol; ctx.lineWidth = hz.rFinal >= 0.65 ? 1.8 : 1.2; ctx.strokeRect(x1 - 2, y1 - 2, boxW + 4, boxH + 4);
         if (hz.z < 34) { const label = `${hz.cls.name} ${hz.z.toFixed(1)}m | DGI ${hz.dgi}`, ew = label.length * 6.0 + 8; ctx.fillStyle = 'rgba(9,11,16,0.88)'; ctx.fillRect(bx - ew * 0.5, y1 - 17, ew, 13); ctx.fillStyle = tierCol; ctx.fillText(label, bx - ew * 0.5 + 4, y1 - 7); }
     }
 }
 
-// 1:1 Garage-Normalized Roadster Renderer (Scoped shadowBlur passes for 10x faster GPU rendering with zero visual loss)
+// 1:1 Garage-Normalized Roadster Renderer (Canonical 54x52 Garage Units scaled by u = halfW / 54)
+// - Flames & Nitro vibration ONLY appear when isBoosting === true (Garage Nitro: ON or In-Game Nitro used!)
+// - When isBoosting === false, NO flames and NO Nitro vibration (clean idle nozzle cores!)
 function drawRoadsterVehicle(tCtx, carCenterX, rearY, halfW, carH, hoodLeadX, cust, isBoosting, isBraking, now, allowBloom, rollRad = 0) {
     const u = Math.max(0.4, halfW / 54);
     const L_HW = 54;
@@ -2981,10 +2930,9 @@ function drawRoadsterVehicle(tCtx, carCenterX, rearY, halfW, carH, hoodLeadX, cu
     tCtx.beginPath(); tCtx.ellipse(0, 3, ugR, Math.max(9, L_HW * (isBoosting ? 0.29 : 0.24)), 0, 0, Math.PI * 2); tCtx.fill();
 
     tCtx.save();
-    if (allowBloom) { tCtx.shadowBlur = (isBoosting ? (isMobileHardware ? 11 : 18) : (isMobileHardware ? 7 : 12)) * u; tCtx.shadowColor = ringPrimaryCol; }
+    if (allowBloom) { tCtx.shadowBlur = (isBoosting ? (isMobileHardware ? 14 : 22) : (isMobileHardware ? 8 : 13)) * u; tCtx.shadowColor = ringPrimaryCol; }
     tCtx.strokeStyle = ringPrimaryCol; tCtx.globalAlpha = isBoosting ? 0.94 : 0.72; tCtx.lineWidth = isBoosting ? 2.8 : 2.0;
     tCtx.beginPath(); tCtx.ellipse(0, 3, ringR, ringRY, 0, 0, Math.PI * 2); tCtx.stroke();
-    tCtx.shadowBlur = 0;
 
     if (isBoosting) {
         tCtx.strokeStyle = chroma.isAllInOne ? tertGlowCol : '#ffffff'; tCtx.globalAlpha = 0.62; tCtx.lineWidth = 1.6;
@@ -2992,6 +2940,7 @@ function drawRoadsterVehicle(tCtx, carCenterX, rearY, halfW, carH, hoodLeadX, cu
     }
 
     const arcSpeed = isBoosting ? 0.015 : 0.0065, arcStart1 = now * arcSpeed, arcStart2 = -now * (arcSpeed * 0.85) + Math.PI;
+    tCtx.shadowBlur = 0;
     tCtx.strokeStyle = chroma.isAllInOne ? secGlowCol : '#ffffff'; tCtx.globalAlpha = isBoosting ? 0.88 : 0.64; tCtx.lineWidth = isBoosting ? 2.1 : 1.5;
     tCtx.beginPath(); tCtx.ellipse(0, 3, ringR * 0.85, ringRY * 0.85, 0, arcStart1, arcStart1 + 2.05); tCtx.stroke();
 
@@ -3024,6 +2973,8 @@ function drawRoadsterVehicle(tCtx, carCenterX, rearY, halfW, carH, hoodLeadX, cu
     tCtx.fillStyle = '#04060a'; tCtx.strokeStyle = chroma.isAllInOne ? borderGlowCol : colorWithAlpha(borderGlowCol, 0.53); tCtx.lineWidth = 1.3;
     tCtx.beginPath(); tCtx.roundRect(-L_HW - 2, diffuserBotY - tireH + 3, tireW, tireH, 3); tCtx.roundRect(L_HW - tireW + 2, diffuserBotY - tireH + 3, tireW, tireH, 3); tCtx.fill(); tCtx.stroke();
 
+    if (allowBloom) { tCtx.shadowBlur = (isMobileHardware ? 13 : (skin === 'void_chroma' ? 22 : 18)) * u; tCtx.shadowColor = borderGlowCol; }
+
     const bodyGrad = tCtx.createLinearGradient(-L_HW * 0.5, roofTopY, L_HW * 0.5, diffuserBotY);
     if (chroma.isAllInOne) { bodyGrad.addColorStop(0, '#0a0f1c'); bodyGrad.addColorStop(0.32, chroma.bodyTint); bodyGrad.addColorStop(0.66, chroma.bodyMidTint); bodyGrad.addColorStop(1, '#070a12'); }
     else { bodyGrad.addColorStop(0, primary); bodyGrad.addColorStop(0.45, chroma.bodyTint); bodyGrad.addColorStop(1, '#080c15'); }
@@ -3035,11 +2986,7 @@ function drawRoadsterVehicle(tCtx, carCenterX, rearY, halfW, carH, hoodLeadX, cu
     tCtx.quadraticCurveTo(lHoodX, roofTopY - 3, lHoodX + hoodHalfW, roofTopY + 3);
     tCtx.quadraticCurveTo(lHoodX * 0.5 + roofHalfW * 1.12, roofTopY + Math.round(L_CH * 0.18), shoulderHalfW, shoulderY);
     tCtx.quadraticCurveTo(L_HW + 4, fasciaTopY + 4, L_HW - 2, diffuserBotY - 3);
-    tCtx.closePath();
-    tCtx.fill();
-    if (allowBloom) { tCtx.shadowBlur = (isMobileHardware ? 10 : (skin === 'void_chroma' ? 18 : 15)) * u; tCtx.shadowColor = borderGlowCol; }
-    tCtx.stroke();
-    tCtx.shadowBlur = 0;
+    tCtx.closePath(); tCtx.fill(); tCtx.stroke(); tCtx.shadowBlur = 0;
 
     if (skin === 'void_chroma') {
         tCtx.save(); tCtx.strokeStyle = `hsla(${(voidHue + 180) % 360},100%,70%,0.62)`; tCtx.lineWidth = 1.45;
@@ -3088,13 +3035,10 @@ function drawRoadsterVehicle(tCtx, carCenterX, rearY, halfW, carH, hoodLeadX, cu
     tCtx.beginPath(); tCtx.roundRect(-fasciaW, fasciaTopY, fasciaW * 2, fasciaH, 4); tCtx.fill(); tCtx.stroke();
 
     const tailCol = isBraking ? '#ff1e42' : chroma.tailColor;
-    const bladeW = Math.round(fasciaW * 0.42), bladeY = fasciaTopY + 2;
-    if (allowBloom) {
-        tCtx.fillStyle = colorWithAlpha(tailCol, isBraking ? 0.36 : 0.22);
-        tCtx.beginPath(); tCtx.roundRect(-fasciaW + 1, bladeY - 1.5, bladeW + 4, 6.5, 3); tCtx.roundRect(fasciaW - bladeW - 5, bladeY - 1.5, bladeW + 4, 6.5, 3); tCtx.fill();
-    }
+    if (allowBloom) { tCtx.shadowBlur = (isBraking ? 20 : 12) * u; tCtx.shadowColor = tailCol; }
     tCtx.fillStyle = tailCol;
-    tCtx.beginPath(); tCtx.roundRect(-fasciaW + 3, bladeY, bladeW, 3.5, 2); tCtx.roundRect(fasciaW - bladeW - 3, bladeY, bladeW, 3.5, 2); tCtx.roundRect(-4, bladeY + 0.5, 8, 2.5, 1); tCtx.fill();
+    const bladeW = Math.round(fasciaW * 0.42), bladeY = fasciaTopY + 2;
+    tCtx.beginPath(); tCtx.roundRect(-fasciaW + 3, bladeY, bladeW, 3.5, 2); tCtx.roundRect(fasciaW - bladeW - 3, bladeY, bladeW, 3.5, 2); tCtx.roundRect(-4, bladeY + 0.5, 8, 2.5, 1); tCtx.fill(); tCtx.shadowBlur = 0;
 
     const diffY = diffuserBotY - 8;
     tCtx.strokeStyle = chroma.isAllInOne ? borderGlowCol : colorWithAlpha(borderGlowCol, 0.53); tCtx.lineWidth = 1.25;
@@ -3105,21 +3049,14 @@ function drawRoadsterVehicle(tCtx, carCenterX, rearY, halfW, carH, hoodLeadX, cu
     tCtx.beginPath(); tCtx.roundRect(leftNozX - 6, diffY + 1, 12, 4.5, 2); tCtx.roundRect(rightNozX - 6, diffY + 1, 12, 4.5, 2); tCtx.roundRect(-8, diffY + 1, 16, 5, 2); tCtx.fill(); tCtx.stroke();
 
     if (!isBoosting) {
+        // NO FLAMES & NO NITRO ANIMATION WHEN NITRO IS OFF (In-Game or Garage Nitro: OFF)
         const idlePulse = 0.65 + Math.sin(now * 0.03) * 0.25;
         tCtx.save(); tCtx.globalAlpha = idlePulse; tCtx.fillStyle = ringPrimaryCol;
         tCtx.beginPath(); tCtx.ellipse(leftNozX, diffY + 3.5, 3.5, 1.4, 0, 0, Math.PI * 2); tCtx.ellipse(rightNozX, diffY + 3.5, 3.5, 1.4, 0, 0, Math.PI * 2); tCtx.ellipse(0, diffY + 3.6, 5.0, 1.6, 0, 0, Math.PI * 2); tCtx.fill(); tCtx.restore();
     } else {
+        // FULL BIG GARAGE-PROPORTIONED FLAMES & NITRO ANIMATIONS WHEN NITRO IS ON
         const pulse = Math.sin(now * 0.042);
-        const flameLen = 19 + pulse * 4.2 + Math.sin(now * 0.11) * 3.8;
-
-        if (allowBloom) {
-            const haloCol = chroma.isAllInOne ? borderGlowCol : boostCol;
-            const haloG = tCtx.createRadialGradient(0, diffuserBotY + flameLen * 0.55, 2, 0, diffuserBotY + flameLen * 0.55, flameLen * 1.45);
-            haloG.addColorStop(0, colorWithAlpha(haloCol, 0.38));
-            haloG.addColorStop(1, 'transparent');
-            tCtx.fillStyle = haloG;
-            tCtx.beginPath(); tCtx.ellipse(0, diffuserBotY + flameLen * 0.55, L_HW * 0.75, flameLen * 1.25, 0, 0, Math.PI * 2); tCtx.fill();
-        }
+        const flameLen = 19 + pulse * 4.2 + Math.random() * 6.5;
 
         if (skin === 'void_chroma') {
             const c1 = `hsl(${voidHue},100%,60%)`, c2 = `hsl(${(voidHue + 95) % 360},100%,64%)`, c3 = `hsl(${(voidHue + 205) % 360},100%,66%)`, c4 = `hsl(${(voidHue + 300) % 360},100%,72%)`;
@@ -3129,6 +3066,7 @@ function drawRoadsterVehicle(tCtx, carCenterX, rearY, halfW, carH, hoodLeadX, cu
                 tCtx.save(); tCtx.globalAlpha = (1 - prog) * 0.85; tCtx.strokeStyle = `hsl(${(voidHue + r * 110) % 360},100%,66%)`; tCtx.lineWidth = 2.2 - prog * 1.1;
                 tCtx.beginPath(); tCtx.ellipse(0, ry, rx, rx * 0.26, 0, 0, Math.PI * 2); tCtx.stroke(); tCtx.restore();
             }
+            if (allowBloom) { tCtx.shadowBlur = 24 * u; tCtx.shadowColor = c1; }
             for (let side = -1; side <= 1; side += 2) {
                 const nx = side < 0 ? leftNozX : rightNozX, gOut = tCtx.createLinearGradient(nx, diffuserBotY - 2, nx, diffuserBotY + flameLen * 1.38);
                 gOut.addColorStop(0, '#ffffff'); gOut.addColorStop(0.28, side < 0 ? c1 : c3); gOut.addColorStop(0.70, c2); gOut.addColorStop(1, 'transparent');
@@ -3150,18 +3088,18 @@ function drawRoadsterVehicle(tCtx, carCenterX, rearY, halfW, carH, hoodLeadX, cu
             for (let arc = 0; arc < 2; arc++) { const a0 = now * 0.014 + arc * Math.PI; tCtx.strokeStyle = arc === 0 ? c1 : c2; tCtx.lineWidth = 2.0; tCtx.beginPath(); tCtx.ellipse(0, 0, 10, 4.1, 0, a0, a0 + 2.1); tCtx.stroke(); }
             tCtx.restore();
             tCtx.strokeStyle = '#ffffff'; tCtx.lineWidth = 1.35;
-            tCtx.beginPath();
             for (let w = -1; w <= 1; w += 2) {
-                tCtx.moveTo(w * 9, diffuserBotY);
+                tCtx.beginPath(); tCtx.moveTo(w * 9, diffuserBotY);
                 tCtx.lineTo(w * 13 + Math.sin(now * 0.055 + w * 3) * 6, diffuserBotY + flameLen * 0.48);
-                tCtx.lineTo(w * 5 + Math.cos(now * 0.048 + w * 5) * 7, diffuserBotY + flameLen * 1.08);
+                tCtx.lineTo(w * 5 + Math.cos(now * 0.048 + w * 5) * 7, diffuserBotY + flameLen * 1.08); tCtx.stroke();
             }
-            tCtx.stroke();
             for (let sp = 0; sp < 6; sp++) {
                 const p = (now * 0.0052 + sp * 0.166) % 1, sx = Math.sin(sp * 2.4 + now * 0.01) * (5 + p * 15), sy = diffuserBotY + 3 + p * flameLen * 1.7;
                 tCtx.fillStyle = `hsl(${(voidHue + sp * 60) % 360},100%,76%)`; tCtx.fillRect(sx - 1.5, sy - 1.5, 3 * (1 - p * 0.5), 5 * (1 - p * 0.4));
             }
+            tCtx.shadowBlur = 0;
         } else if (skin === 'aether_helix') {
+            if (allowBloom) { tCtx.shadowBlur = 20 * u; tCtx.shadowColor = borderGlowCol; }
             for (const nx of [leftNozX, rightNozX]) {
                 for (let strand = 0; strand < 2; strand++) {
                     tCtx.strokeStyle = strand === 0 ? borderGlowCol : secGlowCol; tCtx.lineWidth = 2.3; tCtx.beginPath();
@@ -3174,7 +3112,9 @@ function drawRoadsterVehicle(tCtx, carCenterX, rearY, halfW, carH, hoodLeadX, cu
             tCtx.fillStyle = gA; tCtx.beginPath(); tCtx.moveTo(-7.5, diffuserBotY - 2); tCtx.lineTo(0, diffuserBotY + flameLen * 1.58); tCtx.lineTo(7.5, diffuserBotY - 2); tCtx.closePath(); tCtx.fill();
             tCtx.fillStyle = '#ffffff'; tCtx.beginPath(); tCtx.moveTo(-3.4, diffuserBotY - 2); tCtx.lineTo(0, diffuserBotY + flameLen * 1.05); tCtx.lineTo(3.4, diffuserBotY - 2); tCtx.closePath(); tCtx.fill();
             for (let c = 0; c < 5; c++) { const p = (now * 0.0046 + c * 0.2) % 1, cxp = Math.cos(c * 2.1 + now * 0.012) * (9 + p * 8), cyp = diffuserBotY + 3 + p * flameLen * 1.45, sz = 3.0 * (1 - p * 0.5); tCtx.fillStyle = c % 2 === 0 ? '#e0f2fe' : secGlowCol; tCtx.beginPath(); tCtx.moveTo(cxp, cyp - sz); tCtx.lineTo(cxp + sz, cyp); tCtx.lineTo(cxp, cyp + sz); tCtx.lineTo(cxp - sz, cyp); tCtx.closePath(); tCtx.fill(); }
+            tCtx.shadowBlur = 0;
         } else if (skin === 'solar_crown') {
+            if (allowBloom) { tCtx.shadowBlur = 20 * u; tCtx.shadowColor = borderGlowCol; }
             for (let side = -1; side <= 1; side += 2) {
                 tCtx.strokeStyle = borderGlowCol; tCtx.lineWidth = 2.3; tCtx.beginPath(); tCtx.moveTo(side * 6, diffuserBotY); tCtx.quadraticCurveTo(side * (fasciaW * 0.72), diffuserBotY + flameLen * 0.45, side * (fasciaW * 0.46), diffuserBotY + flameLen * 1.18); tCtx.stroke();
                 const nx = side < 0 ? leftNozX : rightNozX, gS = tCtx.createLinearGradient(nx, diffuserBotY - 2, nx, diffuserBotY + flameLen * 1.25);
@@ -3186,7 +3126,9 @@ function drawRoadsterVehicle(tCtx, carCenterX, rearY, halfW, carH, hoodLeadX, cu
             tCtx.fillStyle = gC; tCtx.beginPath(); tCtx.moveTo(-8.5, diffuserBotY - 2); tCtx.lineTo(0, diffuserBotY + flameLen * 1.62); tCtx.lineTo(8.5, diffuserBotY - 2); tCtx.closePath(); tCtx.fill();
             for (let d = 0; d < 4; d++) { const dy = diffuserBotY + 3 + d * (flameLen * 0.34), dw = 7.2 - d * 1.45; tCtx.fillStyle = d === 0 ? '#ffffff' : (d === 1 ? '#fef08a' : (d === 2 ? borderGlowCol : secGlowCol)); tCtx.beginPath(); tCtx.moveTo(0, dy - 3.3); tCtx.lineTo(dw, dy); tCtx.lineTo(0, dy + 4.3); tCtx.lineTo(-dw, dy); tCtx.closePath(); tCtx.fill(); }
             for (let e = 0; e < 5; e++) { const p = (now * 0.005 + e * 0.2) % 1; tCtx.fillStyle = e % 2 === 0 ? '#fef08a' : '#f97316'; tCtx.beginPath(); tCtx.arc(Math.sin(e * 3.1 + now * 0.015) * (13 * p + 4), diffuserBotY + 3 + p * flameLen * 1.5, 2.0 * (1 - p * 0.5), 0, Math.PI * 2); tCtx.fill(); }
+            tCtx.shadowBlur = 0;
         } else if (skin === 'chrono_arc') {
+            if (allowBloom) { tCtx.shadowBlur = 20 * u; tCtx.shadowColor = borderGlowCol; }
             const gCh = tCtx.createLinearGradient(0, diffuserBotY - 2, 0, diffuserBotY + flameLen * 1.55);
             gCh.addColorStop(0, '#ecfdf5'); gCh.addColorStop(0.32, borderGlowCol); gCh.addColorStop(0.72, secGlowCol); gCh.addColorStop(1, 'transparent');
             tCtx.fillStyle = gCh; tCtx.beginPath(); tCtx.moveTo(-7.5, diffuserBotY - 2); tCtx.lineTo(0, diffuserBotY + flameLen * 1.55); tCtx.lineTo(7.5, diffuserBotY - 2); tCtx.closePath(); tCtx.fill();
@@ -3199,7 +3141,9 @@ function drawRoadsterVehicle(tCtx, carCenterX, rearY, halfW, carH, hoodLeadX, cu
             }
             tCtx.strokeStyle = '#d1fae5'; tCtx.lineWidth = 1.4;
             tCtx.beginPath(); tCtx.moveTo(leftNozX, diffuserBotY + 4); tCtx.lineTo(leftNozX * 0.5, diffuserBotY + 8 + Math.sin(now * 0.06) * 4); tCtx.lineTo(0, diffuserBotY + 6); tCtx.lineTo(rightNozX * 0.5, diffuserBotY + 8 + Math.cos(now * 0.06) * 4); tCtx.lineTo(rightNozX, diffuserBotY + 4); tCtx.stroke();
+            tCtx.shadowBlur = 0;
         } else {
+            if (allowBloom) { tCtx.shadowBlur = 20 * u; tCtx.shadowColor = boostCol; }
             for (const nx of [leftNozX, rightNozX]) {
                 const gSide = tCtx.createLinearGradient(nx, diffuserBotY - 2, nx, diffuserBotY + flameLen * 1.18);
                 gSide.addColorStop(0, '#ffffff'); gSide.addColorStop(0.30, boostCol); gSide.addColorStop(0.78, borderGlowCol); gSide.addColorStop(1, 'transparent');
@@ -3221,6 +3165,7 @@ function drawRoadsterVehicle(tCtx, carCenterX, rearY, halfW, carH, hoodLeadX, cu
                 const p = (now * 0.0052 + sp * 0.2) % 1, sx = Math.sin(sp * 2.9 + now * 0.012) * (6 + p * 12), sy = diffuserBotY + 3 + p * flameLen * 1.48;
                 tCtx.fillStyle = sp % 2 === 0 ? '#ffffff' : boostCol; tCtx.fillRect(sx - 1.2, sy - 1.2, 2.4 * (1 - p * 0.4), 4.2 * (1 - p * 0.4));
             }
+            tCtx.shadowBlur = 0;
         }
     }
 
@@ -3261,34 +3206,16 @@ function renderSceneFrame(now) {
     const roadCurve = Math.sin(activeDist * 0.012) * 0.65;
     const totalSlices = globalSettings.graphics.roadSlices || (isMobileHardware ? 26 : 36), sliceStep = 55.0 / totalSlices;
 
-    // Batch alternating road polygons and curb strokes for fast single-pass submission
-    ctx.fillStyle = theme.roadLight;
-    ctx.beginPath();
     for (let i = totalSlices; i >= 1; i--) {
-        const zN = 0.55 + (i - 1) * sliceStep;
-        if (((Math.floor((activeDist + zN) / 3.2) & 1) !== 0)) continue;
-        const zF = 0.55 + i * sliceStep;
+        const zN = 0.55 + (i - 1) * sliceStep, zF = 0.55 + i * sliceStep;
         const yN = projectY(zN, 0, H), yF = i === totalSlices ? horizonY : projectY(zF, 0, H);
         const xNL = projectX(-2.6, zN, W, H, roadCurve), xNR = projectX(2.6, zN, W, H, roadCurve);
         const xFL = projectX(-2.6, zF, W, H, roadCurve), xFR = projectX(2.6, zF, W, H, roadCurve);
-        ctx.moveTo(xFL, yF); ctx.lineTo(xFR, yF); ctx.lineTo(xNR, yN); ctx.lineTo(xNL, yN); ctx.closePath();
+        const isAlt = (Math.floor((activeDist + zN) / 3.2) & 1) === 0;
+        ctx.fillStyle = isAlt ? theme.roadLight : theme.roadDark;
+        ctx.beginPath(); ctx.moveTo(xFL, yF); ctx.lineTo(xFR, yF); ctx.lineTo(xNR, yN); ctx.lineTo(xNL, yN); ctx.closePath(); ctx.fill();
+        if (isAlt) { ctx.strokeStyle = dynamicWorldColor; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(xFL, yF); ctx.lineTo(xNL, yN); ctx.moveTo(xFR, yF); ctx.lineTo(xNR, yN); ctx.stroke(); }
     }
-    ctx.fill();
-
-    ctx.strokeStyle = dynamicWorldColor;
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    for (let i = totalSlices; i >= 1; i--) {
-        const zN = 0.55 + (i - 1) * sliceStep;
-        if (((Math.floor((activeDist + zN) / 3.2) & 1) !== 0)) continue;
-        const zF = 0.55 + i * sliceStep;
-        const yN = projectY(zN, 0, H), yF = i === totalSlices ? horizonY : projectY(zF, 0, H);
-        const xNL = projectX(-2.6, zN, W, H, roadCurve), xNR = projectX(2.6, zN, W, H, roadCurve);
-        const xFL = projectX(-2.6, zF, W, H, roadCurve), xFR = projectX(2.6, zF, W, H, roadCurve);
-        ctx.moveTo(xFL, yF); ctx.lineTo(xNL, yN);
-        ctx.moveTo(xFR, yF); ctx.lineTo(xNR, yN);
-    }
-    ctx.stroke();
 
     ctx.strokeStyle = colorWithAlpha(dynamicWorldColor, 0.53); ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(0, horizonY); ctx.lineTo(W, horizonY); ctx.stroke();
     if (globalSettings.graphics.reflections) { ctx.fillStyle = colorWithAlpha(dynamicWorldColor, 0.07); ctx.beginPath(); ctx.moveTo(W * 0.46, horizonY); ctx.lineTo(W * 0.54, horizonY); ctx.lineTo(W * 0.64, H); ctx.lineTo(W * 0.36, H); ctx.closePath(); ctx.fill(); }
@@ -3336,6 +3263,7 @@ function renderSceneFrame(now) {
         ctx.restore();
     }
 
+    // In-Game Car: Exact 1:1 Garage Proportions, Motion & Flames ONLY when Nitro is used!
     const zR = 1.34, rx = projectX(gameState.egoLaneX, zR, W, H, roadCurve);
     const halfW = Math.round(((H * 0.85) / zR) * EGO_HALF_LANE_W * LANE_WIDTH_M * 0.24 * 0.86);
     const carH = Math.round(halfW * (52 / 54));
@@ -3356,9 +3284,7 @@ function renderSceneFrame(now) {
     if (isCarBoosting && globalSettings.graphics.speedLines) {
         ctx.save(); ctx.strokeStyle = chroma.primaryGlow; ctx.globalAlpha = 0.28; ctx.lineWidth = 1.6;
         const lineCnt = isMobileHardware ? 8 : 14;
-        ctx.beginPath();
-        for (let i = 0; i < lineCnt; i++) { const ang = (i / lineCnt) * Math.PI * 2 + (now * 0.0015), rIn = Math.min(W, H) * (0.34 + ((now * 0.003 + i * 0.17) % 0.14)), rOut = Math.max(W, H) * 0.72; ctx.moveTo(W * 0.5 + Math.cos(ang) * rIn, H * 0.45 + Math.sin(ang) * rIn); ctx.lineTo(W * 0.5 + Math.cos(ang) * rOut, H * 0.45 + Math.sin(ang) * rOut); }
-        ctx.stroke();
+        for (let i = 0; i < lineCnt; i++) { const ang = (i / lineCnt) * Math.PI * 2 + (now * 0.0015), rIn = Math.min(W, H) * (0.34 + ((now * 0.003 + i * 0.17) % 0.14)), rOut = Math.max(W, H) * 0.72; ctx.beginPath(); ctx.moveTo(W * 0.5 + Math.cos(ang) * rIn, H * 0.45 + Math.sin(ang) * rIn); ctx.lineTo(W * 0.5 + Math.cos(ang) * rOut, H * 0.45 + Math.sin(ang) * rOut); ctx.stroke(); }
         ctx.restore();
     }
 
@@ -3368,11 +3294,11 @@ function renderSceneFrame(now) {
         const anim = globalSettings.graphics.transitions ? 1 : 0.25;
         ctx.save(); ctx.globalAlpha = fade;
         if (gameState.empFlashAlpha > 0) { ctx.fillStyle = chroma.empFlash; if (!chroma.isAllInOne) ctx.globalAlpha = gameState.empFlashAlpha * 0.22; ctx.fillRect(0, 0, W, H); ctx.globalAlpha = fade; }
-        if (globalSettings.graphics.bloom) { ctx.shadowBlur = 14; ctx.shadowColor = chroma.empPrimary; }
+        if (globalSettings.graphics.bloom) { ctx.shadowBlur = 18; ctx.shadowColor = chroma.empPrimary; }
         ctx.strokeStyle = chroma.empPrimary; ctx.lineWidth = 6; ctx.beginPath(); ctx.ellipse(ox, oy, r1, r1 * 0.44, 0, 0, Math.PI * 2); ctx.stroke();
-        ctx.shadowBlur = 0;
         ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2.8; ctx.beginPath(); ctx.ellipse(ox, oy, r1 * 0.72, r1 * 0.32, 0, 0, Math.PI * 2); ctx.stroke();
         ctx.strokeStyle = chroma.empSecondary; ctx.lineWidth = 3.2; ctx.beginPath(); ctx.arc(ox, oy, r1 * 0.85, 0, Math.PI * 2); ctx.stroke();
+        ctx.shadowBlur = 0;
         const arcCount = isMobileHardware ? 6 : 10; ctx.strokeStyle = '#e0f2fe'; ctx.lineWidth = 1.8; ctx.beginPath();
         for (let a = 0; a < arcCount; a++) { const ba = (a / arcCount) * Math.PI * 2 + now * 0.008 * anim, j1 = Math.sin(now * 0.03 * anim + a * 4.1) * 0.14, j2 = Math.cos(now * 0.04 * anim + a * 2.7) * 0.14; ctx.moveTo(ox + Math.cos(ba) * r1 * 0.25, oy + Math.sin(ba) * r1 * 0.25 * 0.48); ctx.lineTo(ox + Math.cos(ba + j1) * r1 * 0.62, oy + Math.sin(ba + j1) * r1 * 0.62 * 0.48); ctx.lineTo(ox + Math.cos(ba + j2) * r1 * 0.96, oy + Math.sin(ba + j2) * r1 * 0.96 * 0.48); }
         ctx.stroke(); ctx.restore();
@@ -3391,11 +3317,12 @@ function renderSceneFrame(now) {
             const hash = n => { const v = Math.sin(n) * 43758.5453; return v - Math.floor(v); };
 
             ctx.save();
+            // Keep nebula & cosmic dust strictly in the space sky above the horizon
             ctx.beginPath(); ctx.rect(0, 0, W, horizonY); ctx.clip();
             ctx.lineCap = 'round';
             if (globalSettings.graphics.bloom) ctx.globalCompositeOperation = 'lighter';
 
-            // 1. Volumetric swirling nebula clouds using pre-rendered offscreen sprite cache (zero per-frame gradient allocation!)
+            // 1. Volumetric swirling nebula clouds drifting & stretching toward the black hole
             const cloudCnt = Math.max(4, Math.round((isMobileHardware ? 6 : 12) * Math.min(1.25, pScale)));
             for (let c = 0; c < cloudCnt; c++) {
                 const u1 = hash(c * 127.1 + 19.3), u2 = hash(c * 269.5 + 73.7), u3 = hash(c * 419.2 + 41.1);
@@ -3411,14 +3338,17 @@ function renderSceneFrame(now) {
 
                 const hue = (nebHues[c % nebHues.length] + cosmicHue * 0.20) % 360;
                 const cr = Math.max(24, uMin * (0.14 + u3 * 0.14) * (1 - prog * 0.42));
-                const spr = getCosmicNebulaSprite(hue);
 
                 ctx.save();
                 ctx.translate(nx, ny);
                 ctx.rotate(Math.atan2(bhY - ny, bhX - nx));
                 ctx.scale(1.65 + prog * 1.05, 0.46 - prog * 0.10);
-                ctx.globalAlpha = nebA;
-                ctx.drawImage(spr, -cr, -cr, cr * 2, cr * 2);
+                const ng = ctx.createRadialGradient(0, 0, 0, 0, 0, cr);
+                ng.addColorStop(0, `hsla(${hue},92%,62%,${nebA})`);
+                ng.addColorStop(0.45, `hsla(${(hue + 28) % 360},86%,44%,${nebA * 0.48})`);
+                ng.addColorStop(1, 'transparent');
+                ctx.fillStyle = ng;
+                ctx.beginPath(); ctx.arc(0, 0, cr, 0, Math.PI * 2); ctx.fill();
                 ctx.restore();
             }
 
@@ -3442,14 +3372,20 @@ function renderSceneFrame(now) {
                 const wA = Math.sin(prog * Math.PI) * (globalSettings.graphics.bloom ? 0.38 : 0.28);
                 if (wA <= 0.01 || Math.hypot(x1 - x0, y1 - y0) < 2) continue;
 
-                const hue = Math.round(nebHues[w % nebHues.length] + cosmicHue * 0.22 + prog * 30) % 360;
+                const hue = (nebHues[w % nebHues.length] + cosmicHue * 0.22 + prog * 30) % 360;
+                const wg = ctx.createLinearGradient(x0, y0, x1, y1);
+                wg.addColorStop(0, 'transparent');
+                wg.addColorStop(0.50, `hsla(${hue},92%,62%,${wA})`);
+                wg.addColorStop(0.88, `hsla(${(hue + 34) % 360},100%,78%,${wA * 1.15})`);
+                wg.addColorStop(1, 'transparent');
+
                 const cx = 2 * xm - 0.5 * (x0 + x1), cy = 2 * ym - 0.5 * (y0 + y1);
                 const lw = (1.5 + u3 * 2.0) * (1 - prog * 0.3);
                 if (globalSettings.graphics.bloom && !isMobileHardware) {
-                    ctx.globalAlpha = wA * 0.32; ctx.strokeStyle = `hsl(${hue},92%,62%)`; ctx.lineWidth = lw * 2.6;
+                    ctx.globalAlpha = 0.28; ctx.strokeStyle = wg; ctx.lineWidth = lw * 2.8;
                     ctx.beginPath(); ctx.moveTo(x0, y0); ctx.quadraticCurveTo(cx, cy, x1, y1); ctx.stroke();
                 }
-                ctx.globalAlpha = wA; ctx.strokeStyle = `hsl(${(hue + 24) % 360},100%,76%)`; ctx.lineWidth = lw;
+                ctx.globalAlpha = 1; ctx.strokeStyle = wg; ctx.lineWidth = lw;
                 ctx.beginPath(); ctx.moveTo(x0, y0); ctx.quadraticCurveTo(cx, cy, x1, y1); ctx.stroke();
             }
 
@@ -3486,9 +3422,10 @@ function renderSceneFrame(now) {
 
                 ctx.globalAlpha = dA;
                 ctx.fillStyle = dCol;
-                ctx.fillRect(x1 - dSz, y1 - dSz, dSz * 2, dSz * 2);
+                ctx.beginPath(); ctx.arc(x1, y1, dSz, 0, Math.PI * 2); ctx.fill();
             }
 
+            // Re-stamp the crisp black hole core & rim so nebula/dust vanish cleanly into the event horizon
             ctx.globalCompositeOperation = 'source-over';
             ctx.globalAlpha = 1;
             ctx.fillStyle = '#010006';
@@ -3498,29 +3435,22 @@ function renderSceneFrame(now) {
             ctx.restore();
         } else {
             const pCnt = Math.floor((isMobileHardware ? 18 : 32) * globalSettings.graphics.particles);
-            if (theme.weather === 'rain') {
-                ctx.strokeStyle = 'rgba(125,211,252,0.36)'; ctx.lineWidth = 1.3;
-                ctx.beginPath();
-                for (let r = 0; r < pCnt; r++) {
-                    const rxp = (r * 97 + now * 0.42) % W, ryp = (r * 61 + now * 1.05) % H;
-                    ctx.moveTo(rxp, ryp); ctx.lineTo(rxp - 6, ryp + 16);
-                }
-                ctx.stroke();
-            } else {
-                for (let r = 0; r < pCnt; r++) {
-                    const rxp = (r * 97 + now * (theme.weather === 'matrix' ? 0.06 : 0.42)) % W;
-                    const ryp = (r * 61 + now * (theme.weather === 'snow' || theme.weather === 'petals' ? 0.58 : 1.05)) % H;
-                    if (theme.weather === 'matrix') {
-                        ctx.fillStyle = 'rgba(34,197,94,0.42)'; ctx.fillRect(rxp, ryp, 2.2, 10);
-                        ctx.fillStyle = '#bbf7d0'; ctx.fillRect(rxp, ryp + 9, 2.2, 2.4);
-                    } else if (theme.weather === 'petals') {
-                        const swayX = rxp + Math.sin(now * 0.004 + r) * 14;
-                        ctx.fillStyle = r % 2 === 0 ? 'rgba(244,114,182,0.82)' : 'rgba(251,207,232,0.82)';
-                        ctx.beginPath(); ctx.ellipse(swayX, ryp, 3.6, 1.8, (now * 0.003 + r) % Math.PI, 0, Math.PI * 2); ctx.fill();
-                    } else {
-                        ctx.fillStyle = theme.weather === 'snow' ? 'rgba(241,245,249,0.78)' : (theme.weather === 'embers' ? 'rgba(251,146,60,0.80)' : dynamicWorldColor);
-                        ctx.fillRect(rxp, theme.weather === 'embers' ? H - ryp : ryp, 2.8, 2.8);
-                    }
+            for (let r = 0; r < pCnt; r++) {
+                const rxp = (r * 97 + now * (theme.weather === 'matrix' ? 0.06 : 0.42)) % W;
+                const ryp = (r * 61 + now * (theme.weather === 'snow' || theme.weather === 'petals' ? 0.58 : 1.05)) % H;
+                if (theme.weather === 'rain') {
+                    ctx.strokeStyle = 'rgba(125,211,252,0.36)'; ctx.lineWidth = 1.3;
+                    ctx.beginPath(); ctx.moveTo(rxp, ryp); ctx.lineTo(rxp - 6, ryp + 16); ctx.stroke();
+                } else if (theme.weather === 'matrix') {
+                    ctx.fillStyle = 'rgba(34,197,94,0.42)'; ctx.fillRect(rxp, ryp, 2.2, 10);
+                    ctx.fillStyle = '#bbf7d0'; ctx.fillRect(rxp, ryp + 9, 2.2, 2.4);
+                } else if (theme.weather === 'petals') {
+                    const swayX = rxp + Math.sin(now * 0.004 + r) * 14;
+                    ctx.fillStyle = r % 2 === 0 ? 'rgba(244,114,182,0.82)' : 'rgba(251,207,232,0.82)';
+                    ctx.beginPath(); ctx.ellipse(swayX, ryp, 3.6, 1.8, (now * 0.003 + r) % Math.PI, 0, Math.PI * 2); ctx.fill();
+                } else {
+                    ctx.fillStyle = theme.weather === 'snow' ? 'rgba(241,245,249,0.78)' : (theme.weather === 'embers' ? 'rgba(251,146,60,0.80)' : dynamicWorldColor);
+                    ctx.fillRect(rxp, theme.weather === 'embers' ? H - ryp : ryp, 2.8, 2.8);
                 }
             }
         }
@@ -3552,10 +3482,8 @@ function renderGaragePreview(now, dtRender, cust) {
     gCtx.fillStyle = '#050810'; gCtx.fillRect(0, 0, W, H);
     const chroma = getSkinChromaPalette(cust.nitroSkin, cust, now), scrollOff = (now * 0.08) % 20;
     gCtx.strokeStyle = chroma.isAllInOne ? chroma.railFill : colorWithAlpha(chroma.railColor, 0.20); gCtx.lineWidth = 1;
-    gCtx.beginPath();
-    for (let x = 20; x < W; x += 28) { gCtx.moveTo(W * 0.5 + (x - W * 0.5) * 0.30, 22); gCtx.lineTo(x, H); }
-    for (let y = 28 + scrollOff; y < H; y += 20) { gCtx.moveTo(0, y); gCtx.lineTo(W, y); }
-    gCtx.stroke();
+    for (let x = 20; x < W; x += 28) { gCtx.beginPath(); gCtx.moveTo(W * 0.5 + (x - W * 0.5) * 0.30, 22); gCtx.lineTo(x, H); gCtx.stroke(); }
+    for (let y = 28 + scrollOff; y < H; y += 20) { gCtx.beginPath(); gCtx.moveTo(0, y); gCtx.lineTo(W, y); gCtx.stroke(); }
 
     gCtx.fillStyle = chroma.railFill; gCtx.beginPath(); gCtx.moveTo(W * 0.5 - 38, 22); gCtx.lineTo(W * 0.5 + 38, 22); gCtx.lineTo(W * 0.5 + 112, H); gCtx.lineTo(W * 0.5 - 112, H); gCtx.closePath(); gCtx.fill();
     gCtx.strokeStyle = chroma.railColor; gCtx.lineWidth = 2; gCtx.beginPath(); gCtx.moveTo(W * 0.5 - 38, 22); gCtx.lineTo(W * 0.5 - 112, H); gCtx.moveTo(W * 0.5 + 38, 22); gCtx.lineTo(W * 0.5 + 112, H); gCtx.stroke();
@@ -3631,8 +3559,7 @@ function renderMiniRadar(now = performance.now()) {
     for (let i = 0; i < gameState.hazards.length; i++) {
         const hz = gameState.hazards[i]; if (hz.z > 55) continue;
         const bx = cx + (hz.lane - gameState.egoLaneX) * 9, by = cy - hz.z * 1.18;
-        const rf = hz.rFinal || 0;
-        if (by > 2 && by < h) { rCtx.fillStyle = rf >= 0.85 ? '#ef4444' : (rf >= 0.65 ? '#f97316' : (rf >= 0.35 ? '#f59e0b' : '#38bdf8')); rCtx.fillRect(bx - 2, by - 2, 4, 4); }
+        if (by > 2 && by < h) { rCtx.fillStyle = hz.rFinal >= 0.85 ? '#ef4444' : (hz.rFinal >= 0.65 ? '#f97316' : (hz.rFinal >= 0.35 ? '#f59e0b' : '#38bdf8')); rCtx.fillRect(bx - 2, by - 2, 4, 4); }
     }
 }
 
@@ -3723,22 +3650,13 @@ async function signInWithUid() {
         if (!norm.isDev && revokedCache[norm.pubId]) {
             fbRootPatch({ [`accounts/${norm.uid}`]: null, [`po/${norm.pubId}`]: null });
             if (lastLoggedOutUid === norm.uid) { lastLoggedOutUid = ''; lastLoggedOutPreview = null; lsRemove(LS_LAST_OUT_UID); }
-            showAuthFeedback('This account was deleted.', false); playSfx('hit'); return; }
+            showAuthFeedback('This account was deleted.', false); playSfx('hit'); return;
+        }
 
         if (!rosterCache[norm.pubId]) {
             const rEntry = buildRosterEntry(norm, seasonStatusCache.seasonNum);
             rosterCache[norm.pubId] = rEntry;
-            const repairRes = await fbPlayerAtomicPatch(norm, a => ({
-                [`accounts/${a.uid}`]: packAccount(a),
-                [`public/roster/${a.pubId}`]: rEntry
-            }));
-            if (!repairRes.ok) {
-                fbPlayerAtomicPatch(norm, a => ({
-                    [`accounts/${a.uid}`]: packAccount(a),
-                    [`po/${a.pubId}`]: a.uid,
-                    [`public/roster/${a.pubId}`]: rEntry
-                }));
-            }
+            fbPlayerAtomicPatch(norm, a => ({ [`accounts/${a.uid}`]: packAccount(a), [`public/roster/${a.pubId}`]: rEntry }));
         }
 
         inp.value = ''; showNewUidBanner = false;
@@ -3875,7 +3793,7 @@ function refreshMenuAccountUI() {
     document.getElementById('profDeleteSection').classList.toggle('hidden', Boolean(acc.isDev));
 }
 
-// Bulletproof Owner Account Self-Deletion
+// Bulletproof Owner Account Self-Deletion (Works with both current rules.json & v8 rules.json!)
 async function deleteActiveAccountSelf() {
     if (!activeAccount || activeAccount.isDev) return;
     const acc = activeAccount;
@@ -3889,11 +3807,13 @@ async function deleteActiveAccountSelf() {
 
     const curS = Math.max(1, Number(seasonStatusCache.seasonNum) || 1);
 
+    // Step 1: Emit del_acc pulse FIRST while account still exists (bumping opNonce satisfies current public/pulse rule without null > number error)
     await fbPlayerAtomicPatch(acc, a => ({
         [`accounts/${a.uid}`]: packAccount(a),
         'public/pulse': makePulsePayload('del_acc', a.pubId, curS)
     }));
 
+    // Step 2: Atomic deletion PATCH WITHOUT public/pulse (every delete rule short-circuits cleanly on !newData.exists())
     const delPatch = {
         [`accounts/${acc.uid}`]: null,
         [`po/${acc.pubId}`]: null,
@@ -3907,6 +3827,7 @@ async function deleteActiveAccountSelf() {
 
     let res = await fbRootPatch(delPatch);
     if (!res.ok) {
+        // Fallback: delete private account first, then public nodes
         const r1 = await fbRequest(`/accounts/${acc.uid}`, 'DELETE');
         const subPatch = { ...delPatch };
         delete subPatch[`accounts/${acc.uid}`];
@@ -3995,7 +3916,7 @@ function renderLeaderboardList() {
 function openSettingsModal(tab = 'game') {
     if (!activeAccount) { showToast('Sign in or create an account first.', 'err'); return; }
     ensureAudioEngine();
-    if (gameState.running && !gameState.paused) { gameState.paused = true; gameState.boosting = false; gameState.braking = false; nextGameNoteT = 0; nextMenuNoteT = 0; syncExternalTracks(); updateEnginePitch(true); updateEqVisuals(false); }
+    if (gameState.running && !gameState.paused) { gameState.paused = true; gameState.boosting = false; gameState.braking = false; nextGameNoteT = 0; nextMenuNoteT = 0; syncExternalTracks(); updateEnginePitch(); updateEqVisuals(false); }
     setTextCached('settingsModalTitle', gameState.running ? '⏸ PAUSED' : '⚙️ SETTINGS');
     document.getElementById('resumeOrCloseSettingsBtn').innerText = gameState.running ? '▶ Resume' : '← Back';
     document.getElementById('inGameRestartBtn').classList.toggle('hidden', !gameState.running);
@@ -4016,7 +3937,7 @@ function resumeFromSettings() {
         if (isMobileHardware) requestMobileFullscreenSafe();
         if (globalSettings.controls.mobileMode === 'tilt') calibrateTiltSensor(true);
         gameState.paused = false; nextGameNoteT = 0; nextMenuNoteT = 0;
-        syncExternalTracks(); updateEnginePitch(true); updateEqVisuals(true);
+        syncExternalTracks(); updateEnginePitch(); updateEqVisuals(true);
     }
     syncCursorVisibility();
 }
@@ -4072,7 +3993,7 @@ function updateVolumeSetting(ch, val) {
     globalSettings.audio[ch] = n; setTextCached(`volLbl_${ch}`, `${Math.round(n * 100)}%`);
     const s = document.getElementById(`volSld_${ch}`); if (s && String(s.value) !== String(Math.round(n * 100))) s.value = Math.round(n * 100);
     if (masterGain && audioCtx) masterGain.gain.setTargetAtTime(Math.max(0.0001, globalSettings.audio.master), audioCtx.currentTime, 0.03);
-    syncExternalTracks(); updateEnginePitch(true); saveGlobalSettings();
+    syncExternalTracks(); updateEnginePitch(); saveGlobalSettings();
 }
 function syncOstButtonsUI() {
     const canMix = Boolean(activeAccount && activeAccount.isDev);
@@ -4636,14 +4557,14 @@ function startGameSession(startEp = 1) {
     syncBiomeForEpoch(true);
     if (ep === 249) triggerEpoch250Warning();
     else if (ep !== 250) { syncEpoch250Banners(); spawnFloat('⚡ OVERDRIVE ENGAGED', '#00f5d4', -45); }
-    syncExternalTracks(); updateEnginePitch(true); updateEqVisuals(true); updateHudDOM(true); renderMiniRadar(); syncCursorVisibility();
+    syncExternalTracks(); updateEnginePitch(); updateEqVisuals(true); updateHudDOM(true); renderMiniRadar(); syncCursorVisibility();
 }
 
 function returnToMainMenu() {
     gameState.running = false; gameState.paused = false; gameState.ep250WarnTimer = 0; gameState.hitFlashTimer = 0; gameState.boosting = false; gameState.braking = false;
     nextGameNoteT = 0; nextMenuNoteT = 0;
     document.getElementById('atmosphereOverlay').classList.remove('hit-flash');
-    syncEpoch250Banners(); syncExternalTracks(); updateEnginePitch(true); updateEqVisuals(false);
+    syncEpoch250Banners(); syncExternalTracks(); updateEnginePitch(); updateEqVisuals(false);
     ['pauseSettingsModal', 'gameOverModal', 'leaderboardModal', 'inboxModal', 'confirmModal'].forEach(id => { document.getElementById(id).style.display = 'none'; });
     document.getElementById('startModal').style.display = 'flex';
     refreshAllLiveViews(false); syncCursorVisibility();
@@ -4921,11 +4842,6 @@ async function bootEngine() {
     }
 
     if (signedInAcc) {
-        if (!rosterCache[signedInAcc.pubId]) {
-            const rEntry = buildRosterEntry(signedInAcc, seasonStatusCache.seasonNum);
-            rosterCache[signedInAcc.pubId] = rEntry;
-            fbPlayerAtomicPatch(signedInAcc, a => ({ [`accounts/${a.uid}`]: packAccount(a), [`public/roster/${a.pubId}`]: rEntry }));
-        }
         activateAccountSession(signedInAcc);
     } else {
         await loadLastLoggedOutPreview();
