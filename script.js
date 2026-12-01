@@ -278,7 +278,6 @@ const EPOCH_250_LENGTH_M = 800;
 
 let isMobileHardware = false, isHudHidden = false, isBootSplashDismissed = false;
 let hasTrustedGesture = false, isPortalExiting = false, mainMenuSplashGuardUntil = 0;
-let rafLoopId = 0;
 let currentSettingsTab = 'game', currentLbTab = 'season', lbDevManageMode = false;
 let devGodModeActive = false, awaitingRebindAction = null;
 let garageNitroPreviewOn = true, garageEmpPreviewRadius = 0;
@@ -1684,12 +1683,11 @@ async function recordScoreToFirebase(acc, scoreVal, epochVal) {
 }
 
 // =========================================================================
-// 8. AUDIO ENGINE & LOCAL AUDIO-ONLY INDEXEDDB (ZERO DENORMAL FLOAT SPIKES)
+// 8. AUDIO ENGINE & LOCAL AUDIO-ONLY INDEXEDDB
 // =========================================================================
 let audioCtx = null, crashNoiseBuf = null, compressorNode = null, masterGain = null, musicBus = null, sfxBus = null;
 let engineOsc1 = null, engineOsc2 = null, engineSub = null, engineTurbo = null, engineFilter = null, engineGain = null, engineTurboGain = null, engineLfo = null, engineLfoGain = null;
 let musicSchedId = null, synthStep = 0, menuStep = 0, nextGameNoteT = 0, nextMenuNoteT = 0;
-let isEngineMutedState = true;
 const lastSfxTs = {};
 
 const MENU_ARP  = [293.66, 349.23, 440.00, 587.33, 523.25, 440.00, 349.23, 293.66, 261.63, 349.23, 440.00, 523.25, 440.00, 349.23, 329.63, 293.66];
@@ -1735,7 +1733,7 @@ function ensureAudioEngine() {
             compressorNode.release.setValueAtTime(0.15, audioCtx.currentTime);
 
             masterGain = audioCtx.createGain();
-            masterGain.gain.setValueAtTime(Math.max(0, globalSettings.audio.master), audioCtx.currentTime);
+            masterGain.gain.setValueAtTime(Math.max(0.0001, globalSettings.audio.master), audioCtx.currentTime);
             musicBus = audioCtx.createGain(); musicBus.gain.setValueAtTime(0.75, audioCtx.currentTime);
             sfxBus = audioCtx.createGain(); sfxBus.gain.setValueAtTime(0.80, audioCtx.currentTime);
             musicBus.connect(compressorNode); sfxBus.connect(compressorNode);
@@ -1754,18 +1752,17 @@ function ensureAudioEngine() {
             engineLfo.frequency.setValueAtTime(28, t0); engineLfoGain.gain.setValueAtTime(14, t0);
 
             engineLfo.connect(engineLfoGain); engineLfoGain.connect(engineOsc1.frequency); engineLfoGain.connect(engineOsc2.frequency);
-            engineFilter.type = 'lowpass'; engineFilter.frequency.setValueAtTime(720, t0); engineFilter.Q.setValueAtTime(2.6, t0);
-            engineGain.gain.setValueAtTime(0, t0); engineTurboGain.gain.setValueAtTime(0, t0);
-            isEngineMutedState = true;
+            engineFilter.type = 'lowpass'; engineFilter.frequency.setValueAtTime(720, t0); engineFilter.Q.setValueAtTime(2.8, t0);
+            engineGain.gain.setValueAtTime(0.0001, t0); engineTurboGain.gain.setValueAtTime(0.0001, t0);
 
             engineOsc1.connect(engineFilter); engineOsc2.connect(engineFilter); engineSub.connect(engineFilter);
             engineFilter.connect(engineGain); engineGain.connect(sfxBus);
             engineTurbo.connect(engineTurboGain); engineTurboGain.connect(sfxBus);
             engineOsc1.start(t0); engineOsc2.start(t0); engineSub.start(t0); engineTurbo.start(t0); engineLfo.start(t0);
         }
-        if (isAppAudible() && audioCtx.state === 'suspended') {
+        if (isAppAudible() && audioCtx.state !== 'running') {
             audioCtx.resume().then(() => {
-                if (!audioCtx || isPortalExiting) return;
+                if (!audioCtx) return;
                 nextGameNoteT = audioCtx.currentTime + 0.02; nextMenuNoteT = audioCtx.currentTime + 0.02;
                 tickMusicScheduler();
             }).catch(() => {});
@@ -1779,16 +1776,8 @@ function updateEnginePitch() {
     try {
         const now = audioCtx.currentTime, vol = globalSettings.audio.engine;
         if (!gameState.running || gameState.paused || !isAppAudible() || globalSettings.audio.master <= 0.01 || vol <= 0.01) {
-            if (!isEngineMutedState) {
-                isEngineMutedState = true;
-                engineGain.gain.cancelScheduledValues(now);
-                engineTurboGain.gain.cancelScheduledValues(now);
-                engineGain.gain.setValueAtTime(0, now);
-                engineTurboGain.gain.setValueAtTime(0, now);
-            }
-            return;
+            engineGain.gain.setTargetAtTime(0.0001, now, 0.04); engineTurboGain.gain.setTargetAtTime(0.0001, now, 0.04); return;
         }
-        isEngineMutedState = false;
         const r = Math.max(0.75, Math.min(2.4, (Number(gameState.speedMps) || 24) / 24));
         const hz = safeFreq(78 * r + (gameState.boosting ? 46 : (gameState.braking ? -18 : 0)));
         engineOsc1.frequency.setTargetAtTime(hz, now, 0.04);
@@ -1796,7 +1785,7 @@ function updateEnginePitch() {
         engineSub.frequency.setTargetAtTime(safeFreq(hz * 0.5), now, 0.04);
         engineLfo.frequency.setTargetAtTime(gameState.boosting ? 44 : 26 * r, now, 0.05);
         engineFilter.frequency.setTargetAtTime(gameState.boosting ? 2400 : (gameState.braking ? 480 : 780 * r), now, 0.05);
-        engineFilter.Q.setTargetAtTime(gameState.boosting ? 3.8 : 2.4, now, 0.05);
+        engineFilter.Q.setTargetAtTime(gameState.boosting ? 4.2 : 2.6, now, 0.05);
         engineGain.gain.setTargetAtTime(safeGain(vol * (gameState.boosting ? 0.38 : (gameState.braking ? 0.18 : 0.25))), now, 0.05);
         engineTurbo.frequency.setTargetAtTime(safeFreq(gameState.boosting ? (560 + r * 220) : (280 + r * 90)), now, 0.06);
         engineTurboGain.gain.setTargetAtTime(safeGain(vol * (gameState.boosting ? 0.20 : 0.02)), now, 0.06);
@@ -1960,36 +1949,9 @@ function playSfx(type) {
 
 function silenceAllAudio() {
     mitadruAudio.pause(); customAudio.pause();
-    if (audioCtx) {
-        try {
-            if (engineGain && engineTurboGain && audioCtx.state === 'running') {
-                const now = audioCtx.currentTime;
-                engineGain.gain.cancelScheduledValues(now);
-                engineTurboGain.gain.cancelScheduledValues(now);
-                engineGain.gain.setValueAtTime(0, now);
-                engineTurboGain.gain.setValueAtTime(0, now);
-                isEngineMutedState = true;
-            }
-            if (audioCtx.state === 'running') audioCtx.suspend().catch(() => {});
-        } catch (e) {}
-    }
+    if (audioCtx && audioCtx.state === 'running') audioCtx.suspend().catch(() => {});
     updateEqVisuals(false);
 }
-
-function destroyAudioEngineCleanly() {
-    try { mitadruAudio.pause(); mitadruAudio.removeAttribute('src'); } catch (e) {}
-    try { customAudio.pause(); customAudio.removeAttribute('src'); } catch (e) {}
-    [engineOsc1, engineOsc2, engineSub, engineTurbo, engineLfo].forEach(osc => {
-        if (osc) { try { osc.stop(); osc.disconnect(); } catch (e) {} }
-    });
-    engineOsc1 = engineOsc2 = engineSub = engineTurbo = engineLfo = null;
-    if (audioCtx) {
-        const ctxToClose = audioCtx;
-        audioCtx = null;
-        try { ctxToClose.close().catch(() => {}); } catch (e) {}
-    }
-}
-
 function resumeAudioForeground() {
     if (!isAppAudible() || !isBootSplashDismissed) return;
     if (hasTrustedGesture) ensureAudioEngine();
@@ -2517,6 +2479,7 @@ function updateGamePhysics(dt, now) {
 
     const activeDiffKey = (gameState.epoch === 250) ? 'void' : globalSettings.difficulty;
     const diff = DIFFICULTY_PRESETS[activeDiffKey] || DIFFICULTY_PRESETS.easy;
+    // Full 1.0x real-time speed so consecutive Phantom Flash dodges never feel laggy
     const effDt = dt;
 
     const distTo250 = (249 * 70) - gameState.distanceM;
@@ -2663,7 +2626,7 @@ function triggerGameOver() {
 }
 
 // =========================================================================
-// 11. RENDERER (60/120 FPS — ALL 14 DIMENSIONS OVERHAULED & 3D ROAD HEADLIGHTS)
+// 11. RENDERER (60/120 FPS — 1:1 GARAGE COORDINATE SCALE FOR CAR, NITRO & EMP)
 // =========================================================================
 function ensureCachedBiomeGradients(W, H, horizonY, theme) {
     const key = `${W}_${H}_${biomeIdx}`;
@@ -2679,23 +2642,12 @@ function ensureCachedBiomeGradients(W, H, horizonY, theme) {
     cachedGradients.sun = sunGrad;
 }
 
-// Helper to draw a soft centered aura behind elevated sky centerpieces (Saturn, Astral, Solar, Eclipse, Bio, Tachyon, Matrix)
-// so there is never a disconnected white sun ball sitting on the road horizon below them!
-function drawCenteredCelestialAura(cx, cy, radius, innerCol, midCol) {
-    const g = ctx.createRadialGradient(cx, cy, radius * 0.08, cx, cy, radius);
-    g.addColorStop(0, innerCol);
-    g.addColorStop(0.35, midCol);
-    g.addColorStop(1, 'transparent');
-    ctx.fillStyle = g;
-    ctx.beginPath();
-    ctx.arc(cx, cy, radius, 0, Math.PI * 2);
-    ctx.fill();
-}
-
 function renderUniqueDimensionHorizon(W, H, horizonY, theme, now, dynamicWorldColor, cosmicHue) {
     const cx = W * 0.5, hType = theme.horizonType || 'cyber', u = Math.min(W, H), showP = globalSettings.graphics.pillars;
 
     // 14: COSMIC SINGULARITY / EPOCH 250 BLACK HOLE
+    // Uses the exact prev.js spiraling stars, 4-stop linear-gradient wisps & radial nebula clouds,
+    // elevated slightly so the black hole sits cleanly above the road without any curtain bars or hazard clipping!
     if (hType === 'cosmic250' || gameState.epoch === 250) {
         const bhR = u * 0.108;
         const cy = horizonY - bhR * 1.06;
@@ -2704,6 +2656,7 @@ function renderUniqueDimensionHorizon(W, H, horizonY, theme, now, dynamicWorldCo
         ctx.save();
         ctx.beginPath(); ctx.rect(0, 0, W, horizonY); ctx.clip();
 
+        // Tapered Relativistic Polar Jet (No vertical curtain bars!)
         if (showP) {
             const jetW = bhR * 0.42;
             const jetG = ctx.createLinearGradient(cx, cy, cx, 0);
@@ -2720,7 +2673,9 @@ function renderUniqueDimensionHorizon(W, H, horizonY, theme, now, dynamicWorldCo
             ctx.fill();
         }
 
-        drawCenteredCelestialAura(cx, cy, bhR * 2.75, '#ffffff', colorWithAlpha(theme.sun, 0.45));
+        // Base Sun Glow & Back Accretion Disk Rings
+        ctx.fillStyle = cachedGradients.sun;
+        ctx.beginPath(); ctx.arc(cx, cy, bhR * 2.75, 0, Math.PI * 2); ctx.fill();
 
         if (showP) {
             ctx.save(); ctx.translate(cx, cy); ctx.rotate(tilt);
@@ -2732,6 +2687,7 @@ function renderUniqueDimensionHorizon(W, H, horizonY, theme, now, dynamicWorldCo
             ctx.restore();
         }
 
+        // Exact prev.js Cosmic Nebula Clouds, 4-Stop Gradient Wisps & Spiraling Stars Going Inside the Black Hole!
         const pScale = globalSettings.graphics.particles;
         if (pScale > 0.05) {
             const bhX = cx, bhY = cy, eventR = bhR * 0.92;
@@ -2745,6 +2701,7 @@ function renderUniqueDimensionHorizon(W, H, horizonY, theme, now, dynamicWorldCo
             ctx.lineCap = 'round';
             if (globalSettings.graphics.bloom) ctx.globalCompositeOperation = 'lighter';
 
+            // 1. Volumetric swirling nebula clouds drifting & stretching toward the black hole
             const cloudCnt = Math.max(4, Math.round((isMobileHardware ? 6 : 12) * Math.min(1.25, pScale)));
             for (let c = 0; c < cloudCnt; c++) {
                 const u1 = hash(c * 127.1 + 19.3), u2 = hash(c * 269.5 + 73.7), u3 = hash(c * 419.2 + 41.1);
@@ -2774,6 +2731,7 @@ function renderUniqueDimensionHorizon(W, H, horizonY, theme, now, dynamicWorldCo
                 ctx.restore();
             }
 
+            // 2. Curved nebula gas filaments spiraling into the accretion plane
             const wispCnt = Math.max(4, Math.round((isMobileHardware ? 8 : 16) * pScale));
             const lenMul = globalSettings.graphics.speedLines ? 1.42 : 1.0;
             for (let w = 0; w < wispCnt; w++) {
@@ -2810,6 +2768,7 @@ function renderUniqueDimensionHorizon(W, H, horizonY, theme, now, dynamicWorldCo
                 ctx.beginPath(); ctx.moveTo(x0, y0); ctx.quadraticCurveTo(qx, qy, x1, y1); ctx.stroke();
             }
 
+            // 3. Drifting cosmic space dust motes pulled directly inside the black hole
             const dustCnt = Math.max(12, Math.round((isMobileHardware ? 32 : 72) * pScale));
             const dustCols = ['#ffffff', '#e0f2fe', '#e9d5ff', '#fbcfe8', '#a5f3fc', '#fde68a'];
             for (let d = 0; d < dustCnt; d++) {
@@ -2847,6 +2806,7 @@ function renderUniqueDimensionHorizon(W, H, horizonY, theme, now, dynamicWorldCo
             ctx.restore();
         }
 
+        // Re-stamp the crisp black hole core, photon rim & front equatorial accretion arc so stars vanish cleanly inside
         ctx.fillStyle = '#010006';
         ctx.beginPath(); ctx.arc(cx, cy, bhR * 0.88, 0, Math.PI * 2); ctx.fill();
         ctx.strokeStyle = dynamicWorldColor;
@@ -2866,229 +2826,351 @@ function renderUniqueDimensionHorizon(W, H, horizonY, theme, now, dynamicWorldCo
         return;
     }
 
-    // For horizon-anchored dimensions, use cachedGradients.sun; for elevated sky centerpieces, center the aura on the object itself!
-    const isElevatedCenterpiece = (hType === 'solar' || hType === 'bio' || hType === 'eclipse' || hType === 'tachyon' || hType === 'matrix' || hType === 'saturn' || hType === 'astral');
-    if (!isElevatedCenterpiece) {
-        ctx.fillStyle = cachedGradients.sun;
-        ctx.beginPath(); ctx.arc(cx, horizonY - 10, H * 0.28, Math.PI, 0, false); ctx.fill();
-    }
+    ctx.fillStyle = cachedGradients.sun; ctx.beginPath(); ctx.arc(cx, horizonY - 10, H * 0.28, Math.PI, 0, false); ctx.fill();
 
     if (hType === 'cyber') {
         const sunR = u * 0.135;
-        if (showP) { [-1, 1].forEach((s, i) => { const ang = Math.sin(now * 0.0014 + i) * 0.30; ctx.fillStyle = 'rgba(56,189,248,0.11)'; ctx.beginPath(); ctx.moveTo(cx + s * W * 0.22, horizonY); ctx.lineTo(cx + s * W * 0.22 + Math.sin(ang) * 140 - 28, 0); ctx.lineTo(cx + s * W * 0.22 + Math.sin(ang) * 140 + 28, 0); ctx.closePath(); ctx.fill(); }); }
+        if (showP) { [-1, 1].forEach((s, i) => { const ang = Math.sin(now * 0.0014 + i) * 0.32; ctx.fillStyle = 'rgba(56,189,248,0.11)'; ctx.beginPath(); ctx.moveTo(cx + s * W * 0.22, horizonY); ctx.lineTo(cx + s * W * 0.22 + Math.sin(ang) * 140 - 28, 0); ctx.lineTo(cx + s * W * 0.22 + Math.sin(ang) * 140 + 28, 0); ctx.closePath(); ctx.fill(); }); }
         ctx.save(); ctx.beginPath(); ctx.arc(cx, horizonY - 2, sunR, Math.PI, 0, false); ctx.clip();
         const sg = ctx.createLinearGradient(cx, horizonY - sunR, cx, horizonY);
         sg.addColorStop(0, '#00f5d4'); sg.addColorStop(0.55, '#38bdf8'); sg.addColorStop(1, '#ec4899');
         ctx.fillStyle = sg; ctx.fillRect(cx - sunR, horizonY - sunR - 2, sunR * 2, sunR + 2);
-        const scanOff = (now * 0.014) % (sunR * 0.13);
+        const scanOff = (now * 0.015) % (sunR * 0.13);
         ctx.fillStyle = theme.skyBot; for (let s = 0; s < 8; s++) ctx.fillRect(cx - sunR, horizonY - s * (sunR * 0.13) - scanOff, sunR * 2, 1.8 + s * 0.65);
         ctx.restore();
+        // Flying cyber-spinner traffic streaks across the skyline
+        for (let f = 0; f < 5; f++) {
+            const dir = f % 2 === 0 ? 1 : -1;
+            const fx = ((now * (0.07 + f * 0.018) * dir + f * 240) % W + W) % W;
+            const fy = horizonY - 46 - f * 16 + Math.sin(now * 0.003 + f) * 4;
+            ctx.fillStyle = dir > 0 ? '#00f5d4' : '#ff007f';
+            ctx.fillRect(fx, fy, 12, 2);
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(dir > 0 ? fx + 10 : fx, fy, 3, 2);
+        }
         const bCount = 24, bw = W / bCount;
         for (let b = 0; b < bCount; b++) {
             const bx = b * bw, distC = Math.abs((bx + bw * 0.5) - cx) / (W * 0.5), bh = (18 + ((b * 41) % 46)) * (0.45 + distC * 0.75);
             ctx.fillStyle = '#040710'; ctx.fillRect(bx, horizonY - bh, bw + 1, bh);
             ctx.strokeStyle = 'rgba(56,189,248,0.45)'; ctx.lineWidth = 1; ctx.strokeRect(bx, horizonY - bh, bw, bh);
             ctx.fillStyle = (b & 1) ? '#38bdf888' : '#f472b688'; ctx.fillRect(bx + 3, horizonY - bh + 4, Math.max(2, bw - 6), 2);
-            const pulseY = horizonY - ((now * 0.03 + b * 19) % Math.max(8, bh - 6));
-            ctx.fillStyle = (b & 1) ? '#00f5d4' : '#f472b6'; ctx.fillRect(bx + bw * 0.5 - 1.5, pulseY, 3, 3.5);
-            if (bh > 34) { ctx.beginPath(); ctx.moveTo(bx + bw * 0.5, horizonY - bh); ctx.lineTo(bx + bw * 0.5, horizonY - bh - 12); ctx.stroke(); }
+            // Animated data-elevator pulse rising up skyscraper facade
+            const pulseY = horizonY - ((now * 0.035 + b * 19) % Math.max(8, bh - 6));
+            ctx.fillStyle = (b & 1) ? '#00f5d4' : '#f472b6';
+            ctx.fillRect(bx + bw * 0.5 - 1.5, pulseY, 3, 4);
+            if (bh > 34) {
+                ctx.beginPath(); ctx.moveTo(bx + bw * 0.5, horizonY - bh); ctx.lineTo(bx + bw * 0.5, horizonY - bh - 12); ctx.stroke();
+                if (Math.sin(now * 0.006 + b) > 0.2) { ctx.fillStyle = '#ff1e42'; ctx.beginPath(); ctx.arc(bx + bw * 0.5, horizonY - bh - 13, 1.8, 0, Math.PI * 2); ctx.fill(); }
+            }
         }
     } else if (hType === 'monsoon') {
-        if ((Math.floor(now * 0.009) % 11) === 0) { ctx.strokeStyle = '#a7f3d0'; ctx.lineWidth = 2.2; ctx.beginPath(); ctx.moveTo(cx + W * 0.12, 0); ctx.lineTo(cx + W * 0.09, horizonY * 0.38); ctx.lineTo(cx + W * 0.13, horizonY * 0.52); ctx.lineTo(cx + W * 0.07, horizonY); ctx.stroke(); }
+        if ((Math.floor(now * 0.009) % 9) === 0) {
+            const lx = cx + Math.sin(now * 0.001) * W * 0.22;
+            ctx.strokeStyle = '#a7f3d0'; ctx.lineWidth = 2.2;
+            ctx.beginPath(); ctx.moveTo(lx, 0); ctx.lineTo(lx - 18, horizonY * 0.35); ctx.lineTo(lx + 14, horizonY * 0.52); ctx.lineTo(lx - 22, horizonY); ctx.stroke();
+            ctx.strokeStyle = 'rgba(52,211,153,0.55)'; ctx.lineWidth = 1.2;
+            ctx.beginPath(); ctx.moveTo(lx - 18, horizonY * 0.35); ctx.lineTo(lx - 54, horizonY * 0.68); ctx.moveTo(lx + 14, horizonY * 0.52); ctx.lineTo(lx + 46, horizonY * 0.82); ctx.stroke();
+        }
         const spanW = W * 0.26, towerH = H * 0.19, deckY = horizonY - H * 0.045;
         ctx.strokeStyle = 'rgba(16,185,129,0.42)'; ctx.lineWidth = 1.2;
         for (let x = cx - spanW; x <= cx + spanW; x += 18) { const norm = (x - cx) / spanW, cableY = (horizonY - towerH) + (1 - norm * norm) * (deckY - (horizonY - towerH) - 6); ctx.beginPath(); ctx.moveTo(x, cableY); ctx.lineTo(x, deckY); ctx.stroke(); }
         ctx.strokeStyle = '#10b981'; ctx.lineWidth = 2.4; ctx.beginPath(); ctx.moveTo(cx - spanW, horizonY - towerH); ctx.quadraticCurveTo(cx, deckY - 6, cx + spanW, horizonY - towerH); ctx.stroke();
         ctx.beginPath(); ctx.moveTo(0, deckY); ctx.lineTo(cx - spanW, horizonY - towerH); ctx.moveTo(cx + spanW, horizonY - towerH); ctx.lineTo(W, deckY); ctx.stroke();
         ctx.fillStyle = '#041214'; ctx.fillRect(0, deckY, W, 4);
-        for (let tr = 0; tr < 6; tr++) {
-            const tx = ((now * (tr % 2 === 0 ? 0.08 : -0.07) + tr * 200) % W + W) % W;
-            ctx.fillStyle = tr % 2 === 0 ? '#fef08a' : '#ff1e42'; ctx.fillRect(tx, deckY - 1.8, 6, 1.8);
+        // Animated bridge deck traffic light pulses
+        for (let tr = 0; tr < 8; tr++) {
+            const tx = ((now * (tr % 2 === 0 ? 0.09 : -0.08) + tr * 160) % W + W) % W;
+            ctx.fillStyle = tr % 2 === 0 ? '#fef08a' : '#ff1e42';
+            ctx.fillRect(tx, deckY - 2, 7, 2);
         }
-        [-1, 1].forEach(s => { const tx = cx + s * spanW; ctx.fillStyle = '#061a1e'; ctx.strokeStyle = '#10b981'; ctx.lineWidth = 1.8; ctx.beginPath(); ctx.moveTo(tx - 12, horizonY); ctx.lineTo(tx - 6, horizonY - towerH); ctx.lineTo(tx + 6, horizonY - towerH); ctx.lineTo(tx + 12, horizonY); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.fillStyle = '#34d399'; ctx.beginPath(); ctx.arc(tx, horizonY - towerH - 3, 3, 0, Math.PI * 2); ctx.fill(); });
+        [-1, 1].forEach((s, idx) => {
+            const tx = cx + s * spanW; ctx.fillStyle = '#061a1e'; ctx.strokeStyle = '#10b981'; ctx.lineWidth = 1.8;
+            ctx.beginPath(); ctx.moveTo(tx - 12, horizonY); ctx.lineTo(tx - 6, horizonY - towerH); ctx.lineTo(tx + 6, horizonY - towerH); ctx.lineTo(tx + 12, horizonY); ctx.closePath(); ctx.fill(); ctx.stroke();
+            const beaconPulse = 2.5 + Math.sin(now * 0.008 + idx * Math.PI) * 1.4;
+            ctx.fillStyle = '#34d399'; ctx.beginPath(); ctx.arc(tx, horizonY - towerH - 3, beaconPulse, 0, Math.PI * 2); ctx.fill();
+        });
     } else if (hType === 'solar') {
-        // 3: SOLAR OVERDRIVE (Sun 100% up above horizonY, centered solar corona, clean solar flare crown, no hollow circles or drooping wires!)
-        const r = u * 0.115, cy = horizonY - r * 1.22;
-        drawCenteredCelestialAura(cx, cy, r * 2.6, '#fff7ed', 'rgba(249,115,22,0.42)');
-
-        // Rotating triangular solar corona flare crown
-        ctx.save(); ctx.translate(cx, cy); ctx.rotate(now * 0.0008);
-        const spikes = 12;
-        ctx.fillStyle = 'rgba(251,146,60,0.45)';
-        ctx.beginPath();
-        for (let i = 0; i < spikes * 2; i++) {
-            const ang = (i / (spikes * 2)) * Math.PI * 2;
-            const rad = (i % 2 === 0) ? r * (1.26 + Math.sin(now * 0.004 + i) * 0.08) : r * 1.04;
-            if (i === 0) ctx.moveTo(Math.cos(ang) * rad, Math.sin(ang) * rad);
-            else ctx.lineTo(Math.cos(ang) * rad, Math.sin(ang) * rad);
+        const r = u * 0.125, cy = horizonY - r * 0.85;
+        // Rotating outer solar corona ring & animated erupting plasma loops
+        ctx.save(); ctx.translate(cx, cy);
+        for (let i = 0; i < 8; i++) {
+            const a = (i / 8) * Math.PI * 2 + now * 0.0012;
+            const loopR = r * (0.22 + Math.sin(now * 0.004 + i * 1.7) * 0.10);
+            ctx.strokeStyle = i % 2 === 0 ? 'rgba(251,146,60,0.75)' : 'rgba(254,240,138,0.65)';
+            ctx.lineWidth = 2.2;
+            ctx.beginPath(); ctx.arc(Math.cos(a) * r * 0.96, Math.sin(a) * r * 0.96, loopR, 0, Math.PI * 2); ctx.stroke();
         }
-        ctx.closePath(); ctx.fill();
         ctx.restore();
-
-        // Outer & inner solar rings
-        ctx.strokeStyle = 'rgba(251,191,36,0.55)'; ctx.lineWidth = 2;
-        ctx.beginPath(); ctx.arc(cx, cy, r * 1.12, 0, Math.PI * 2); ctx.stroke();
-
-        // Full blazing solar sphere (100% above horizonY!)
-        const sunG = ctx.createRadialGradient(cx, cy - r * 0.2, r * 0.1, cx, cy, r);
-        sunG.addColorStop(0, '#ffffff');
-        sunG.addColorStop(0.55, '#fef08a');
-        sunG.addColorStop(1, '#f97316');
-        ctx.fillStyle = sunG; ctx.strokeStyle = '#f59e0b'; ctx.lineWidth = 2.8;
+        ctx.fillStyle = '#fff7ed'; ctx.strokeStyle = '#f97316'; ctx.lineWidth = 3;
         ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-
         [-1, 1].forEach(s => {
-            const px = cx + s * (W * 0.27), py = horizonY - H * 0.115 + Math.sin(now * 0.0025 + s) * 4;
-            if (showP) { ctx.fillStyle = 'rgba(245,158,11,0.14)'; ctx.fillRect(px - 5, 0, 10, horizonY); }
+            const bob = Math.sin(now * 0.003 + s) * 6;
+            const px = cx + s * (W * 0.27), py = horizonY - H * 0.115 + bob;
+            if (showP) { ctx.fillStyle = 'rgba(245,158,11,0.16)'; ctx.fillRect(px - 5, 0, 10, horizonY); }
+            // Energy tether arc from obelisk to solar core
+            ctx.strokeStyle = 'rgba(251,191,36,0.45)'; ctx.lineWidth = 1.6;
+            ctx.beginPath(); ctx.moveTo(px, py); ctx.quadraticCurveTo((px + cx) * 0.5, cy - 28 + bob * 1.5, cx + s * r, cy); ctx.stroke();
             ctx.fillStyle = '#1c080d'; ctx.strokeStyle = '#f59e0b'; ctx.lineWidth = 1.8;
-            ctx.beginPath(); ctx.moveTo(px, py - 24); ctx.lineTo(px + 20, py); ctx.lineTo(px, py + 24); ctx.lineTo(px - 20, py); ctx.closePath(); ctx.fill(); ctx.stroke();
-            ctx.fillStyle = '#fde047'; ctx.beginPath(); ctx.arc(px, py, 3.5, 0, Math.PI * 2); ctx.fill();
-            ctx.beginPath(); ctx.moveTo(px - 16, horizonY); ctx.lineTo(px, py + 24); ctx.lineTo(px + 16, horizonY); ctx.stroke();
+            ctx.beginPath(); ctx.moveTo(px, py - 26); ctx.lineTo(px + 22, py); ctx.lineTo(px, py + 26); ctx.lineTo(px - 22, py); ctx.closePath(); ctx.fill(); ctx.stroke();
+            ctx.beginPath(); ctx.moveTo(px - 18, horizonY); ctx.lineTo(px, py + 26); ctx.lineTo(px + 18, horizonY); ctx.stroke();
         });
     } else if (hType === 'cryo') {
-        if (showP) { for (let band = 0; band < 3; band++) { ctx.strokeStyle = band === 0 ? 'rgba(56,189,248,0.34)' : (band === 1 ? 'rgba(52,211,153,0.28)' : 'rgba(192,132,252,0.22)'); ctx.lineWidth = 12 - band * 3; ctx.beginPath(); for (let x = 0; x <= W; x += 32) { const y = horizonY * (0.22 + band * 0.12) + Math.sin(x * 0.011 + now * 0.0016 + band) * 14; if (x === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y); } ctx.stroke(); } }
-        [[-0.38, 0.11], [-0.22, 0.18], [-0.08, 0.13], [0, 0.22], [0.11, 0.14], [0.25, 0.19], [0.39, 0.12]].forEach(([ox, oh]) => { const px = cx + ox * W, pw = W * 0.13, ph = H * oh; ctx.fillStyle = '#041529'; ctx.strokeStyle = '#7dd3fc'; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.moveTo(px - pw, horizonY); ctx.lineTo(px, horizonY - ph); ctx.lineTo(px + pw, horizonY); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.fillStyle = 'rgba(224,242,254,0.25)'; ctx.beginPath(); ctx.moveTo(px, horizonY - ph); ctx.lineTo(px + pw, horizonY); ctx.lineTo(px + pw * 0.15, horizonY); ctx.closePath(); ctx.fill(); });
-    } else if (hType === 'bio') {
-        const mr = u * 0.095, mcy = horizonY - mr * 1.32, pulse = 1 + Math.sin(now * 0.0035) * 0.08;
-        drawCenteredCelestialAura(cx, mcy, mr * 2.6, 'rgba(187,247,208,0.75)', 'rgba(34,197,94,0.32)');
-        if (showP) { for (let b = -2; b <= 2; b++) { if (b === 0) continue; const bx = cx + b * (W * 0.18) + Math.sin(now * 0.0015 + b) * 10; ctx.fillStyle = 'rgba(74,222,128,0.11)'; ctx.fillRect(bx - 5, 0, 10, horizonY); } }
-        ctx.save(); ctx.translate(cx, mcy);
-        for (let r = 0; r < 2; r++) { ctx.save(); ctx.rotate(now * (r === 0 ? 0.0012 : -0.0015) + r * 1.1); ctx.strokeStyle = r === 0 ? 'rgba(74,222,128,0.55)' : 'rgba(0,245,212,0.55)'; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.ellipse(0, 0, mr * 1.48, mr * 0.38, 0, Math.PI, Math.PI * 2); ctx.stroke(); ctx.restore(); }
-        ctx.fillStyle = '#032211'; ctx.strokeStyle = '#4ade80'; ctx.lineWidth = 2.2; ctx.beginPath(); ctx.arc(0, 0, mr * pulse, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-        ctx.fillStyle = 'rgba(34,197,94,0.38)'; ctx.beginPath(); ctx.arc(0, 0, mr * 0.58 * pulse, 0, Math.PI * 2); ctx.fill();
-        ctx.fillStyle = '#bbf7d0'; ctx.beginPath(); ctx.arc(0, 0, mr * 0.24 * pulse, 0, Math.PI * 2); ctx.fill();
-        for (let r = 0; r < 2; r++) { ctx.save(); ctx.rotate(now * (r === 0 ? 0.0012 : -0.0015) + r * 1.1); ctx.strokeStyle = r === 0 ? '#4ade80' : '#00f5d4'; ctx.lineWidth = 1.9; ctx.beginPath(); ctx.ellipse(0, 0, mr * 1.48, mr * 0.38, 0, 0, Math.PI); ctx.stroke(); for (let n = 0; n < 6; n++) { const a = (n / 6) * Math.PI * 2 + now * 0.002; if (Math.sin(a) < 0) continue; ctx.fillStyle = '#fef08a'; ctx.beginPath(); ctx.arc(Math.cos(a) * mr * 1.48, Math.sin(a) * mr * 0.38, 2.5, 0, Math.PI * 2); ctx.fill(); } ctx.restore(); }
+        if (showP) {
+            for (let band = 0; band < 3; band++) {
+                ctx.strokeStyle = band === 0 ? 'rgba(56,189,248,0.38)' : (band === 1 ? 'rgba(52,211,153,0.32)' : 'rgba(192,132,252,0.26)');
+                ctx.lineWidth = 13 - band * 3; ctx.beginPath();
+                for (let x = 0; x <= W; x += 28) { const y = horizonY * (0.20 + band * 0.11) + Math.sin(x * 0.012 + now * 0.0022 + band) * 16; if (x === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y); }
+                ctx.stroke();
+            }
+        }
+        // Rotating Cryo-Singularity crystal core above the peaks
+        const cryY = horizonY - H * 0.25 + Math.sin(now * 0.003) * 5, cryR = u * 0.048;
+        ctx.save(); ctx.translate(cx, cryY); ctx.rotate(now * 0.0015);
+        ctx.strokeStyle = '#7dd3fc'; ctx.fillStyle = 'rgba(12,53,89,0.75)'; ctx.lineWidth = 1.8;
+        ctx.beginPath(); ctx.moveTo(0, -cryR * 1.3); ctx.lineTo(cryR, 0); ctx.lineTo(0, cryR * 1.3); ctx.lineTo(-cryR, 0); ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.rotate(-now * 0.003); ctx.strokeStyle = '#e0f2fe';
+        ctx.strokeRect(-cryR * 0.55, -cryR * 0.55, cryR * 1.1, cryR * 1.1);
         ctx.restore();
-        [-0.35, -0.20, 0.20, 0.35].forEach((ox, i) => { const sway = Math.sin(now * 0.0022 + i) * 6, mx = cx + ox * W + sway, stemH = H * (i % 2 === 0 ? 0.10 : 0.145), capR = u * (i % 2 === 0 ? 0.052 : 0.072), topY = horizonY - stemH; ctx.fillStyle = '#041f11'; ctx.strokeStyle = '#22c55e'; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(cx + ox * W - 6, horizonY); ctx.quadraticCurveTo(mx - 2, horizonY - stemH * 0.5, mx - 4, topY); ctx.lineTo(mx + 4, topY); ctx.quadraticCurveTo(mx + 2, horizonY - stemH * 0.5, cx + ox * W + 6, horizonY); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.fillStyle = '#06371c'; ctx.strokeStyle = '#4ade80'; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(mx, topY, capR, capR * 0.44, 0, Math.PI, 0, false); ctx.closePath(); ctx.fill(); ctx.stroke(); for (let g = -2; g <= 2; g++) { const tendrilH = 10 + Math.sin(now * 0.004 + i + g) * 5; ctx.strokeStyle = 'rgba(0,245,212,0.55)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(mx + g * (capR * 0.32), topY); ctx.lineTo(mx + g * (capR * 0.32) + sway * 0.4, topY + tendrilH); ctx.stroke(); } });
+        [[-0.38, 0.11], [-0.22, 0.18], [-0.08, 0.13], [0, 0.20], [0.11, 0.14], [0.25, 0.19], [0.39, 0.12]].forEach(([ox, oh]) => { const px = cx + ox * W, pw = W * 0.13, ph = H * oh; ctx.fillStyle = '#041529'; ctx.strokeStyle = '#7dd3fc'; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.moveTo(px - pw, horizonY); ctx.lineTo(px, horizonY - ph); ctx.lineTo(px + pw, horizonY); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.fillStyle = 'rgba(224,242,254,0.25)'; ctx.beginPath(); ctx.moveTo(px, horizonY - ph); ctx.lineTo(px + pw, horizonY); ctx.lineTo(px + pw * 0.15, horizonY); ctx.closePath(); ctx.fill(); });
+    } else if (hType === 'bio') {
+        const mr = u * 0.095, mcy = horizonY - mr * 1.32, pulse = 1 + Math.sin(now * 0.0038) * 0.09;
+        if (showP) { for (let b = -2; b <= 2; b++) { if (b === 0) continue; const bx = cx + b * (W * 0.18) + Math.sin(now * 0.0018 + b) * 12; ctx.fillStyle = 'rgba(74,222,128,0.11)'; ctx.fillRect(bx - 5, 0, 10, horizonY); } }
+        ctx.save(); ctx.translate(cx, mcy);
+        // Back half of 3D orbital spore rings
+        for (let r = 0; r < 2; r++) {
+            ctx.save(); ctx.rotate(now * (r === 0 ? 0.0014 : -0.0018) + r * 1.1);
+            ctx.strokeStyle = r === 0 ? 'rgba(74,222,128,0.55)' : 'rgba(0,245,212,0.55)'; ctx.lineWidth = 1.6;
+            ctx.beginPath(); ctx.ellipse(0, 0, mr * 1.52, mr * 0.40, 0, Math.PI, Math.PI * 2); ctx.stroke();
+            ctx.restore();
+        }
+        // Pulsing Bio-Nucleus Sphere
+        ctx.fillStyle = '#032211'; ctx.strokeStyle = '#4ade80'; ctx.lineWidth = 2.2; ctx.beginPath(); ctx.arc(0, 0, mr * pulse, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = 'rgba(34,197,94,0.42)'; ctx.beginPath(); ctx.arc(0, 0, mr * 0.60 * pulse, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#bbf7d0'; ctx.beginPath(); ctx.arc(0, 0, mr * 0.25 * pulse, 0, Math.PI * 2); ctx.fill();
+        // Front half of 3D orbital spore rings + orbiting nodes
+        for (let r = 0; r < 2; r++) {
+            ctx.save(); ctx.rotate(now * (r === 0 ? 0.0014 : -0.0018) + r * 1.1);
+            ctx.strokeStyle = r === 0 ? '#4ade80' : '#00f5d4'; ctx.lineWidth = 2.0;
+            ctx.beginPath(); ctx.ellipse(0, 0, mr * 1.52, mr * 0.40, 0, 0, Math.PI); ctx.stroke();
+            for (let n = 0; n < 6; n++) {
+                const a = (n / 6) * Math.PI * 2 + now * 0.0025;
+                if (Math.sin(a) < -0.2) continue;
+                ctx.fillStyle = '#fef08a'; ctx.beginPath(); ctx.arc(Math.cos(a) * mr * 1.52, Math.sin(a) * mr * 0.40, 2.6, 0, Math.PI * 2); ctx.fill();
+            }
+            ctx.restore();
+        }
+        ctx.restore();
+        [-0.35, -0.20, 0.20, 0.35].forEach((ox, i) => { const sway = Math.sin(now * 0.0024 + i) * 7, mx = cx + ox * W + sway, stemH = H * (i % 2 === 0 ? 0.10 : 0.145), capR = u * (i % 2 === 0 ? 0.052 : 0.072), topY = horizonY - stemH; ctx.fillStyle = '#041f11'; ctx.strokeStyle = '#22c55e'; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(cx + ox * W - 6, horizonY); ctx.quadraticCurveTo(mx - 2, horizonY - stemH * 0.5, mx - 4, topY); ctx.lineTo(mx + 4, topY); ctx.quadraticCurveTo(mx + 2, horizonY - stemH * 0.5, cx + ox * W + 6, horizonY); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.fillStyle = '#06371c'; ctx.strokeStyle = '#4ade80'; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(mx, topY, capR, capR * 0.44, 0, Math.PI, 0, false); ctx.closePath(); ctx.fill(); ctx.stroke(); for (let g = -2; g <= 2; g++) { const tendrilH = 10 + Math.sin(now * 0.004 + i + g) * 5; ctx.strokeStyle = 'rgba(0,245,212,0.55)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(mx + g * (capR * 0.32), topY); ctx.lineTo(mx + g * (capR * 0.32) + sway * 0.4, topY + tendrilH); ctx.stroke(); } });
     } else if (hType === 'eclipse') {
         const r = u * 0.105, ecy = horizonY - r * 1.25;
-        drawCenteredCelestialAura(cx, ecy, r * 2.5, 'rgba(251,113,133,0.65)', 'rgba(225,29,72,0.32)');
-        ctx.strokeStyle = 'rgba(244,63,94,0.35)'; ctx.lineWidth = 8; ctx.beginPath(); ctx.arc(cx, ecy, r * 1.14, 0, Math.PI * 2); ctx.stroke();
+        // Animated coronal plasma streamers radiating from eclipse
+        for (let c = 0; c < 12; c++) {
+            const ang = (c / 12) * Math.PI * 2 + now * 0.0009;
+            const len = r * (1.28 + Math.sin(now * 0.004 + c * 1.9) * 0.18);
+            ctx.strokeStyle = c % 2 === 0 ? 'rgba(244,63,94,0.42)' : 'rgba(251,113,133,0.28)';
+            ctx.lineWidth = 2.4;
+            ctx.beginPath(); ctx.moveTo(cx + Math.cos(ang) * r * 0.95, ecy + Math.sin(ang) * r * 0.95); ctx.lineTo(cx + Math.cos(ang) * len, ecy + Math.sin(ang) * len); ctx.stroke();
+        }
+        ctx.strokeStyle = 'rgba(244,63,94,0.38)'; ctx.lineWidth = 8; ctx.beginPath(); ctx.arc(cx, ecy, r * 1.14, 0, Math.PI * 2); ctx.stroke();
         ctx.fillStyle = '#040002'; ctx.strokeStyle = '#fb7185'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(cx, ecy, r, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-        const fx = cx + r * 0.72, fy = ecy - r * 0.68;
-        ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(fx, fy, 5 + Math.sin(now * 0.005) * 1.5, 0, Math.PI * 2); ctx.fill();
-        ctx.strokeStyle = '#ffe4e6'; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.moveTo(fx - 12, fy); ctx.lineTo(fx + 12, fy); ctx.moveTo(fx, fy - 12); ctx.lineTo(fx, fy + 12); ctx.stroke();
+        const dAng = -0.75 + Math.sin(now * 0.0016) * 0.25;
+        const dx = cx + Math.cos(dAng) * r, dy = ecy + Math.sin(dAng) * r;
+        ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(dx, dy, 5.5 + Math.sin(now * 0.006) * 1.6, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = '#ffe4e6'; ctx.lineWidth = 1.5;
+        ctx.beginPath(); ctx.moveTo(dx - 13, dy); ctx.lineTo(dx + 13, dy); ctx.moveTo(dx, dy - 13); ctx.lineTo(dx, dy + 13); ctx.stroke();
         for (let s = -5; s <= 5; s++) { if (s === 0) continue; const sx = cx + s * (W * 0.075), sh = H * (Math.abs(s) % 2 === 1 ? 0.15 : 0.10); ctx.fillStyle = '#120307'; ctx.strokeStyle = '#f43f5e88'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(sx - 10, horizonY); ctx.lineTo(sx - 6, horizonY - sh * 0.55); ctx.lineTo(sx, horizonY - sh); ctx.lineTo(sx + 6, horizonY - sh * 0.55); ctx.lineTo(sx + 10, horizonY); ctx.closePath(); ctx.fill(); ctx.stroke(); }
     } else if (hType === 'tachyon') {
-        const coreY = horizonY - H * 0.14, coreR = u * 0.056;
-        drawCenteredCelestialAura(cx, coreY, coreR * 3.8, 'rgba(254,240,138,0.65)', 'rgba(192,132,252,0.32)');
-        const gTilt = now * 0.002;
-        ctx.strokeStyle = 'rgba(192,132,252,0.55)'; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.ellipse(cx, coreY, coreR * 1.65, coreR * 0.45, gTilt, Math.PI, Math.PI * 2); ctx.stroke();
-        ctx.fillStyle = '#1e0b3b'; ctx.strokeStyle = '#eab308'; ctx.lineWidth = 2.2; ctx.beginPath(); ctx.arc(cx, coreY, coreR, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-        ctx.strokeStyle = '#c084fc'; ctx.lineWidth = 2.0; ctx.beginPath(); ctx.ellipse(cx, coreY, coreR * 1.65, coreR * 0.45, gTilt, 0, Math.PI); ctx.stroke();
-        [-1, 1].forEach(s => { const tx = cx + s * (W * 0.24), th = H * 0.17; ctx.fillStyle = '#120726'; ctx.strokeStyle = '#c084fc'; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(tx - 14, horizonY); ctx.lineTo(tx - 6, horizonY - th); ctx.lineTo(tx + 6, horizonY - th); ctx.lineTo(tx + 14, horizonY); ctx.closePath(); ctx.fill(); ctx.stroke(); for (let r = 1; r <= 3; r++) ctx.strokeRect(tx - 11, horizonY - th * (0.28 * r), 22, 4); ctx.strokeStyle = '#fde047'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(tx, horizonY - th); ctx.quadraticCurveTo((tx + cx) * 0.5, coreY - 18 + Math.sin(now * 0.018 + s) * 12, cx + s * coreR, coreY); ctx.stroke(); });
+        const coreY = horizonY - H * 0.145, coreR = u * 0.056;
+        // Expanding tachyon shock pulse ring
+        const pulseProg = (now * 0.0012) % 1;
+        ctx.strokeStyle = `rgba(234,179,8,${(1 - pulseProg) * 0.55})`; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.arc(cx, coreY, coreR * (1.2 + pulseProg * 1.9), 0, Math.PI * 2); ctx.stroke();
+        // Back half of gimbal ring
+        const gTilt = now * 0.0024;
+        ctx.strokeStyle = 'rgba(192,132,252,0.55)'; ctx.lineWidth = 1.8;
+        ctx.beginPath(); ctx.ellipse(cx, coreY, coreR * 1.72, coreR * 0.48, gTilt, Math.PI, Math.PI * 2); ctx.stroke();
+        // Reactor Core
+        ctx.fillStyle = '#1e0b3b'; ctx.strokeStyle = '#eab308'; ctx.lineWidth = 2.4; ctx.beginPath(); ctx.arc(cx, coreY, coreR, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#fef08a'; ctx.beginPath(); ctx.arc(cx, coreY, coreR * 0.38, 0, Math.PI * 2); ctx.fill();
+        // Front half of gimbal ring
+        ctx.strokeStyle = '#c084fc'; ctx.lineWidth = 2.2;
+        ctx.beginPath(); ctx.ellipse(cx, coreY, coreR * 1.72, coreR * 0.48, gTilt, 0, Math.PI); ctx.stroke();
+        [-1, 1].forEach(s => {
+            const tx = cx + s * (W * 0.24), th = H * 0.17;
+            ctx.fillStyle = '#120726'; ctx.strokeStyle = '#c084fc'; ctx.lineWidth = 1.6;
+            ctx.beginPath(); ctx.moveTo(tx - 14, horizonY); ctx.lineTo(tx - 6, horizonY - th); ctx.lineTo(tx + 6, horizonY - th); ctx.lineTo(tx + 14, horizonY); ctx.closePath(); ctx.fill(); ctx.stroke();
+            for (let r = 1; r <= 3; r++) ctx.strokeRect(tx - 11, horizonY - th * (0.28 * r), 22, 4);
+            ctx.strokeStyle = '#fde047'; ctx.lineWidth = 2.1;
+            ctx.beginPath(); ctx.moveTo(tx, horizonY - th);
+            ctx.quadraticCurveTo((tx + cx) * 0.5, coreY - 20 + Math.sin(now * 0.022 + s) * 15, cx + s * coreR, coreY); ctx.stroke();
+        });
     } else if (hType === 'dune') {
-        ctx.fillStyle = '#fef08a'; ctx.beginPath(); ctx.arc(cx - W * 0.09, horizonY - H * 0.16, u * 0.038, 0, Math.PI * 2); ctx.fill();
-        ctx.fillStyle = '#f97316'; ctx.beginPath(); ctx.arc(cx + W * 0.10, horizonY - H * 0.11, u * 0.066, 0, Math.PI * 2); ctx.fill();
-        [[-0.23, 0.11, 0.10], [0, 0.16, 0.15], [0.23, 0.11, 0.10]].forEach(([ox, pwR, phR]) => { const px = cx + ox * W, pw = W * pwR, ph = H * phR; ctx.fillStyle = '#120902'; ctx.strokeStyle = '#fbbf24'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(px - pw, horizonY); ctx.lineTo(px, horizonY - ph); ctx.lineTo(px + pw * 0.85, horizonY); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.fillStyle = '#291505'; ctx.beginPath(); ctx.moveTo(px, horizonY - ph); ctx.lineTo(px + pw * 0.85, horizonY); ctx.lineTo(px + pw * 0.1, horizonY); ctx.closePath(); ctx.fill(); ctx.fillStyle = '#fde68a'; ctx.beginPath(); ctx.moveTo(px - pw * 0.18, horizonY - ph * 0.82); ctx.lineTo(px, horizonY - ph); ctx.lineTo(px + pw * 0.15, horizonY - ph * 0.82); ctx.closePath(); ctx.fill(); });
+        const orbitA = now * 0.0012;
+        ctx.fillStyle = '#fef08a'; ctx.beginPath(); ctx.arc(cx - W * 0.09 + Math.cos(orbitA) * 14, horizonY - H * 0.16 + Math.sin(orbitA) * 6, u * 0.038, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#f97316'; ctx.beginPath(); ctx.arc(cx + W * 0.10, horizonY - H * 0.11, u * 0.068, 0, Math.PI * 2); ctx.fill();
+        [[-0.23, 0.11, 0.10], [0, 0.16, 0.15], [0.23, 0.11, 0.10]].forEach(([ox, pwR, phR], idx) => {
+            const px = cx + ox * W, pw = W * pwR, ph = H * phR;
+            const hover = Math.sin(now * 0.0035 + idx) * 3.5;
+            ctx.fillStyle = '#120902'; ctx.strokeStyle = '#fbbf24'; ctx.lineWidth = 1.5;
+            ctx.beginPath(); ctx.moveTo(px - pw, horizonY); ctx.lineTo(px, horizonY - ph); ctx.lineTo(px + pw * 0.85, horizonY); ctx.closePath(); ctx.fill(); ctx.stroke();
+            ctx.fillStyle = '#291505'; ctx.beginPath(); ctx.moveTo(px, horizonY - ph); ctx.lineTo(px + pw * 0.85, horizonY); ctx.lineTo(px + pw * 0.1, horizonY); ctx.closePath(); ctx.fill();
+            // Levitating golden pyramid capstone
+            ctx.fillStyle = '#fde68a'; ctx.beginPath(); ctx.moveTo(px - pw * 0.18, horizonY - ph * 0.82 - hover); ctx.lineTo(px, horizonY - ph - hover - 3); ctx.lineTo(px + pw * 0.15, horizonY - ph * 0.82 - hover); ctx.closePath(); ctx.fill();
+        });
     } else if (hType === 'sakura') {
         const mr = u * 0.125; ctx.fillStyle = 'rgba(251,207,232,0.88)'; ctx.beginPath(); ctx.arc(cx, horizonY - mr * 0.55, mr, Math.PI, 0, false); ctx.fill();
         const fw = W * 0.26, fh = H * 0.16; ctx.fillStyle = '#12061c'; ctx.strokeStyle = '#f472b6'; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(cx - fw, horizonY); ctx.quadraticCurveTo(cx - fw * 0.35, horizonY - fh * 0.35, cx - fw * 0.14, horizonY - fh); ctx.lineTo(cx + fw * 0.14, horizonY - fh); ctx.quadraticCurveTo(cx + fw * 0.35, horizonY - fh * 0.35, cx + fw, horizonY); ctx.closePath(); ctx.fill(); ctx.stroke();
         ctx.fillStyle = '#fdf2f8'; ctx.beginPath(); ctx.moveTo(cx - fw * 0.14, horizonY - fh); ctx.lineTo(cx + fw * 0.14, horizonY - fh); ctx.lineTo(cx + fw * 0.22, horizonY - fh * 0.68); ctx.lineTo(cx, horizonY - fh * 0.76); ctx.lineTo(cx - fw * 0.22, horizonY - fh * 0.68); ctx.closePath(); ctx.fill();
+        // Drifting glowing sky lanterns
+        for (let l = 0; l < 6; l++) {
+            const lx = cx + Math.sin(now * 0.001 + l * 2.1) * (W * 0.36);
+            const ly = horizonY - 16 - ((now * 0.018 + l * 28) % (H * 0.22));
+            ctx.fillStyle = '#fde047'; ctx.beginPath(); ctx.arc(lx, ly, 2.2, 0, Math.PI * 2); ctx.fill();
+        }
         const px = cx - W * 0.29; for (let t = 0; t < 4; t++) { const tw = 26 - t * 4, ty = horizonY - 10 - t * 11; ctx.fillStyle = '#1a0826'; ctx.strokeStyle = '#ec4899'; ctx.lineWidth = 1.2; ctx.fillRect(px - tw * 0.5, ty, tw, 8); ctx.beginPath(); ctx.moveTo(px - tw * 0.75, ty); ctx.lineTo(px + tw * 0.75, ty); ctx.stroke(); }
         const tx = cx + W * 0.29; ctx.fillStyle = '#ec4899'; ctx.fillRect(tx - 14, horizonY - 32, 4, 32); ctx.fillRect(tx + 10, horizonY - 32, 4, 32); ctx.fillRect(tx - 22, horizonY - 34, 44, 4); ctx.fillRect(tx - 17, horizonY - 23, 34, 3);
     } else if (hType === 'matrix') {
         if (showP) { ctx.fillStyle = 'rgba(34,197,94,0.28)'; for (let c = 0; c < 22; c++) { const mx = (c / 22) * W, my = (now * 0.09 + c * 53) % (horizonY - 14); ctx.fillRect(mx, my, 2.5, 14); ctx.fillStyle = '#bbf7d0'; ctx.fillRect(mx, my + 12, 2.5, 3); ctx.fillStyle = 'rgba(34,197,94,0.28)'; } }
-        const mr = u * 0.105, cy = horizonY - mr * 1.22;
-        drawCenteredCelestialAura(cx, cy, mr * 2.5, 'rgba(134,239,172,0.55)', 'rgba(34,197,94,0.25)');
-        ctx.save(); ctx.translate(cx, cy); ctx.strokeStyle = '#22c55e'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(0, 0, mr * 1.18, 0, Math.PI * 2); ctx.stroke(); ctx.rotate(now * 0.0012); ctx.fillStyle = '#021407'; ctx.beginPath(); ctx.moveTo(0, -mr); ctx.lineTo(mr, 0); ctx.lineTo(0, mr); ctx.lineTo(-mr, 0); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.strokeRect(-mr * 0.55, -mr * 0.55, mr * 1.1, mr * 1.1); ctx.restore();
+        const mr = u * 0.105, cy = horizonY - mr * 1.18;
+        ctx.save(); ctx.translate(cx, cy);
+        const pulseR = mr * (1.15 + ((now * 0.001) % 0.65));
+        ctx.strokeStyle = `rgba(74,222,128,${1 - ((now * 0.001) % 0.65)})`; ctx.lineWidth = 1.6;
+        ctx.beginPath(); ctx.arc(0, 0, pulseR, 0, Math.PI * 2); ctx.stroke();
+        ctx.strokeStyle = '#22c55e'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(0, 0, mr * 1.18, 0, Math.PI * 2); ctx.stroke();
+        ctx.rotate(now * 0.0014); ctx.fillStyle = '#021407';
+        ctx.beginPath(); ctx.moveTo(0, -mr); ctx.lineTo(mr, 0); ctx.lineTo(0, mr); ctx.lineTo(-mr, 0); ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.rotate(-now * 0.0028); ctx.strokeStyle = '#86efac';
+        ctx.strokeRect(-mr * 0.55, -mr * 0.55, mr * 1.1, mr * 1.1);
+        ctx.restore();
     } else if (hType === 'saturn') {
-        // 11: SATURN ORBIT (Screenshot 1 Fixed: Centered indigo aura, no crooked blue circle on top, no grey spot, true 3D back/front ring wrapping & orbiting moons!)
-        const r = u * 0.105, cy = horizonY - r * 1.38;
-        const tilt = -0.18 + Math.sin(now * 0.0009) * 0.035;
+        // 11: SATURN ORBIT (Elevated in sky like Black Hole + True 3D Back/Front Ring Occlusion + Rich Orbiting Moons & Ring Particles!)
+        const r = u * 0.102, cy = horizonY - r * 1.38;
+        const tilt = -0.18 + Math.sin(now * 0.0011) * 0.045;
         const cosT = Math.cos(tilt), sinT = Math.sin(tilt);
 
-        drawCenteredCelestialAura(cx, cy, r * 2.75, 'rgba(199,210,254,0.48)', 'rgba(99,102,241,0.24)');
-
-        // Orbiting moons (Back pass behind planet)
+        // Orbiting moons on 3D tilted paths (Draw moons currently BEHIND Saturn first!)
         const moons = [
-            { orbitRx: r * 2.65, orbitRy: r * 0.48, spd: 0.0010, phase: 0.5, sz: 5.0, col: '#c7d2fe', glow: '#818cf8' },
-            { orbitRx: r * 3.10, orbitRy: r * 0.56, spd: -0.0007, phase: 3.6, sz: 6.5, col: '#e0e7ff', glow: '#6366f1' }
+            { orbitRx: r * 2.75, orbitRy: r * 0.52, spd: 0.0011, phase: 0.4, sz: 5.2, col: '#fde68a', glow: '#f59e0b' },
+            { orbitRx: r * 2.15, orbitRy: r * 0.40, spd: -0.0018, phase: 2.5, sz: 3.6, col: '#e0f2fe', glow: '#38bdf8' },
+            { orbitRx: r * 3.20, orbitRy: r * 0.60, spd: 0.00075, phase: 4.2, sz: 6.5, col: '#c7d2fe', glow: '#818cf8' }
         ];
         moons.forEach(m => {
             const a = now * m.spd + m.phase;
-            if (Math.sin(a) >= 0) return;
+            if (Math.sin(a) >= 0) return; // Front pass drawn after planet
             const lx = Math.cos(a) * m.orbitRx, ly = Math.sin(a) * m.orbitRy;
-            ctx.fillStyle = m.col;
-            ctx.beginPath(); ctx.arc(cx + (lx * cosT - ly * sinT), cy + (lx * sinT + ly * cosT), m.sz * 0.85, 0, Math.PI * 2); ctx.fill();
+            const mx = cx + (lx * cosT - ly * sinT), my = cy + (lx * sinT + ly * cosT);
+            ctx.fillStyle = m.col; ctx.beginPath(); ctx.arc(mx, my, m.sz * 0.85, 0, Math.PI * 2); ctx.fill();
         });
 
-        // 1. Back half of Saturn's rings (Math.PI to Math.PI * 2 — hidden behind planet body!)
+        // 1. BACK HALF OF SATURN'S RINGS (Math.PI to Math.PI * 2 — occluded behind planet body!)
         ctx.save(); ctx.translate(cx, cy); ctx.rotate(tilt);
-        for (let ring = 0; ring < 3; ring++) {
-            ctx.strokeStyle = ring === 1 ? 'rgba(199,210,254,0.78)' : 'rgba(129,140,248,0.50)';
-            ctx.lineWidth = ring === 1 ? 3.8 : 1.8;
-            ctx.beginPath(); ctx.ellipse(0, 0, r * (1.65 + ring * 0.35), r * (0.28 + ring * 0.07), 0, Math.PI, Math.PI * 2); ctx.stroke();
+        for (let ring = 0; ring < 4; ring++) {
+            const rx = r * (1.48 + ring * 0.28), ry = r * (0.26 + ring * 0.055);
+            ctx.strokeStyle = ring === 1 ? 'rgba(199,210,254,0.82)' : (ring === 2 ? 'rgba(56,189,248,0.58)' : 'rgba(129,140,248,0.48)');
+            ctx.lineWidth = ring === 1 ? 4.2 : (ring === 2 ? 2.6 : 1.8);
+            ctx.beginPath(); ctx.ellipse(0, 0, rx, ry, 0, Math.PI, Math.PI * 2); ctx.stroke();
+        }
+        // Back-side orbiting ring ice particles
+        for (let p = 0; p < 18; p++) {
+            const a = (p / 18) * Math.PI * 2 + now * (0.0022 + (p % 3) * 0.0005);
+            if (Math.sin(a) >= 0) continue;
+            const bandR = 1.48 + (p % 4) * 0.28;
+            ctx.fillStyle = p % 2 === 0 ? '#e0f2fe' : '#c7d2fe';
+            ctx.beginPath(); ctx.arc(Math.cos(a) * r * bandR, Math.sin(a) * r * (0.26 + (p % 4) * 0.055), 1.4, 0, Math.PI * 2); ctx.fill();
         }
         ctx.restore();
 
-        // 2. Saturn Planet Body (Clean 3D sphere + atmospheric bands, occluding back rings)
+        // 2. 3D SATURN PLANET SPHERE (Occludes back rings cleanly, never clipped by rings!)
         ctx.save();
         ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.clip();
-        const pGrad = ctx.createRadialGradient(cx - r * 0.3, cy - r * 0.25, r * 0.1, cx, cy, r * 1.05);
-        pGrad.addColorStop(0, '#3730a3');
+        const pGrad = ctx.createRadialGradient(cx - r * 0.32, cy - r * 0.28, r * 0.1, cx, cy, r * 1.05);
+        pGrad.addColorStop(0, '#4338ca');
         pGrad.addColorStop(0.55, '#1e1b4b');
-        pGrad.addColorStop(1, '#090818');
+        pGrad.addColorStop(1, '#09071a');
         ctx.fillStyle = pGrad; ctx.fillRect(cx - r, cy - r, r * 2, r * 2);
-        ctx.fillStyle = 'rgba(129,140,248,0.26)';
-        for (let b = -3; b <= 3; b++) ctx.fillRect(cx - r, cy + b * (r * 0.24), r * 2, r * 0.11);
+
+        // Animated scrolling atmospheric cloud bands & equatorial storm vortex
+        ctx.save(); ctx.translate(cx, cy); ctx.rotate(tilt * 0.35);
+        for (let b = -3; b <= 3; b++) {
+            const by = b * (r * 0.22);
+            ctx.fillStyle = b % 2 === 0 ? 'rgba(129,140,248,0.32)' : 'rgba(56,189,248,0.20)';
+            ctx.fillRect(-r * 1.2, by, r * 2.4, r * 0.11);
+        }
+        const stormX = ((now * 0.025) % (r * 1.4)) - r * 0.7;
+        ctx.fillStyle = 'rgba(224,242,254,0.65)';
+        ctx.beginPath(); ctx.ellipse(stormX, -r * 0.12, r * 0.18, r * 0.08, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
         ctx.restore();
 
+        // Crisp atmospheric rim & polar aurora
         ctx.strokeStyle = '#818cf8'; ctx.lineWidth = 2.2;
         ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.stroke();
+        if (showP) {
+            ctx.strokeStyle = 'rgba(0,245,212,0.55)'; ctx.lineWidth = 2;
+            ctx.beginPath(); ctx.ellipse(cx - Math.sin(tilt) * r * 0.85, cy - Math.cos(tilt) * r * 0.85, r * 0.34, r * 0.10, tilt, 0, Math.PI * 2); ctx.stroke();
+        }
 
-        // 3. Front half of Saturn's rings (0 to Math.PI — wraps cleanly across front of planet!)
+        // 3. FRONT HALF OF SATURN'S RINGS (0 to Math.PI — wraps cleanly across front of planet!)
         ctx.save(); ctx.translate(cx, cy); ctx.rotate(tilt);
-        for (let ring = 0; ring < 3; ring++) {
-            ctx.strokeStyle = ring === 1 ? 'rgba(224,231,255,0.94)' : 'rgba(129,140,248,0.68)';
-            ctx.lineWidth = ring === 1 ? 4.2 : 2.0;
-            ctx.beginPath(); ctx.ellipse(0, 0, r * (1.65 + ring * 0.35), r * (0.28 + ring * 0.07), 0, 0, Math.PI); ctx.stroke();
+        for (let ring = 0; ring < 4; ring++) {
+            const rx = r * (1.48 + ring * 0.28), ry = r * (0.26 + ring * 0.055);
+            ctx.strokeStyle = ring === 1 ? 'rgba(224,231,255,0.95)' : (ring === 2 ? 'rgba(125,211,252,0.78)' : 'rgba(129,140,248,0.68)');
+            ctx.lineWidth = ring === 1 ? 4.6 : (ring === 2 ? 2.8 : 2.0);
+            ctx.beginPath(); ctx.ellipse(0, 0, rx, ry, 0, 0, Math.PI); ctx.stroke();
+        }
+        // Front-side orbiting ring ice particles
+        for (let p = 0; p < 18; p++) {
+            const a = (p / 18) * Math.PI * 2 + now * (0.0022 + (p % 3) * 0.0005);
+            if (Math.sin(a) < 0) continue;
+            const bandR = 1.48 + (p % 4) * 0.28;
+            ctx.fillStyle = p % 2 === 0 ? '#ffffff' : '#7dd3fc';
+            ctx.beginPath(); ctx.arc(Math.cos(a) * r * bandR, Math.sin(a) * r * (0.26 + (p % 4) * 0.055), 1.8, 0, Math.PI * 2); ctx.fill();
         }
         ctx.restore();
 
-        // Orbiting moons (Front pass in front of planet)
+        // Front-pass orbiting moons
         moons.forEach(m => {
             const a = now * m.spd + m.phase;
             if (Math.sin(a) < 0) return;
             const lx = Math.cos(a) * m.orbitRx, ly = Math.sin(a) * m.orbitRy;
-            ctx.fillStyle = m.col; ctx.strokeStyle = m.glow; ctx.lineWidth = 1.3;
-            ctx.beginPath(); ctx.arc(cx + (lx * cosT - ly * sinT), cy + (lx * sinT + ly * cosT), m.sz, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+            const mx = cx + (lx * cosT - ly * sinT), my = cy + (lx * sinT + ly * cosT);
+            ctx.fillStyle = m.col; ctx.strokeStyle = m.glow; ctx.lineWidth = 1.4;
+            ctx.beginPath(); ctx.arc(mx, my, m.sz, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
         });
     } else if (hType === 'magma') {
-        const vh = H * 0.17, vw = W * 0.24; ctx.fillStyle = '#170401'; ctx.strokeStyle = '#fb923c'; ctx.lineWidth = 1.8; ctx.beginPath(); ctx.moveTo(0, horizonY); ctx.lineTo(cx - vw, horizonY - vh * 0.42); ctx.lineTo(cx - vw * 0.22, horizonY - vh); ctx.lineTo(cx, horizonY - vh * 0.86); ctx.lineTo(cx + vw * 0.22, horizonY - vh); ctx.lineTo(cx + vw, horizonY - vh * 0.42); ctx.lineTo(W, horizonY); ctx.closePath(); ctx.fill(); ctx.stroke();
+        const vh = H * 0.17, vw = W * 0.24;
+        // Erupting parabolic magma bombs & ash sparks from crater
+        for (let b = 0; b < 7; b++) {
+            const p = ((now * 0.0009 + b * 0.143) % 1);
+            const dir = (b % 2 === 0 ? 1 : -1) * (0.35 + (b % 3) * 0.28);
+            const bx = cx + dir * p * (W * 0.16);
+            const by = (horizonY - vh) - (Math.sin(p * Math.PI) * H * 0.14) + p * p * H * 0.08;
+            ctx.fillStyle = p < 0.4 ? '#fef08a' : '#ef4444';
+            ctx.beginPath(); ctx.arc(bx, by, (1 - p * 0.4) * 3.2, 0, Math.PI * 2); ctx.fill();
+        }
+        ctx.fillStyle = '#170401'; ctx.strokeStyle = '#fb923c'; ctx.lineWidth = 1.8; ctx.beginPath(); ctx.moveTo(0, horizonY); ctx.lineTo(cx - vw, horizonY - vh * 0.42); ctx.lineTo(cx - vw * 0.22, horizonY - vh); ctx.lineTo(cx, horizonY - vh * 0.86); ctx.lineTo(cx + vw * 0.22, horizonY - vh); ctx.lineTo(cx + vw, horizonY - vh * 0.42); ctx.lineTo(W, horizonY); ctx.closePath(); ctx.fill(); ctx.stroke();
         ctx.fillStyle = '#ef4444'; ctx.beginPath(); ctx.arc(cx, horizonY - vh, 14 + Math.sin(now * 0.012) * 4, Math.PI, 0, false); ctx.fill();
         ctx.strokeStyle = '#facc15'; ctx.lineWidth = 2.4; ctx.beginPath(); ctx.moveTo(cx - 6, horizonY - vh * 0.9); ctx.quadraticCurveTo(cx - 24, horizonY - vh * 0.4, cx - 38, horizonY); ctx.moveTo(cx + 6, horizonY - vh * 0.9); ctx.quadraticCurveTo(cx + 20, horizonY - vh * 0.45, cx + 32, horizonY); ctx.stroke();
     } else if (hType === 'astral') {
-        // 13: ASTRAL MONOLITH (Screenshot 2 Fixed: Centered silver-white aura on the Astrolabe, cohesive monochrome silver geometry, no mismatched blue ellipse!)
-        const cy = horizonY - H * 0.14, r = u * 0.082;
-        drawCenteredCelestialAura(cx, cy, r * 2.8, 'rgba(248,250,252,0.72)', 'rgba(148,163,184,0.24)');
-
+        const cy = horizonY - H * 0.135, r = u * 0.078;
         ctx.save(); ctx.translate(cx, cy);
-        // Outer ring
-        ctx.strokeStyle = '#f8fafc'; ctx.lineWidth = 1.9;
+        ctx.rotate(now * 0.0014); ctx.strokeStyle = '#f8fafc'; ctx.lineWidth = 1.8;
         ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.stroke();
-        // Counter-rotating sacred-geometry octagram squares
-        ctx.save(); ctx.rotate(now * 0.0009);
-        ctx.strokeStyle = '#e2e8f0'; ctx.lineWidth = 1.6;
-        ctx.strokeRect(-r * 0.70, -r * 0.70, r * 1.40, r * 1.40);
+        ctx.strokeRect(-r * 0.7, -r * 0.7, r * 1.4, r * 1.4);
+        ctx.rotate(-now * 0.0028); ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 1.4;
+        ctx.beginPath(); ctx.ellipse(0, 0, r * 1.32, r * 0.42, 0, 0, Math.PI * 2); ctx.stroke();
         ctx.restore();
-        ctx.save(); ctx.rotate(-now * 0.0009 + Math.PI * 0.25);
-        ctx.strokeStyle = 'rgba(226,232,240,0.65)'; ctx.lineWidth = 1.4;
-        ctx.strokeRect(-r * 0.70, -r * 0.70, r * 1.40, r * 1.40);
-        ctx.restore();
-        // Inner core ring & star point
-        ctx.strokeStyle = '#f8fafc'; ctx.lineWidth = 1.4;
-        ctx.beginPath(); ctx.arc(0, 0, r * 0.36, 0, Math.PI * 2); ctx.stroke();
-        ctx.fillStyle = '#ffffff';
-        ctx.beginPath(); ctx.arc(0, 0, 3.2 + Math.sin(now * 0.005) * 1.0, 0, Math.PI * 2); ctx.fill();
-        ctx.restore();
-
         for (let m = -3; m <= 3; m++) {
             if (m === 0) continue;
-            const mx = cx + m * (W * 0.105), mh = 34 - Math.abs(m) * 4, fy = horizonY - 18 - Math.sin(now * 0.0022 + m) * 6;
+            const mx = cx + m * (W * 0.105), mh = 34 - Math.abs(m) * 4, fy = horizonY - 18 - Math.sin(now * 0.0028 + m) * 7;
+            // Constellation laser ley-line to central astrolabe
+            if (Math.abs(m) <= 2) {
+                ctx.strokeStyle = 'rgba(56,189,248,0.28)'; ctx.lineWidth = 1.1;
+                ctx.beginPath(); ctx.moveTo(mx, fy - mh - 8); ctx.lineTo(cx, cy); ctx.stroke();
+            }
             ctx.fillStyle = '#0b0f19'; ctx.strokeStyle = '#e2e8f0'; ctx.lineWidth = 1.5;
             ctx.beginPath(); ctx.moveTo(mx - 8, fy); ctx.lineTo(mx - 8, fy - mh); ctx.lineTo(mx, fy - mh - 8); ctx.lineTo(mx + 8, fy - mh); ctx.lineTo(mx + 8, fy); ctx.closePath(); ctx.fill(); ctx.stroke();
-            ctx.fillStyle = '#e2e8f0'; ctx.fillRect(mx - 1.5, fy - mh + 4, 3, mh - 10);
+            ctx.fillStyle = '#38bdf8'; ctx.fillRect(mx - 1.5, fy - mh + 4, 3, mh - 10);
         }
     }
 }
@@ -3248,47 +3330,13 @@ function renderHighTextureDistinctHazard(hz, zSafe, W, H, roadCurve, dynamicWorl
     }
 }
 
-// 3D Road-Surface Headlight Projection (Drawn on the asphalt BEFORE the car so beams emerge from under the front fenders,
-// follow the 3D lane perspective & road curve, and NEVER shoot out of the roof or into the sky!)
-function renderRoadSurfaceHeadlights(W, H, roadCurve, cust, chroma, isBoosting) {
-    const zNear = 1.66, zFar = isBoosting ? 13.5 : 10.5;
-    const yNear = projectY(zNear, 0, H), yFar = projectY(zFar, 0, H);
-    if (yNear <= yFar + 2) return;
-
-    const steerAim = gameState.egoRoll * 1.15;
-    const lNearL = projectX(gameState.egoLaneX - 0.28, zNear, W, H, roadCurve);
-    const lNearR = projectX(gameState.egoLaneX - 0.10, zNear, W, H, roadCurve);
-    const lFarL  = projectX(gameState.egoLaneX - 0.44 + steerAim, zFar, W, H, roadCurve);
-    const lFarR  = projectX(gameState.egoLaneX - 0.04 + steerAim, zFar, W, H, roadCurve);
-
-    const rNearL = projectX(gameState.egoLaneX + 0.10, zNear, W, H, roadCurve);
-    const rNearR = projectX(gameState.egoLaneX + 0.28, zNear, W, H, roadCurve);
-    const rFarL  = projectX(gameState.egoLaneX + 0.04 + steerAim, zFar, W, H, roadCurve);
-    const rFarR  = projectX(gameState.egoLaneX + 0.44 + steerAim, zFar, W, H, roadCurve);
-
-    const beamTint = chroma.isAllInOne ? chroma.primaryGlow : (cust.empColor || cust.bodySecondary || '#38bdf8');
-    const alphaMul = globalSettings.graphics.reflections ? 1.35 : 1.0;
-
-    ctx.save();
-    const g = ctx.createLinearGradient(0, yNear, 0, yFar);
-    g.addColorStop(0, colorWithAlpha('#ffffff', Math.min(0.45, (isBoosting ? 0.32 : 0.24) * alphaMul)));
-    g.addColorStop(0.32, colorWithAlpha(beamTint, Math.min(0.32, (isBoosting ? 0.20 : 0.14) * alphaMul)));
-    g.addColorStop(1, 'transparent');
-    ctx.fillStyle = g;
-
-    ctx.beginPath();
-    ctx.moveTo(lNearL, yNear); ctx.lineTo(lFarL, yFar); ctx.lineTo(lFarR, yFar); ctx.lineTo(lNearR, yNear); ctx.closePath();
-    ctx.moveTo(rNearL, yNear); ctx.lineTo(rFarL, yFar); ctx.lineTo(rFarR, yFar); ctx.lineTo(rNearR, yNear); ctx.closePath();
-    ctx.fill();
-    ctx.restore();
-}
-
-// 1:1 Garage-Normalized Roadster Renderer (Clean roof silhouette — no beams sticking out of the roof!)
+// 1:1 Garage-Normalized Roadster Renderer (Canonical 54x52 Garage Units scaled by u = halfW / 54)
+// - Includes Twin 3D Volumetric Headlight Beams & Front Fender LED Headlight Projectors that follow the car 1:1!
 function drawRoadsterVehicle(tCtx, carCenterX, rearY, halfW, carH, hoodLeadX, cust, isBoosting, isBraking, now, allowBloom, rollRad = 0) {
     const u = Math.max(0.4, halfW / 54);
     const L_HW = 54;
     const L_CH = 52;
-    const lHoodX = Math.max(-5.5, Math.min(5.5, hoodLeadX / u));
+    const lHoodX = Math.max(-6.5, Math.min(6.5, hoodLeadX / u));
 
     const skin = cust.nitroSkin || 'standard';
     const chroma = getSkinChromaPalette(skin, cust, now);
@@ -3307,6 +3355,18 @@ function drawRoadsterVehicle(tCtx, carCenterX, rearY, halfW, carH, hoodLeadX, cu
     tCtx.translate(carCenterX, rearY);
     tCtx.scale(u, u);
 
+    // Phantom Flash Sonic Aura Ring (Full-speed dodge feedback without slow-mo lag!)
+    if (gameState.running && gameState.slowMoTimer > 0) {
+        const pProg = 1 - (gameState.slowMoTimer / 0.42);
+        const pR = L_HW * (1.2 + pProg * 1.45);
+        tCtx.save();
+        tCtx.globalAlpha = Math.max(0, 1 - pProg) * 0.85;
+        tCtx.strokeStyle = '#00f5d4';
+        tCtx.lineWidth = 3.0 * (1 - pProg * 0.5);
+        tCtx.beginPath(); tCtx.ellipse(0, -L_CH * 0.35, pR, pR * 0.38, 0, 0, Math.PI * 2); tCtx.stroke();
+        tCtx.restore();
+    }
+
     const ugR = Math.max(10, L_HW * (isBoosting ? 1.68 : 1.40));
     const ug = tCtx.createRadialGradient(0, 3, 3, 0, 3, ugR);
     ug.addColorStop(0, chroma.underglow);
@@ -3315,11 +3375,22 @@ function drawRoadsterVehicle(tCtx, carCenterX, rearY, halfW, carH, hoodLeadX, cu
     tCtx.fillStyle = ug;
     tCtx.beginPath(); tCtx.ellipse(0, 3, ugR, Math.max(9, L_HW * (isBoosting ? 0.29 : 0.24)), 0, 0, Math.PI * 2); tCtx.fill();
 
+    // When Road Sheen (reflections) is ON, render taillight/afterburner reflection pool under your car instead of lighting up the middle lane!
+    if (globalSettings.graphics.reflections) {
+        tCtx.save();
+        tCtx.globalAlpha = isBraking ? 0.36 : (isBoosting ? 0.42 : 0.22);
+        tCtx.fillStyle = isBraking ? '#ff1e42' : (isBoosting ? ringPrimaryCol : chroma.tailColor);
+        tCtx.beginPath();
+        tCtx.ellipse(-L_HW * 0.46, 6, 15, 4.5, 0, 0, Math.PI * 2);
+        tCtx.ellipse(L_HW * 0.46, 6, 15, 4.5, 0, 0, Math.PI * 2);
+        tCtx.fill();
+        tCtx.restore();
+    }
+
     tCtx.save();
-    if (allowBloom) { tCtx.shadowBlur = Math.min(14, (isBoosting ? (isMobileHardware ? 10 : 14) : (isMobileHardware ? 6 : 10)) * u); tCtx.shadowColor = ringPrimaryCol; }
+    if (allowBloom) { tCtx.shadowBlur = (isBoosting ? (isMobileHardware ? 14 : 22) : (isMobileHardware ? 8 : 13)) * u; tCtx.shadowColor = ringPrimaryCol; }
     tCtx.strokeStyle = ringPrimaryCol; tCtx.globalAlpha = isBoosting ? 0.94 : 0.72; tCtx.lineWidth = isBoosting ? 2.8 : 2.0;
     tCtx.beginPath(); tCtx.ellipse(0, 3, ringR, ringRY, 0, 0, Math.PI * 2); tCtx.stroke();
-    tCtx.shadowBlur = 0;
 
     if (isBoosting) {
         tCtx.strokeStyle = chroma.isAllInOne ? tertGlowCol : '#ffffff'; tCtx.globalAlpha = 0.62; tCtx.lineWidth = 1.6;
@@ -3327,6 +3398,7 @@ function drawRoadsterVehicle(tCtx, carCenterX, rearY, halfW, carH, hoodLeadX, cu
     }
 
     const arcSpeed = isBoosting ? 0.015 : 0.0065, arcStart1 = now * arcSpeed, arcStart2 = -now * (arcSpeed * 0.85) + Math.PI;
+    tCtx.shadowBlur = 0;
     tCtx.strokeStyle = chroma.isAllInOne ? secGlowCol : '#ffffff'; tCtx.globalAlpha = isBoosting ? 0.88 : 0.64; tCtx.lineWidth = isBoosting ? 2.1 : 1.5;
     tCtx.beginPath(); tCtx.ellipse(0, 3, ringR * 0.85, ringRY * 0.85, 0, arcStart1, arcStart1 + 2.05); tCtx.stroke();
 
@@ -3355,9 +3427,63 @@ function drawRoadsterVehicle(tCtx, carCenterX, rearY, halfW, carH, hoodLeadX, cu
     const diffuserBotY = 0, fasciaTopY = -Math.round(L_CH * 0.34), shoulderY = -Math.round(L_CH * 0.56), roofTopY = -L_CH;
     const shoulderHalfW = Math.round(L_HW * 0.96), roofHalfW = Math.round(L_HW * 0.56), hoodHalfW = Math.round(L_HW * 0.44);
 
+    // TWIN 3D VOLUMETRIC HEADLIGHT BEAMS (Originating from Front-Left & Front-Right Fenders, Pointed Along Steering & Lane Curve)
+    const hlX = lHoodX - hoodHalfW + 4.5;
+    const hrX = lHoodX + hoodHalfW - 4.5;
+    const hlY = roofTopY + 3.0;
+    const beamLen = isBoosting ? 124 : 102;
+    const beamFarY = roofTopY - beamLen;
+    const beamAimX = lHoodX * 3.2;
+    const beamTint = chroma.isAllInOne ? chroma.primaryGlow : (cust.empColor || cust.bodySecondary || '#38bdf8');
+    const sheenBoost = globalSettings.graphics.reflections ? 1.25 : 1.0;
+
+    tCtx.save();
+    const beamGrad = tCtx.createLinearGradient(lHoodX, hlY, lHoodX + beamAimX, beamFarY);
+    beamGrad.addColorStop(0, colorWithAlpha('#ffffff', Math.min(0.65, (isBoosting ? 0.48 : 0.36) * sheenBoost)));
+    beamGrad.addColorStop(0.24, colorWithAlpha(beamTint, Math.min(0.45, (isBoosting ? 0.28 : 0.20) * sheenBoost)));
+    beamGrad.addColorStop(0.68, colorWithAlpha(beamTint, (isBoosting ? 0.10 : 0.06) * sheenBoost));
+    beamGrad.addColorStop(1, 'transparent');
+    tCtx.fillStyle = beamGrad;
+
+    // Left & Right Forward Headlight Cones
+    tCtx.beginPath();
+    tCtx.moveTo(hlX - 3.0, hlY);
+    tCtx.lineTo(hlX - 15 + beamAimX, beamFarY);
+    tCtx.lineTo(hlX + 8 + beamAimX, beamFarY);
+    tCtx.lineTo(hlX + 3.4, hlY);
+    tCtx.closePath();
+    tCtx.moveTo(hrX - 3.4, hlY);
+    tCtx.lineTo(hrX - 8 + beamAimX, beamFarY);
+    tCtx.lineTo(hrX + 15 + beamAimX, beamFarY);
+    tCtx.lineTo(hrX + 3.0, hlY);
+    tCtx.closePath();
+    tCtx.fill();
+
+    // Inner High-Beam Laser Cores
+    const coreGrad = tCtx.createLinearGradient(lHoodX, hlY, lHoodX + beamAimX * 0.68, roofTopY - beamLen * 0.65);
+    coreGrad.addColorStop(0, 'rgba(255,255,255,0.72)');
+    coreGrad.addColorStop(0.38, colorWithAlpha(beamTint, 0.25));
+    coreGrad.addColorStop(1, 'transparent');
+    tCtx.fillStyle = coreGrad;
+    tCtx.beginPath();
+    tCtx.moveTo(hlX - 1.5, hlY);
+    tCtx.lineTo(hlX - 5 + beamAimX * 0.68, roofTopY - beamLen * 0.65);
+    tCtx.lineTo(hlX + 3 + beamAimX * 0.68, roofTopY - beamLen * 0.65);
+    tCtx.lineTo(hlX + 1.6, hlY);
+    tCtx.closePath();
+    tCtx.moveTo(hrX - 1.6, hlY);
+    tCtx.lineTo(hrX - 3 + beamAimX * 0.68, roofTopY - beamLen * 0.65);
+    tCtx.lineTo(hrX + 5 + beamAimX * 0.68, roofTopY - beamLen * 0.65);
+    tCtx.lineTo(hrX + 1.5, hlY);
+    tCtx.closePath();
+    tCtx.fill();
+    tCtx.restore();
+
     const tireW = Math.max(9, Math.round(L_HW * 0.26)), tireH = Math.max(13, Math.round(L_CH * 0.36));
     tCtx.fillStyle = '#04060a'; tCtx.strokeStyle = chroma.isAllInOne ? borderGlowCol : colorWithAlpha(borderGlowCol, 0.53); tCtx.lineWidth = 1.3;
     tCtx.beginPath(); tCtx.roundRect(-L_HW - 2, diffuserBotY - tireH + 3, tireW, tireH, 3); tCtx.roundRect(L_HW - tireW + 2, diffuserBotY - tireH + 3, tireW, tireH, 3); tCtx.fill(); tCtx.stroke();
+
+    if (allowBloom) { tCtx.shadowBlur = (isMobileHardware ? 13 : (skin === 'void_chroma' ? 22 : 18)) * u; tCtx.shadowColor = borderGlowCol; }
 
     const bodyGrad = tCtx.createLinearGradient(-L_HW * 0.5, roofTopY, L_HW * 0.5, diffuserBotY);
     if (chroma.isAllInOne) { bodyGrad.addColorStop(0, '#0a0f1c'); bodyGrad.addColorStop(0.32, chroma.bodyTint); bodyGrad.addColorStop(0.66, chroma.bodyMidTint); bodyGrad.addColorStop(1, '#070a12'); }
@@ -3370,11 +3496,25 @@ function drawRoadsterVehicle(tCtx, carCenterX, rearY, halfW, carH, hoodLeadX, cu
     tCtx.quadraticCurveTo(lHoodX, roofTopY - 3, lHoodX + hoodHalfW, roofTopY + 3);
     tCtx.quadraticCurveTo(lHoodX * 0.5 + roofHalfW * 1.12, roofTopY + Math.round(L_CH * 0.18), shoulderHalfW, shoulderY);
     tCtx.quadraticCurveTo(L_HW + 4, fasciaTopY + 4, L_HW - 2, diffuserBotY - 3);
+    tCtx.closePath(); tCtx.fill(); tCtx.stroke(); tCtx.shadowBlur = 0;
+
+    // Front Fender LED Headlight Projector Blades (Placed at the exact front hood corners)
+    tCtx.save();
+    tCtx.fillStyle = '#ffffff';
+    tCtx.strokeStyle = beamTint;
+    tCtx.lineWidth = 1.2;
+    tCtx.beginPath();
+    tCtx.moveTo(lHoodX - hoodHalfW + 0.8, roofTopY + 4.0);
+    tCtx.lineTo(lHoodX - hoodHalfW + 8.5, roofTopY + 1.3);
+    tCtx.lineTo(lHoodX - hoodHalfW + 7.2, roofTopY + 4.6);
+    tCtx.closePath();
+    tCtx.moveTo(lHoodX + hoodHalfW - 0.8, roofTopY + 4.0);
+    tCtx.lineTo(lHoodX + hoodHalfW - 8.5, roofTopY + 1.3);
+    tCtx.lineTo(lHoodX + hoodHalfW - 7.2, roofTopY + 4.6);
     tCtx.closePath();
     tCtx.fill();
-    if (allowBloom) { tCtx.shadowBlur = Math.min(14, (isMobileHardware ? 10 : 14) * u); tCtx.shadowColor = borderGlowCol; }
     tCtx.stroke();
-    tCtx.shadowBlur = 0;
+    tCtx.restore();
 
     if (skin === 'void_chroma') {
         tCtx.save(); tCtx.strokeStyle = `hsla(${(voidHue + 180) % 360},100%,70%,0.62)`; tCtx.lineWidth = 1.45;
@@ -3423,7 +3563,7 @@ function drawRoadsterVehicle(tCtx, carCenterX, rearY, halfW, carH, hoodLeadX, cu
     tCtx.beginPath(); tCtx.roundRect(-fasciaW, fasciaTopY, fasciaW * 2, fasciaH, 4); tCtx.fill(); tCtx.stroke();
 
     const tailCol = isBraking ? '#ff1e42' : chroma.tailColor;
-    if (allowBloom) { tCtx.shadowBlur = Math.min(14, (isBraking ? 14 : 10) * u); tCtx.shadowColor = tailCol; }
+    if (allowBloom) { tCtx.shadowBlur = (isBraking ? 20 : 12) * u; tCtx.shadowColor = tailCol; }
     tCtx.fillStyle = tailCol;
     const bladeW = Math.round(fasciaW * 0.42), bladeY = fasciaTopY + 2;
     tCtx.beginPath(); tCtx.roundRect(-fasciaW + 3, bladeY, bladeW, 3.5, 2); tCtx.roundRect(fasciaW - bladeW - 3, bladeY, bladeW, 3.5, 2); tCtx.roundRect(-4, bladeY + 0.5, 8, 2.5, 1); tCtx.fill(); tCtx.shadowBlur = 0;
@@ -3452,13 +3592,13 @@ function drawRoadsterVehicle(tCtx, carCenterX, rearY, halfW, carH, hoodLeadX, cu
                 tCtx.save(); tCtx.globalAlpha = (1 - prog) * 0.85; tCtx.strokeStyle = `hsl(${(voidHue + r * 110) % 360},100%,66%)`; tCtx.lineWidth = 2.2 - prog * 1.1;
                 tCtx.beginPath(); tCtx.ellipse(0, ry, rx, rx * 0.26, 0, 0, Math.PI * 2); tCtx.stroke(); tCtx.restore();
             }
+            if (allowBloom) { tCtx.shadowBlur = 24 * u; tCtx.shadowColor = c1; }
             for (let side = -1; side <= 1; side += 2) {
                 const nx = side < 0 ? leftNozX : rightNozX, gOut = tCtx.createLinearGradient(nx, diffuserBotY - 2, nx, diffuserBotY + flameLen * 1.38);
                 gOut.addColorStop(0, '#ffffff'); gOut.addColorStop(0.28, side < 0 ? c1 : c3); gOut.addColorStop(0.70, c2); gOut.addColorStop(1, 'transparent');
                 tCtx.fillStyle = gOut; const sway = Math.sin(now * 0.032 + side) * 3.0;
                 tCtx.beginPath(); tCtx.moveTo(nx - 6, diffuserBotY - 2); tCtx.quadraticCurveTo(nx - 2 + sway, diffuserBotY + flameLen * 0.65, nx + sway * 1.4, diffuserBotY + flameLen * 1.35); tCtx.quadraticCurveTo(nx + 4 + sway, diffuserBotY + flameLen * 0.65, nx + 6, diffuserBotY - 2); tCtx.closePath(); tCtx.fill();
             }
-            if (allowBloom) { tCtx.shadowBlur = Math.min(14, 14 * u); tCtx.shadowColor = c1; }
             const gMid = tCtx.createLinearGradient(0, diffuserBotY - 2, 0, diffuserBotY + flameLen * 1.85);
             gMid.addColorStop(0, '#ffffff'); gMid.addColorStop(0.20, c4); gMid.addColorStop(0.55, c1); gMid.addColorStop(0.85, c3); gMid.addColorStop(1, 'transparent');
             tCtx.fillStyle = gMid;
@@ -3485,6 +3625,7 @@ function drawRoadsterVehicle(tCtx, carCenterX, rearY, halfW, carH, hoodLeadX, cu
                 tCtx.fillStyle = `hsl(${(voidHue + sp * 60) % 360},100%,76%)`; tCtx.fillRect(sx - 1.5, sy - 1.5, 3 * (1 - p * 0.5), 5 * (1 - p * 0.4));
             }
         } else if (skin === 'aether_helix') {
+            if (allowBloom) { tCtx.shadowBlur = 20 * u; tCtx.shadowColor = borderGlowCol; }
             for (const nx of [leftNozX, rightNozX]) {
                 for (let strand = 0; strand < 2; strand++) {
                     tCtx.strokeStyle = strand === 0 ? borderGlowCol : secGlowCol; tCtx.lineWidth = 2.3; tCtx.beginPath();
@@ -3492,7 +3633,6 @@ function drawRoadsterVehicle(tCtx, carCenterX, rearY, halfW, carH, hoodLeadX, cu
                     tCtx.stroke();
                 }
             }
-            if (allowBloom) { tCtx.shadowBlur = Math.min(14, 14 * u); tCtx.shadowColor = borderGlowCol; }
             const gA = tCtx.createLinearGradient(0, diffuserBotY - 2, 0, diffuserBotY + flameLen * 1.55);
             gA.addColorStop(0, '#ffffff'); gA.addColorStop(0.35, borderGlowCol); gA.addColorStop(0.75, secGlowCol); gA.addColorStop(1, 'transparent');
             tCtx.fillStyle = gA; tCtx.beginPath(); tCtx.moveTo(-7.5, diffuserBotY - 2); tCtx.lineTo(0, diffuserBotY + flameLen * 1.58); tCtx.lineTo(7.5, diffuserBotY - 2); tCtx.closePath(); tCtx.fill();
@@ -3500,13 +3640,13 @@ function drawRoadsterVehicle(tCtx, carCenterX, rearY, halfW, carH, hoodLeadX, cu
             tCtx.fillStyle = '#ffffff'; tCtx.beginPath(); tCtx.moveTo(-3.4, diffuserBotY - 2); tCtx.lineTo(0, diffuserBotY + flameLen * 1.05); tCtx.lineTo(3.4, diffuserBotY - 2); tCtx.closePath(); tCtx.fill();
             for (let c = 0; c < 5; c++) { const p = (now * 0.0046 + c * 0.2) % 1, cxp = Math.cos(c * 2.1 + now * 0.012) * (9 + p * 8), cyp = diffuserBotY + 3 + p * flameLen * 1.45, sz = 3.0 * (1 - p * 0.5); tCtx.fillStyle = c % 2 === 0 ? '#e0f2fe' : secGlowCol; tCtx.beginPath(); tCtx.moveTo(cxp, cyp - sz); tCtx.lineTo(cxp + sz, cyp); tCtx.lineTo(cxp, cyp + sz); tCtx.lineTo(cxp - sz, cyp); tCtx.closePath(); tCtx.fill(); }
         } else if (skin === 'solar_crown') {
+            if (allowBloom) { tCtx.shadowBlur = 20 * u; tCtx.shadowColor = borderGlowCol; }
             for (let side = -1; side <= 1; side += 2) {
                 tCtx.strokeStyle = borderGlowCol; tCtx.lineWidth = 2.3; tCtx.beginPath(); tCtx.moveTo(side * 6, diffuserBotY); tCtx.quadraticCurveTo(side * (fasciaW * 0.72), diffuserBotY + flameLen * 0.45, side * (fasciaW * 0.46), diffuserBotY + flameLen * 1.18); tCtx.stroke();
                 const nx = side < 0 ? leftNozX : rightNozX, gS = tCtx.createLinearGradient(nx, diffuserBotY - 2, nx, diffuserBotY + flameLen * 1.25);
                 gS.addColorStop(0, '#fef9c3'); gS.addColorStop(0.4, borderGlowCol); gS.addColorStop(1, 'transparent');
                 tCtx.fillStyle = gS; tCtx.beginPath(); tCtx.moveTo(nx - 5.5, diffuserBotY - 2); tCtx.lineTo(nx, diffuserBotY + flameLen * 1.25); tCtx.lineTo(nx + 5.5, diffuserBotY - 2); tCtx.closePath(); tCtx.fill();
             }
-            if (allowBloom) { tCtx.shadowBlur = Math.min(14, 14 * u); tCtx.shadowColor = borderGlowCol; }
             const gC = tCtx.createLinearGradient(0, diffuserBotY - 2, 0, diffuserBotY + flameLen * 1.62);
             gC.addColorStop(0, '#ffffff'); gC.addColorStop(0.35, borderGlowCol); gC.addColorStop(0.75, secGlowCol); gC.addColorStop(1, 'transparent');
             tCtx.fillStyle = gC; tCtx.beginPath(); tCtx.moveTo(-8.5, diffuserBotY - 2); tCtx.lineTo(0, diffuserBotY + flameLen * 1.62); tCtx.lineTo(8.5, diffuserBotY - 2); tCtx.closePath(); tCtx.fill();
@@ -3514,7 +3654,7 @@ function drawRoadsterVehicle(tCtx, carCenterX, rearY, halfW, carH, hoodLeadX, cu
             for (let d = 0; d < 4; d++) { const dy = diffuserBotY + 3 + d * (flameLen * 0.34), dw = 7.2 - d * 1.45; tCtx.fillStyle = d === 0 ? '#ffffff' : (d === 1 ? '#fef08a' : (d === 2 ? borderGlowCol : secGlowCol)); tCtx.beginPath(); tCtx.moveTo(0, dy - 3.3); tCtx.lineTo(dw, dy); tCtx.lineTo(0, dy + 4.3); tCtx.lineTo(-dw, dy); tCtx.closePath(); tCtx.fill(); }
             for (let e = 0; e < 5; e++) { const p = (now * 0.005 + e * 0.2) % 1; tCtx.fillStyle = e % 2 === 0 ? '#fef08a' : '#f97316'; tCtx.beginPath(); tCtx.arc(Math.sin(e * 3.1 + now * 0.015) * (13 * p + 4), diffuserBotY + 3 + p * flameLen * 1.5, 2.0 * (1 - p * 0.5), 0, Math.PI * 2); tCtx.fill(); }
         } else if (skin === 'chrono_arc') {
-            if (allowBloom) { tCtx.shadowBlur = Math.min(14, 14 * u); tCtx.shadowColor = borderGlowCol; }
+            if (allowBloom) { tCtx.shadowBlur = 20 * u; tCtx.shadowColor = borderGlowCol; }
             const gCh = tCtx.createLinearGradient(0, diffuserBotY - 2, 0, diffuserBotY + flameLen * 1.55);
             gCh.addColorStop(0, '#ecfdf5'); gCh.addColorStop(0.32, borderGlowCol); gCh.addColorStop(0.72, secGlowCol); gCh.addColorStop(1, 'transparent');
             tCtx.fillStyle = gCh; tCtx.beginPath(); tCtx.moveTo(-7.5, diffuserBotY - 2); tCtx.lineTo(0, diffuserBotY + flameLen * 1.55); tCtx.lineTo(7.5, diffuserBotY - 2); tCtx.closePath(); tCtx.fill();
@@ -3529,13 +3669,13 @@ function drawRoadsterVehicle(tCtx, carCenterX, rearY, halfW, carH, hoodLeadX, cu
             tCtx.strokeStyle = '#d1fae5'; tCtx.lineWidth = 1.4;
             tCtx.beginPath(); tCtx.moveTo(leftNozX, diffuserBotY + 4); tCtx.lineTo(leftNozX * 0.5, diffuserBotY + 8 + Math.sin(now * 0.06) * 4); tCtx.lineTo(0, diffuserBotY + 6); tCtx.lineTo(rightNozX * 0.5, diffuserBotY + 8 + Math.cos(now * 0.06) * 4); tCtx.lineTo(rightNozX, diffuserBotY + 4); tCtx.stroke();
         } else {
+            if (allowBloom) { tCtx.shadowBlur = 20 * u; tCtx.shadowColor = boostCol; }
             for (const nx of [leftNozX, rightNozX]) {
                 const gSide = tCtx.createLinearGradient(nx, diffuserBotY - 2, nx, diffuserBotY + flameLen * 1.18);
                 gSide.addColorStop(0, '#ffffff'); gSide.addColorStop(0.30, boostCol); gSide.addColorStop(0.78, borderGlowCol); gSide.addColorStop(1, 'transparent');
                 tCtx.fillStyle = gSide;
                 tCtx.beginPath(); tCtx.moveTo(nx - 5.5, diffuserBotY - 2); tCtx.quadraticCurveTo(nx - 4, diffuserBotY + flameLen * 0.5, nx, diffuserBotY + flameLen * 1.18); tCtx.quadraticCurveTo(nx + 4, diffuserBotY + flameLen * 0.5, nx + 5.5, diffuserBotY - 2); tCtx.closePath(); tCtx.fill();
             }
-            if (allowBloom) { tCtx.shadowBlur = Math.min(14, 14 * u); tCtx.shadowColor = boostCol; }
             const gBase = tCtx.createLinearGradient(0, diffuserBotY - 2, 0, diffuserBotY + flameLen * 1.52);
             gBase.addColorStop(0, '#ffffff'); gBase.addColorStop(0.28, boostCol); gBase.addColorStop(0.72, borderGlowCol); gBase.addColorStop(1, 'transparent');
             tCtx.fillStyle = gBase;
@@ -3592,6 +3732,7 @@ function renderSceneFrame(now) {
     const roadCurve = Math.sin(activeDist * 0.012) * 0.65;
     const totalSlices = globalSettings.graphics.roadSlices || (isMobileHardware ? 26 : 36), sliceStep = 55.0 / totalSlices;
 
+    // Batched 3D Road Slices & Curb Strokes (50+ draw calls -> 2 batched paths, 100% pixel-identical road)
     ctx.fillStyle = theme.roadLight;
     ctx.beginPath();
     for (let i = totalSlices; i >= 1; i--) {
@@ -3641,10 +3782,6 @@ function renderSceneFrame(now) {
     for (let s = 0; s <= cSteps; s++) { const z = 0.58 + s * cStepM, xR = projectX(gameState.egoLaneX + 0.46, z, W, H, roadCurve), y = projectY(z, 0, H); if (s === 0) ctx.moveTo(xR, y); else ctx.lineTo(xR, y); }
     ctx.stroke();
 
-    // 3D Road-Surface Headlights (Projected onto the asphalt under the front of the car, before pickups/hazards/car)
-    const isCarBoosting = Boolean(gameState.running && gameState.boosting);
-    renderRoadSurfaceHeadlights(W, H, roadCurve, cust, chroma, isCarBoosting);
-
     if (gameState.running) {
         for (let i = gameState.pickups.length - 1; i >= 0; i--) renderHighTexturePickup(gameState.pickups[i], W, H, roadCurve, now);
         gameState.hazards.sort((a, b) => b.z - a.z);
@@ -3669,16 +3806,19 @@ function renderSceneFrame(now) {
         ctx.restore();
     }
 
+    // In-Game Car: Exact 1:1 Garage Proportions, Motion, Headlight Aim & Flames ONLY when Nitro is used!
     const zR = 1.34, rx = projectX(gameState.egoLaneX, zR, W, H, roadCurve);
+    const fx = projectX(gameState.egoLaneX, 2.25, W, H, roadCurve);
     const halfW = Math.round(((H * 0.85) / zR) * EGO_HALF_LANE_W * LANE_WIDTH_M * 0.24 * 0.86);
     const carH = Math.round(halfW * (52 / 54));
     const u = Math.max(0.4, halfW / 54);
     const sway = Math.sin(now * 0.0024) * 7;
     const carCenterX = Math.round(rx + sway * 0.45 * u);
     const rearY = Math.round(projectY(zR, 0, H));
-    const hoodLeadPx = (-sway * 0.4 - gameState.egoRoll * 18) * u;
-    const rollTotal = gameState.egoRoll - sway * 0.012;
+    const hoodLeadPx = (fx - rx) * 0.22 + (gameState.egoRoll * 16 + sway * 0.20) * u;
+    const rollTotal = gameState.egoRoll + sway * 0.008;
     const invulnFlicker = gameState.invulnTimer > 0 && Math.floor(now / 60) % 2 === 0;
+    const isCarBoosting = Boolean(gameState.running && gameState.boosting);
 
     ctx.save();
     if (invulnFlicker) ctx.globalAlpha = 0.55;
@@ -3698,7 +3838,7 @@ function renderSceneFrame(now) {
         const anim = globalSettings.graphics.transitions ? 1 : 0.25;
         ctx.save(); ctx.globalAlpha = fade;
         if (gameState.empFlashAlpha > 0) { ctx.fillStyle = chroma.empFlash; if (!chroma.isAllInOne) ctx.globalAlpha = gameState.empFlashAlpha * 0.22; ctx.fillRect(0, 0, W, H); ctx.globalAlpha = fade; }
-        if (globalSettings.graphics.bloom) { ctx.shadowBlur = 14; ctx.shadowColor = chroma.empPrimary; }
+        if (globalSettings.graphics.bloom) { ctx.shadowBlur = 18; ctx.shadowColor = chroma.empPrimary; }
         ctx.strokeStyle = chroma.empPrimary; ctx.lineWidth = 6; ctx.beginPath(); ctx.ellipse(ox, oy, r1, r1 * 0.44, 0, 0, Math.PI * 2); ctx.stroke();
         ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2.8; ctx.beginPath(); ctx.ellipse(ox, oy, r1 * 0.72, r1 * 0.32, 0, 0, Math.PI * 2); ctx.stroke();
         ctx.strokeStyle = chroma.empSecondary; ctx.lineWidth = 3.2; ctx.beginPath(); ctx.arc(ox, oy, r1 * 0.85, 0, Math.PI * 2); ctx.stroke();
@@ -3763,7 +3903,7 @@ function renderGaragePreview(now, dtRender, cust) {
     gCtx.strokeStyle = chroma.railColor; gCtx.lineWidth = 2; gCtx.beginPath(); gCtx.moveTo(W * 0.5 - 38, 22); gCtx.lineTo(W * 0.5 - 112, H); gCtx.moveTo(W * 0.5 + 38, 22); gCtx.lineTo(W * 0.5 + 112, H); gCtx.stroke();
 
     const sway = Math.sin(now * 0.0024) * 7, carScale = Math.min(1, H / 160);
-    drawRoadsterVehicle(gCtx, W * 0.5 + sway, H * 0.68, Math.round(54 * carScale), Math.round(52 * carScale), -sway * 0.4 * carScale, cust, garageNitroPreviewOn, false, now, true, -sway * 0.012);
+    drawRoadsterVehicle(gCtx, W * 0.5 + sway, H * 0.68, Math.round(54 * carScale), Math.round(52 * carScale), sway * 0.35 * carScale, cust, garageNitroPreviewOn, false, now, true, sway * 0.010);
 
     if (garageEmpPreviewRadius > 0) {
         garageEmpPreviewRadius += dtRender * 420; const fade = Math.max(0, 1 - garageEmpPreviewRadius / 280);
@@ -3838,13 +3978,963 @@ function renderMiniRadar(now = performance.now()) {
 }
 
 // =========================================================================
-// 14. SESSION, VIEWPORT, MOBILE PWA SAFE FULLSCREEN & INPUT CONTROLLER
+// 12. ZERO-TRUST AUTH, SIGN-IN & BULLETPROOF OWNER ACCOUNT DELETION
+// =========================================================================
+function resetAllRevealStates() { Object.keys(revealState).forEach(k => { revealState[k] = false; }); }
+function toggleRevealField(key) { if (!(key in revealState)) return; revealState[key] = !revealState[key]; refreshMenuAccountUI(); playSfx('uiClick'); }
+function renderRevealButton(btnId, isRevealed, maskedText, plainText) {
+    const el = document.getElementById(btnId); if (!el) return;
+    el.classList.toggle('revealed', isRevealed);
+    el.innerText = isRevealed ? `${plainText} 🙈` : `${maskedText} 👁`;
+}
+function showAuthFeedback(msg, ok = true) { const el = document.getElementById('authFeedback'); if (!el) return; el.className = ok ? 'mono badge-emerald auth-feedback' : 'mono badge-red auth-feedback'; el.style.display = 'block'; el.innerText = msg; }
+function switchAuthSubTab(mode) {
+    document.getElementById('authCreatePane').classList.toggle('hidden', mode !== 'create');
+    document.getElementById('authLoginPane').classList.toggle('hidden', mode !== 'login');
+    document.getElementById('authTabCreate').className = mode === 'create' ? 'btn btn-xs btn-sky active' : 'btn btn-xs';
+    document.getElementById('authTabLogin').className = mode === 'login' ? 'btn btn-xs btn-sky active' : 'btn btn-xs';
+}
+
+let isAuthBusy = false;
+
+async function createNewPilotAccount() {
+    if (isAuthBusy) return;
+    const nameEl = document.getElementById('regNameInput'), tagEl = document.getElementById('regTagInput');
+    const name = (nameEl.value || '').trim(), tag = (tagEl.value || '').trim();
+    if (!name || name.length < 2) { showAuthFeedback('Enter a name (min 2 chars).', false); playSfx('hit'); return; }
+    if (!tag) { showAuthFeedback('Enter an ID / Tag.', false); playSfx('hit'); return; }
+
+    isAuthBusy = true;
+    showAuthFeedback('Creating pilot...', true);
+    try {
+        await pullPublicState(false);
+        seasonStatusCache = computeSeasonStatus();
+
+        let uid = generateUnique17DigitUid();
+        const chk = await fbRequest(`/accounts/${uid}`, 'GET', null, 3500);
+        if (chk.ok && chk.data) uid = generateUnique17DigitUid();
+
+        const pubId = generateUniquePubId();
+        const acc = makeFreshAccount({
+            uid, pubId, name, tag, isDev: false,
+            joinedSeason: seasonStatusCache.seasonNum,
+            joinedPhase: seasonStatusCache.phase
+        });
+        const rosterEntry = buildRosterEntry(acc, seasonStatusCache.seasonNum);
+        const pulseObj = makePulsePayload('acc', pubId, seasonStatusCache.seasonNum);
+
+        const res = await fbRootPatch({
+            [`accounts/${uid}`]: packAccount(acc),
+            [`po/${pubId}`]: uid,
+            [`public/roster/${pubId}`]: rosterEntry,
+            'public/pulse': pulseObj
+        });
+
+        if (!res.ok) { showAuthFeedback('Could not create pilot. Check connection or DB rules.', false); playSfx('hit'); return; }
+        rosterCache[pubId] = rosterEntry;
+        nameEl.value = ''; tagEl.value = '';
+        showNewUidBanner = true;
+        activateAccountSession(acc);
+        showToast(`Pilot created: ${acc.name}`, 'ok');
+        playSfx('pickup');
+    } finally { isAuthBusy = false; }
+}
+
+async function signInWithUid() {
+    if (isAuthBusy) return;
+    const inp = document.getElementById('loginUidInput'), uid = (inp.value || '').replace(/\D+/g, '');
+    if (!/^\d{17}$/.test(uid)) { showAuthFeedback('Enter a valid 17-digit UID.', false); playSfx('hit'); return; }
+
+    isAuthBusy = true;
+    showAuthFeedback('Signing in...', true);
+    try {
+        const reqs = [
+            fbRequest('/public', 'GET', null, 5500),
+            fbRequest(`/accounts/${uid}`, 'GET', null, 4500)
+        ];
+        if (uid === CANONICAL_DEV_UID) reqs.push(fbRequest(`/da/${CANONICAL_DEV_UID}/n`, 'GET', null, 4500));
+
+        const [pubRes, accRes, daRes] = await Promise.all(reqs);
+        if (!pubRes.ok || !accRes.ok) { showAuthFeedback('Firebase unreachable.', false); playSfx('hit'); return; }
+        hydratePublicSnapshot(pubRes.data || {});
+        if (daRes && daRes.ok && typeof daRes.data === 'number') devNonce = Math.max(devNonce, daRes.data);
+
+        const norm = accRes.data ? normalizeAccount(accRes.data, uid) : null;
+        if (!norm) { showAuthFeedback('UID not found.', false); playSfx('hit'); return; }
+        if (!norm.isDev && revokedCache[norm.pubId]) {
+            fbRootPatch({ [`accounts/${norm.uid}`]: null, [`po/${norm.pubId}`]: null });
+            if (lastLoggedOutUid === norm.uid) { lastLoggedOutUid = ''; lastLoggedOutPreview = null; lsRemove(LS_LAST_OUT_UID); }
+            showAuthFeedback('This account was deleted.', false); playSfx('hit'); return;
+        }
+
+        if (!rosterCache[norm.pubId]) {
+            const rEntry = buildRosterEntry(norm, seasonStatusCache.seasonNum);
+            rosterCache[norm.pubId] = rEntry;
+            fbPlayerAtomicPatch(norm, a => ({ [`accounts/${a.uid}`]: packAccount(a), [`public/roster/${a.pubId}`]: rEntry }));
+        }
+
+        inp.value = ''; showNewUidBanner = false;
+        activateAccountSession(norm);
+        showToast(`Signed in: ${activeAccount.name}`, 'ok');
+        playSfx('pickup');
+    } finally { isAuthBusy = false; }
+}
+
+function activateAccountSession(acc) {
+    if (!acc) return;
+    activeAccount = acc; lsSet(LS_ACTIVE_UID, acc.uid); resetAllRevealStates();
+    knownNotifiedUnreadSigs.clear(); hasInitializedInboxAlerts = false;
+    if (!acc.isDev) { devGodModeActive = false; lbDevManageMode = false; }
+    reconcileActiveAccountWithPublicState();
+    if (!isBiomeUnlockedForAccount(biomeIdx)) { biomeIdx = 0; cachedGradients.key = ''; }
+    if (globalSettings.audio.ostMode === 'mitadru' && !acc.isDev) selectOstMode('synth');
+    document.getElementById('authFeedback').style.display = 'none';
+    refreshAllLiveViews(false);
+    loadCustomSongForActiveAccount();
+    syncOstButtonsUI();
+    syncDevUiVisibility();
+}
+
+function logoutActiveAccount() {
+    if (!activeAccount) return;
+    lastLoggedOutUid = activeAccount.uid;
+    lastLoggedOutPreview = { uid: activeAccount.uid, pubId: activeAccount.pubId, name: activeAccount.name, tag: activeAccount.tag, accent: activeAccount.custom.bodySecondary };
+    lsSet(LS_LAST_OUT_UID, lastLoggedOutUid);
+    activeAccount = null; devGodModeActive = false; lbDevManageMode = false; showNewUidBanner = false;
+    lsRemove(LS_ACTIVE_UID); resetAllRevealStates();
+    if (globalSettings.audio.ostMode === 'mitadru') selectOstMode('synth');
+    loadCustomSongForActiveAccount(); syncDevUiVisibility(); switchAuthSubTab('login');
+    refreshMenuAccountUI(); refreshInboxBadgeUI(false);
+    showToast('Logged out.'); playSfx('uiClick');
+}
+function logoutFromProfile() { document.getElementById('pauseSettingsModal').style.display = 'none'; returnToMainMenu(); logoutActiveAccount(); }
+
+async function loadLastLoggedOutPreview() {
+    if (!lastLoggedOutUid || !/^\d{17}$/.test(lastLoggedOutUid)) { lastLoggedOutPreview = null; return; }
+    const res = await fbRequest(`/accounts/${lastLoggedOutUid}`, 'GET', null, 3500);
+    if (res.ok && res.data) {
+        const norm = normalizeAccount(res.data, lastLoggedOutUid);
+        if (norm && (norm.isDev || !revokedCache[norm.pubId])) {
+            lastLoggedOutPreview = { uid: norm.uid, pubId: norm.pubId, name: norm.name, tag: norm.tag, accent: norm.custom.bodySecondary };
+            return;
+        }
+    }
+    lastLoggedOutPreview = null; lastLoggedOutUid = ''; lsRemove(LS_LAST_OUT_UID);
+}
+
+function syncMenuButtonsLockState(isLoggedIn) {
+    ['engageLaunchBtn', 'menuMailBtn', 'menuRanksBtn', 'menuGarageBtn', 'menuSettingsBtn', 'menuExitBtn'].forEach(id => {
+        const b = document.getElementById(id);
+        if (!b) return;
+        b.disabled = !isLoggedIn;
+    });
+    const hint = document.getElementById('menuLockedHint');
+    if (hint) hint.classList.toggle('hidden', isLoggedIn);
+}
+
+function refreshQuickLoadoutStrip() {
+    const diffObj = DIFFICULTY_PRESETS[globalSettings.difficulty] || DIFFICULTY_PRESETS.easy;
+    setTextCached('menuQuickDiff', diffObj.label);
+    const bObj = BIOME_THEMES[biomeIdx] || BIOME_THEMES[0];
+    setTextCached('menuQuickBiome', bObj.label.replace(/^[^\w]+/, '').trim());
+    const skinId = (activeAccount && activeAccount.custom && activeAccount.custom.nitroSkin) || 'standard';
+    const skObj = SEASON_FX_SKINS.find(s => s.id === skinId) || SEASON_FX_SKINS[0];
+    setTextCached('menuQuickSkin', skObj.name);
+}
+
+function refreshMenuAccountUI() {
+    const acc = activeAccount, launchBtn = document.getElementById('engageLaunchBtn'), st = seasonStatusCache;
+    const activeCard = document.getElementById('menuAccountActiveCard'), prevCard = document.getElementById('menuPrevAccountCard'), authCard = document.getElementById('menuAuthCard');
+
+    syncMenuButtonsLockState(Boolean(acc));
+    refreshQuickLoadoutStrip();
+
+    if (!acc) {
+        activeCard.classList.add('hidden'); authCard.classList.remove('hidden');
+        const prevAcc = lastLoggedOutPreview && !revokedCache[lastLoggedOutPreview.pubId] ? lastLoggedOutPreview : null;
+        if (prevAcc) {
+            prevCard.classList.remove('hidden');
+            document.getElementById('prevPilotColorDot').style.background = prevAcc.accent || '#38bdf8';
+            document.getElementById('prevPilotName').innerText = prevAcc.name;
+            renderRevealButton('prevPilotTagRevealBtn', revealState.prevTag, '#••••', `#${prevAcc.tag}`);
+            renderRevealButton('prevPilotUidRevealBtn', revealState.prevUid, 'UID: •••• •••• •••• •••••', `UID: ${formatUidSpaced(prevAcc.uid)}`);
+            document.getElementById('prevCopyUidBtn').classList.toggle('hidden', !revealState.prevUid);
+        } else prevCard.classList.add('hidden');
+
+        if (launchBtn) launchBtn.innerText = '🔒 SIGN IN TO PLAY';
+        setTextCached('menuStatSeasonBest', '0'); setTextCached('menuStatAllBest', '0'); setTextCached('menuStatBestEpoch', 'Ep 1'); setTextCached('menuStatFlashes', '0');
+        return;
+    }
+
+    activeCard.classList.remove('hidden'); prevCard.classList.add('hidden'); authCard.classList.add('hidden');
+    const uidBan = document.getElementById('menuNewUidBanner');
+    if (uidBan) uidBan.classList.toggle('hidden', !showNewUidBanner);
+
+    if (launchBtn) launchBtn.innerText = '▶ PLAY';
+    document.getElementById('menuPilotName').innerText = acc.name;
+    document.getElementById('menuPilotColorDot').style.background = acc.custom.bodySecondary;
+    renderRevealButton('menuPilotTagRevealBtn', revealState.menuTag, '#••••', `#${acc.tag}`);
+    renderRevealButton('menuPilotUidRevealBtn', revealState.menuUid, 'UID: •••• •••• •••• •••••', `UID: ${formatUidSpaced(acc.uid)}`);
+    document.getElementById('menuCopyUidBtn').classList.toggle('hidden', !revealState.menuUid);
+
+    const rBadge = document.getElementById('menuPilotRoleBadge');
+    rBadge.className = acc.isDev ? 'badge badge-cyan mono' : 'badge hidden';
+    rBadge.innerText = acc.isDev ? 'DEV' : '';
+
+    const sBest = (acc.stats.seasonScores && acc.stats.seasonScores[st.seasonNum]) || 0;
+    setTextCached('menuStatSeasonBest', sBest.toLocaleString());
+    setTextCached('menuStatAllBest', (acc.stats.allTimeBest || 0).toLocaleString());
+    setTextCached('menuStatBestEpoch', `Ep ${acc.stats.bestEpoch || 1}`);
+    setTextCached('menuStatFlashes', (acc.stats.totalFlashes || 0).toLocaleString());
+
+    setTextCached('hudPilotCallsign', acc.name.toUpperCase());
+    document.getElementById('hudPilotDot').style.background = acc.custom.bodySecondary;
+
+    const profDot = document.getElementById('profColorDot');
+    if (profDot) profDot.style.background = acc.custom.bodySecondary;
+    setTextCached('profNameDisplay', acc.name);
+    renderRevealButton('profTagRevealBtn', revealState.profTag, 'ID: #••••', `ID: #${acc.tag}`);
+    renderRevealButton('profUidRevealBtn', revealState.profUid, '•••• •••• •••• •••••', formatUidSpaced(acc.uid));
+    document.getElementById('copyUidBtn').classList.toggle('hidden', !revealState.profUid);
+
+    const pr = document.getElementById('profRoleDisplay');
+    pr.innerText = acc.isDev ? 'DEV' : 'PILOT'; pr.className = acc.isDev ? 'badge badge-cyan mono' : 'badge mono';
+    setTextCached('profPubIdDisplay', acc.pubId);
+    setTextCached('profCreatedDisplay', new Date(acc.createdAt || Date.now()).toLocaleDateString());
+    setTextCached('profRunsDisplay', String(acc.stats.totalRuns || 0));
+    const owned = SEASON_FX_SKINS.filter(sk => sk.id !== 'standard' && hasNitroSkinUnlocked(acc, sk.id));
+    setTextCached('profRewardsDisplay', acc.isDev ? 'All Unlocked' : (owned.length ? owned.map(s => s.name).join(', ') : 'None'));
+    document.getElementById('profDeleteSection').classList.toggle('hidden', Boolean(acc.isDev));
+}
+
+// Bulletproof Owner Account Self-Deletion (Works with both current rules.json & v8 rules.json!)
+async function deleteActiveAccountSelf() {
+    if (!activeAccount || activeAccount.isDev) return;
+    const acc = activeAccount;
+    if (colorSyncDebounceTimer) { clearTimeout(colorSyncDebounceTimer); colorSyncDebounceTimer = null; }
+    const ok = await askConfirm({
+        title: 'Delete Account?',
+        body: `Permanently delete "${acc.name}" and all scores?`,
+        okLabel: 'Delete'
+    });
+    if (!ok) return;
+
+    const curS = Math.max(1, Number(seasonStatusCache.seasonNum) || 1);
+
+    await fbPlayerAtomicPatch(acc, a => ({
+        [`accounts/${a.uid}`]: packAccount(a),
+        'public/pulse': makePulsePayload('del_acc', a.pubId, curS)
+    }));
+
+    const delPatch = {
+        [`accounts/${acc.uid}`]: null,
+        [`po/${acc.pubId}`]: null,
+        [`public/roster/${acc.pubId}`]: null,
+        [`public/leaderboards/alltime/${acc.pubId}`]: null
+    };
+    const seasonKeys = new Set([curS, Math.max(1, curS - 1), ...Object.keys(lbSeasonCache).map(Number)]);
+    seasonKeys.forEach(sKey => {
+        if (sKey > 0) delPatch[`public/leaderboards/season/${sKey}/${acc.pubId}`] = null;
+    });
+
+    let res = await fbRootPatch(delPatch);
+    if (!res.ok) {
+        const r1 = await fbRequest(`/accounts/${acc.uid}`, 'DELETE');
+        const subPatch = { ...delPatch };
+        delete subPatch[`accounts/${acc.uid}`];
+        await fbRootPatch(subPatch);
+        res = r1;
+    }
+
+    if (!res.ok) { showToast('Delete failed — check connection.', 'err'); playSfx('hit'); return; }
+
+    delete rosterCache[acc.pubId];
+    lbAllCache = lbAllCache.filter(e => e.pubId !== acc.pubId);
+    Object.keys(lbSeasonCache).forEach(k => { lbSeasonCache[k] = (lbSeasonCache[k] || []).filter(e => e.pubId !== acc.pubId); });
+    deleteCustomSongByUid(acc.uid);
+
+    if (lastLoggedOutUid === acc.uid) { lastLoggedOutUid = ''; lastLoggedOutPreview = null; lsRemove(LS_LAST_OUT_UID); }
+    activeAccount = null; showNewUidBanner = false; lsRemove(LS_ACTIVE_UID); resetAllRevealStates();
+    document.getElementById('pauseSettingsModal').style.display = 'none';
+    returnToMainMenu();
+    showToast(`Deleted "${acc.name}".`, 'ok'); playSfx('pickup');
+}
+
+function refreshSeasonUI() {
+    seasonStatusCache = computeSeasonStatus();
+    const st = seasonStatusCache, cd = formatCountdown(st.remainingMs);
+    const pill = document.getElementById('menuSeasonPill'), stTxt = document.getElementById('menuSeasonStatusText'), lbSub = document.getElementById('lbSeasonHeaderSub'), devSsn = document.getElementById('devSeasonStateLabel');
+    if (st.phase === 'ACTIVE') {
+        if (pill) { pill.className = 'badge badge-amber mono'; pill.innerText = `🏆 S${st.seasonNum} • ${cd}`; }
+        if (stTxt) stTxt.innerText = `🏆 SEASON ${st.seasonNum} • ${cd} LEFT`;
+        if (lbSub) lbSub.innerText = currentLbTab === 'season' ? `Season ${st.seasonNum} • ${cd} left` : 'All-Time Hall of Fame';
+        if (devSsn) { devSsn.className = 'badge badge-amber mono'; devSsn.innerText = `S${st.seasonNum} • ACTIVE (${cd})`; }
+    } else {
+        if (pill) { pill.className = 'badge badge-sky mono'; pill.innerText = `⏳ GAP • S${st.nextSeasonNum} in ${cd}`; }
+        if (stTxt) stTxt.innerText = `⏳ OFF-SEASON (S${st.nextSeasonNum} in ${cd})`;
+        if (lbSub) lbSub.innerText = currentLbTab === 'season' ? `Off-Season • S${st.nextSeasonNum} in ${cd}` : 'All-Time Hall of Fame';
+        if (devSsn) { devSsn.className = 'badge badge-sky mono'; devSsn.innerText = `S${st.seasonNum} • GAP (${cd})`; }
+    }
+    updateTopLeaderBanner();
+}
+
+function updateTopLeaderBanner() {
+    const top = getAllTimeTop1Entry() || getSeasonLbFor(seasonStatusCache.seasonNum)[0] || null;
+    if (top && top.score > 0) {
+        setTextCached('menuTopLeaderName', top.name); setTextCached('menuTopLeaderScore', `(${Number(top.score).toLocaleString()})`);
+        setTextCached('hudLeaderMini', `${top.name.split(' ')[0]} (${Number(top.score).toLocaleString()})`);
+    } else { setTextCached('menuTopLeaderName', 'Unclaimed'); setTextCached('menuTopLeaderScore', ''); setTextCached('hudLeaderMini', 'Unclaimed'); }
+}
+
+// =========================================================================
+// 13. LEADERBOARD, SETTINGS HUB & ZERO-TRUST DEV CONSOLE
+// =========================================================================
+function openLeaderboardModal() {
+    if (!activeAccount) { showToast('Sign in or create an account first.', 'err'); return; }
+    refreshSeasonUI();
+    document.getElementById('lbDevManageBtn').classList.toggle('hidden', !(activeAccount && activeAccount.isDev));
+    renderLeaderboardList();
+    document.getElementById('leaderboardModal').style.display = 'flex'; syncCursorVisibility();
+}
+function closeLeaderboardModal() { document.getElementById('leaderboardModal').style.display = 'none'; syncCursorVisibility(); }
+function switchLeaderboardTab(tab) {
+    currentLbTab = tab;
+    document.getElementById('lbTabSeason').classList.toggle('active', tab === 'season');
+    document.getElementById('lbTabAllTime').classList.toggle('active', tab === 'alltime');
+    refreshSeasonUI(); renderLeaderboardList();
+}
+function toggleLbDevManage() {
+    if (!activeAccount || !activeAccount.isDev) return;
+    lbDevManageMode = !lbDevManageMode;
+    document.getElementById('lbDevManageBtn').innerText = lbDevManageMode ? '✓ Done' : '🛠️ Manage';
+    renderLeaderboardList();
+}
+function renderLeaderboardList() {
+    const el = document.getElementById('leaderboardListContainer'); if (!el) return;
+    const list = currentLbTab === 'season' ? getSeasonLbFor(seasonStatusCache.seasonNum) : lbAllCache.filter(e => e && rosterCache[e.pubId] && !revokedCache[e.pubId]);
+    if (!list.length) { el.innerHTML = '<div class="recessed-well" style="padding:24px;text-align:center;color:var(--text-muted);">🏁 No runs recorded yet.</div>'; return; }
+    const medals = ['🥇 #1', '🥈 #2', '🥉 #3'];
+    el.innerHTML = list.map((e, i) => {
+        const isSelf = activeAccount && activeAccount.pubId === e.pubId, isTop = i === 0;
+        const cls = ['lb-card', e.isPrism ? 'lb-card-prism' : (isTop ? 'lb-card-top5' : ''), isSelf ? 'lb-card-self' : ''].join(' ');
+        const devActions = (activeAccount && activeAccount.isDev && lbDevManageMode)
+            ? `<div class="row-wrap" style="gap:4px;"><button type="button" class="btn btn-xs btn-amber" onclick="devResetSpecificScore('${escapeHtml(e.pubId)}')">Reset</button>${e.pubId === CANONICAL_DEV_PUB_ID ? '' : `<button type="button" class="btn btn-xs btn-danger" onclick="deleteAccountByPubId('${escapeHtml(e.pubId)}')">Del</button>`}</div>` : '';
+        const pubSub = (activeAccount && activeAccount.isDev && lbDevManageMode) ? ` &bull; ${escapeHtml(e.pubId)}` : '';
+        return `<div class="${cls}"><div class="row" style="min-width:0;flex:1 1 180px;"><span class="badge mono" style="color:#fff;min-width:44px;justify-content:center;">${medals[i] || '#' + (i + 1)}</span><div style="min-width:0;flex:1;"><div class="row-wrap" style="gap:5px;"><span style="width:8px;height:8px;border-radius:50%;background:${escapeHtml(e.accent || '#38bdf8')};"></span><strong class="truncate" style="font-size:12px;color:#fff;">${escapeHtml(e.name)}</strong>${e.isDev ? '<span class="badge badge-cyan mono">DEV</span>' : ''}${isSelf ? '<span class="badge badge-emerald mono">YOU</span>' : ''}</div><div class="mono truncate" style="font-size:9px;color:var(--text-dim);">Ep ${e.epoch || 1}${pubSub}</div></div></div><div class="row-wrap" style="flex-shrink:0;"><span class="mono" style="font-size:14px;font-weight:800;color:#34d399;">${Number(e.score).toLocaleString()}</span>${devActions}</div></div>`;
+    }).join('');
+}
+
+function openSettingsModal(tab = 'game') {
+    if (!activeAccount) { showToast('Sign in or create an account first.', 'err'); return; }
+    ensureAudioEngine();
+    if (gameState.running && !gameState.paused) { gameState.paused = true; gameState.boosting = false; gameState.braking = false; nextGameNoteT = 0; nextMenuNoteT = 0; syncExternalTracks(); updateEnginePitch(); updateEqVisuals(false); }
+    setTextCached('settingsModalTitle', gameState.running ? '⏸ PAUSED' : '⚙️ SETTINGS');
+    document.getElementById('resumeOrCloseSettingsBtn').innerText = gameState.running ? '▶ Resume' : '← Back';
+    document.getElementById('inGameRestartBtn').classList.toggle('hidden', !gameState.running);
+    document.getElementById('inGameMenuBtn').classList.toggle('hidden', !gameState.running);
+    syncDevUiVisibility(); switchSettingsTab(tab);
+    buildBiomeSelectorGrid(); buildGarageUI(); buildGraphicsUI(); syncOstButtonsUI(); syncMobileControlTogglesUI(); refreshKeybindLabels(); refreshMenuAccountUI(); refreshSeasonUI(); renderDevAccountsList(); renderDevCustomSongsList();
+    document.getElementById('pauseSettingsModal').style.display = 'flex';
+    if (tab === 'garage') setTimeout(syncGarageCanvasResolution, 30);
+    syncCursorVisibility();
+}
+function resumeFromSettings() {
+    ensureAudioEngine();
+    if (awaitingRebindAction) { awaitingRebindAction = null; refreshKeybindLabels(); }
+    if (colorSyncDebounceTimer) commitActiveColorChange(true);
+    document.getElementById('pauseSettingsModal').style.display = 'none';
+    if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+    if (gameState.running) {
+        if (isMobileHardware) requestMobileFullscreenSafe();
+        if (globalSettings.controls.mobileMode === 'tilt') calibrateTiltSensor(true);
+        gameState.paused = false; nextGameNoteT = 0; nextMenuNoteT = 0;
+        syncExternalTracks(); updateEnginePitch(); updateEqVisuals(true);
+    }
+    syncCursorVisibility();
+}
+function switchSettingsTab(tab) {
+    if (tab === 'dev' && !(activeAccount && activeAccount.isDev)) tab = 'game';
+    if (awaitingRebindAction) { awaitingRebindAction = null; refreshKeybindLabels(); }
+    currentSettingsTab = tab;
+    if (tab !== 'profile') { revealState.profTag = false; revealState.profUid = false; }
+    ['game', 'garage', 'profile', 'sounds', 'controls', 'graphics', 'dev'].forEach(t => {
+        const p = document.getElementById(`setTab_${t}`), b = document.getElementById(`setTabBtn_${t}`);
+        if (p) p.classList.toggle('hidden', t !== tab);
+        if (b) b.classList.toggle('active', t === tab);
+    });
+    if (tab === 'garage') setTimeout(() => { syncGarageCanvasResolution(); buildGarageUI(); }, 20);
+    if (tab === 'profile') refreshMenuAccountUI();
+    if (tab === 'controls') { syncMobileControlTogglesUI(); refreshKeybindLabels(); }
+    if (tab === 'dev') { refreshSeasonUI(); renderDevAccountsList(); renderDevCustomSongsList(); }
+}
+function syncDevUiVisibility() {
+    const isDev = Boolean(activeAccount && activeAccount.isDev);
+    document.getElementById('setTabBtn_dev').classList.toggle('hidden', !isDev);
+    document.getElementById('hudDevRefillBtn').classList.toggle('hidden', !isDev);
+    const gm = document.getElementById('devGodModeBtn');
+    if (gm) { gm.innerText = (devGodModeActive && isDev) ? '⚡ God: ON' : '🛡️ God: OFF'; gm.className = (devGodModeActive && isDev) ? 'btn btn-xs btn-god-active' : 'btn btn-xs btn-sky'; }
+}
+
+function setDifficulty(key) {
+    globalSettings.difficulty = DIFFICULTY_PRESETS[key] ? key : 'easy';
+    setTextCached('diffCurrentLabel', DIFFICULTY_PRESETS[globalSettings.difficulty].label);
+    ['easy', 'normal', 'hard', 'void'].forEach(k => { const b = document.getElementById(`diffBtn_${k}`); if (b) b.className = k === globalSettings.difficulty ? 'btn btn-sm btn-emerald active' : 'btn btn-sm'; });
+    refreshQuickLoadoutStrip(); saveGlobalSettings();
+}
+function buildBiomeSelectorGrid() {
+    const el = document.getElementById('biomeGridSelector'), ab = document.getElementById('autoBiomeToggleBtn');
+    if (ab) { ab.innerText = globalSettings.autoCycleBiomes ? '🔄 Auto-Cycle: ON' : '🔄 Auto-Cycle: OFF'; ab.className = globalSettings.autoCycleBiomes ? 'btn btn-xs btn-emerald' : 'btn btn-xs'; }
+    if (!el) return;
+    el.innerHTML = BIOME_THEMES.map((b, i) => {
+        const unl = isBiomeUnlockedForAccount(i);
+        if (!unl) return `<button type="button" disabled class="btn btn-xs" style="justify-content:flex-start;opacity:0.45;">🔒 ${b.isEpoch250Special ? 'Ep 250' : 'Ep ' + b.unlockEpoch} • ${b.label}</button>`;
+        return `<button type="button" class="btn btn-xs ${i === biomeIdx ? 'btn-sky active' : ''}" style="justify-content:flex-start;" onclick="selectManualBiome(${i})">${b.label}</button>`;
+    }).join('');
+}
+function selectManualBiome(i) { if (!isBiomeUnlockedForAccount(i)) return; biomeIdx = i; globalSettings.selectedBiomeIdx = i; globalSettings.autoCycleBiomes = false; cachedGradients.key = ''; setTextCached('hudBiomeName', BIOME_THEMES[biomeIdx].label); buildBiomeSelectorGrid(); refreshQuickLoadoutStrip(); saveGlobalSettings(); }
+function toggleAutoBiomeCycle() { globalSettings.autoCycleBiomes = !globalSettings.autoCycleBiomes; buildBiomeSelectorGrid(); saveGlobalSettings(); }
+function resetGameSettingsOnly() { setDifficulty('easy'); globalSettings.autoCycleBiomes = true; globalSettings.selectedBiomeIdx = 0; biomeIdx = 0; cachedGradients.key = ''; setTextCached('hudBiomeName', BIOME_THEMES[0].label); buildBiomeSelectorGrid(); refreshQuickLoadoutStrip(); saveGlobalSettings(); }
+
+function buildVolumeSlidersUI() {
+    const sl = [{ k: 'master', l: '🔊 Master' }, { k: 'music', l: '🎵 Game OST' }, { k: 'menuMusic', l: '🎹 Menu Music' }, { k: 'engine', l: '🏎️ Engine' }, { k: 'sfx', l: '⚡ SFX & EMP' }, { k: 'uiClick', l: '🖱️ UI Clicks' }];
+    document.getElementById('volumeSlidersGrid').innerHTML = sl.map(s => { const p = Math.round((globalSettings.audio[s.k] || 0) * 100); domCache[`volLbl_${s.k}`] = `${p}%`; return `<div><div class="row-between" style="font-size:10px;"><span style="color:var(--text-muted);">${s.l}</span><span id="volLbl_${s.k}" style="color:#7dd3fc;">${p}%</span></div><input type="range" id="volSld_${s.k}" min="0" max="100" value="${p}" oninput="updateVolumeSetting('${s.k}',this.value)"></div>`; }).join('');
+}
+function updateVolumeSetting(ch, val) {
+    const n = Math.max(0, Math.min(100, parseInt(val, 10) || 0)) / 100;
+    globalSettings.audio[ch] = n; setTextCached(`volLbl_${ch}`, `${Math.round(n * 100)}%`);
+    const s = document.getElementById(`volSld_${ch}`); if (s && String(s.value) !== String(Math.round(n * 100))) s.value = Math.round(n * 100);
+    if (masterGain && audioCtx) masterGain.gain.setTargetAtTime(Math.max(0.0001, globalSettings.audio.master), audioCtx.currentTime, 0.03);
+    syncExternalTracks(); updateEnginePitch(); saveGlobalSettings();
+}
+function syncOstButtonsUI() {
+    const canMix = Boolean(activeAccount && activeAccount.isDev);
+    document.getElementById('ostBtn_mitadru').classList.toggle('hidden', !canMix);
+    document.getElementById('ostButtonsGrid').className = canMix ? 'grid-3' : 'grid-2';
+    const cur = globalSettings.audio.ostMode;
+    ['synth', 'mitadru', 'custom'].forEach(m => { const b = document.getElementById(`ostBtn_${m}`); if (!b) return; b.style.borderColor = m === cur ? '#38bdf8' : '#1b202b'; b.style.background = m === cur ? 'rgba(56,189,248,0.16)' : '#0b0d13'; });
+    setTextCached('hudOstShortLabel', cur === 'mitadru' ? 'MIXTAPE' : (cur === 'custom' ? 'CUSTOM' : 'SYNTH'));
+    setTextCached('ostLockStatus', cur === 'mitadru' ? 'Mixtape' : (cur === 'custom' ? 'Custom' : 'Cyber-Synth'));
+}
+function selectOstMode(mode) { if (mode === 'mitadru' && !(activeAccount && activeAccount.isDev)) mode = 'synth'; if (mode === 'custom' && !customSongObjUrl) { setTextCached('customSongStatusText', 'Upload a song first.'); return; } globalSettings.audio.ostMode = mode; syncOstButtonsUI(); syncExternalTracks(); saveGlobalSettings(); }
+function resetSoundSettingsOnly() { const def = getDefaultGlobalSettings().audio; Object.keys(def).forEach(k => { if (k !== 'ostMode') updateVolumeSetting(k, Math.round(def[k] * 100)); }); selectOstMode('synth'); }
+
+function buildGraphicsUI() {
+    document.getElementById('gfxPresetButtonsGrid').innerHTML = ['low', 'medium', 'high', 'ultra'].map(k => `<button type="button" class="btn btn-sm ${globalSettings.graphics.preset === k ? 'btn-sky active' : ''}" onclick="applyGraphicsPreset('${k}')">${GRAPHICS_PRESETS[k].title}</button>`).join('');
+    document.getElementById('gfxTogglesGrid').innerHTML = GFX_TOGGLE_META.map(t => `<button type="button" class="btn btn-xs ${globalSettings.graphics[t.k] ? 'btn-emerald' : ''}" onclick="toggleGfxOption('${t.k}')">${t.lbl}: ${globalSettings.graphics[t.k] ? 'ON' : 'OFF'}</button>`).join('');
+    document.getElementById('gfxFilterButtonsGrid').innerHTML = OPTIC_FILTER_META.map(f => `<button type="button" id="fltBtn_${f.k}" class="btn btn-xs ${globalSettings.graphics.filter === f.k ? 'btn-sky active' : ''}" onclick="setVisualFilter('${f.k}')">${f.lbl}</button>`).join('');
+    syncGfxSlidersDOM(); setVisualFilter(globalSettings.graphics.filter, false);
+}
+function syncGfxSlidersDOM() {
+    const g = globalSettings.graphics;
+    setTextCached('gfxPresetActiveLabel', (g.preset || 'medium').toUpperCase());
+    setTextCached('gfxResLabel', `${g.resScale.toFixed(2)}x`); setTextCached('gfxSlicesLabel', `${g.roadSlices} Seg`); setTextCached('gfxParticleLabel', `${Math.round(g.particles * 100)}%`);
+    document.getElementById('gfxResSlider').value = Math.round(g.resScale * 100);
+    document.getElementById('gfxSlicesSlider').value = g.roadSlices;
+    document.getElementById('gfxParticleSlider').value = Math.round(g.particles * 100);
+}
+function applyGraphicsPreset(k) { Object.assign(globalSettings.graphics, { preset: k, ...(GRAPHICS_PRESETS[k] || GRAPHICS_PRESETS.medium) }); document.getElementById('atmosphereOverlay').classList.toggle('scanlines-active', globalSettings.graphics.scanlines); buildGraphicsUI(); resizeGameCanvas(); saveGlobalSettings(); }
+function updateGfxResolution(v) { globalSettings.graphics.resScale = Math.max(60, Math.min(150, parseInt(v, 10) || 100)) / 100; syncGfxSlidersDOM(); resizeGameCanvas(); saveGlobalSettings(); }
+function updateGfxDrawSlices(v) { globalSettings.graphics.roadSlices = Math.max(16, Math.min(48, parseInt(v, 10) || 26)); syncGfxSlidersDOM(); saveGlobalSettings(); }
+function updateGfxParticles(v) { const p = parseInt(v, 10); globalSettings.graphics.particles = Math.max(0, Math.min(150, Number.isNaN(p) ? 65 : p)) / 100; syncGfxSlidersDOM(); saveGlobalSettings(); }
+function toggleGfxOption(opt) { globalSettings.graphics[opt] = !globalSettings.graphics[opt]; if (opt === 'scanlines') document.getElementById('atmosphereOverlay').classList.toggle('scanlines-active', globalSettings.graphics.scanlines); buildGraphicsUI(); saveGlobalSettings(); }
+function setVisualFilter(fc, save = true) {
+    const safe = VALID_FILTERS.has(fc) ? fc : 'filter-standard';
+    globalSettings.graphics.filter = safe; canvas.className = safe;
+    const ov = document.getElementById('atmosphereOverlay');
+    OPTIC_FILTER_META.forEach(f => { if (f.atmo) ov.classList.remove(f.atmo); });
+    const meta = OPTIC_FILTER_META.find(f => f.k === safe);
+    if (meta && meta.atmo) ov.classList.add(meta.atmo);
+    OPTIC_FILTER_META.forEach(f => { const b = document.getElementById(`fltBtn_${f.k}`); if (b) b.className = f.k === safe ? 'btn btn-xs btn-sky active' : 'btn btn-xs'; });
+    document.getElementById('deactivateOpticFilterBtn').classList.toggle('hidden', safe === 'filter-standard');
+    if (save) saveGlobalSettings();
+}
+function resetGraphicsSettingsOnly() { globalSettings.graphics = getDefaultGlobalSettings().graphics; applyGraphicsPreset('medium'); setVisualFilter('filter-standard'); }
+
+async function clearLocalDeviceCache() {
+    const ok = await askConfirm({
+        title: 'Clear Local Cache?',
+        body: 'Resets local settings and clears local custom tracks.\nCloud account & scores are not affected.',
+        okLabel: 'Clear Cache'
+    });
+    if (!ok) return;
+    lsRemove(LS_DEVICE_CFG); lsRemove(LS_LAST_OUT_UID);
+    lastLoggedOutUid = ''; lastLoggedOutPreview = null;
+    await clearAllLocalSongsStore();
+    awaitingRebindAction = null;
+    globalSettings = getDefaultGlobalSettings();
+    biomeIdx = 0; cachedGradients.key = '';
+    setTextCached('hudBiomeName', BIOME_THEMES[0].label);
+    setDifficulty(globalSettings.difficulty);
+    buildBiomeSelectorGrid();
+    buildVolumeSlidersUI();
+    buildKeybindGridUI();
+    setMobileControlMode(globalSettings.controls.mobileMode);
+    updateGyroSpeedSetting(Math.round(globalSettings.controls.gyroSensitivity * 100));
+    syncMobileControlTogglesUI();
+    buildGraphicsUI(); applyGraphicsPreset('medium'); setVisualFilter('filter-standard');
+    refreshQuickLoadoutStrip();
+    saveGlobalSettings();
+    showToast('Local cache cleared.', 'ok'); playSfx('pickup');
+}
+
+function buildKeybindGridUI() {
+    const it = [{ k: 'left', l: '◀ LEFT' }, { k: 'right', l: '▶ RIGHT' }, { k: 'nitro', l: '🔥 NITRO' }, { k: 'brake', l: '🛑 BRAKE' }, { k: 'emp', l: '⚡ EMP' }, { k: 'hideui', l: '👁️ HUD' }];
+    it.forEach(x => { delete domCache[`bindVal_${x.k}`]; });
+    document.getElementById('pcKeybindGrid').innerHTML = it.map(x => `<button type="button" class="recessed-well" style="padding:7px 9px;text-align:left;cursor:pointer;" onclick="startKeyRebind('${x.k}')"><div style="font-size:8.5px;color:var(--text-dim);">${x.l}</div><div id="bindVal_${x.k}" style="font-size:11px;font-weight:700;color:#7dd3fc;margin-top:2px;"></div></button>`).join('');
+    refreshKeybindLabels();
+}
+function startKeyRebind(act) { awaitingRebindAction = act; setTextCached(`bindVal_${act}`, 'PRESS KEY...'); }
+function refreshKeybindLabels() {
+    Object.entries(globalSettings.controls.binds).forEach(([a, ks]) => {
+        const txt = ks.map(k => k === ' ' ? 'SPACE' : k.toUpperCase()).join(' / ');
+        domCache[`bindVal_${a}`] = txt;
+        const el = document.getElementById(`bindVal_${a}`);
+        if (el) el.innerText = txt;
+    });
+    const k0 = (globalSettings.controls.binds.hideui && globalSettings.controls.binds.hideui[0]) || 'h';
+    setTextCached('pcHideUiHintBadge', `[${k0 === ' ' ? 'SPACE' : k0.toUpperCase()}] UI • [ESC] Pause`);
+}
+
+let tiltCenterOffset = 0, lastRawTilt = 0, smoothedGyro = 0, needsGyroZero = true, hasGyroVal = false, lastTapTs = 0, dtBoostTimer = null;
+
+function syncMobileControlTogglesUI() {
+    const invBtn = document.getElementById('invertGyroBtn');
+    if (invBtn) invBtn.innerText = `⇄ Flip: ${globalSettings.controls.invertGyro ? 'ON' : 'OFF'}`;
+    const dtBtn = document.getElementById('doubleTapNitroBtn');
+    if (dtBtn) {
+        dtBtn.innerText = globalSettings.controls.doubleTapNitro ? 'ON' : 'OFF';
+        dtBtn.className = globalSettings.controls.doubleTapNitro ? 'btn btn-xs btn-emerald' : 'btn btn-xs';
+    }
+}
+
+function setMobileControlMode(mode) {
+    globalSettings.controls.mobileMode = mode;
+    ['buttons', 'drag', 'tilt'].forEach(m => { const b = document.getElementById(`mobCtrl_${m}`); if (b) b.className = m === mode ? 'btn btn-sm btn-sky active' : 'btn btn-sm'; });
+    const leftGrp = document.getElementById('mobileLeftTouchGroup');
+    if (leftGrp) leftGrp.style.display = mode === 'buttons' ? 'flex' : 'none';
+    const gb = document.getElementById('gyroCalibrationBox');
+    gb.style.opacity = mode === 'tilt' ? '1' : '0.4'; gb.style.pointerEvents = mode === 'tilt' ? 'auto' : 'none';
+    if (mode === 'tilt') { calibrateTiltSensor(true); if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') DeviceOrientationEvent.requestPermission().catch(() => {}); }
+    saveGlobalSettings();
+}
+function toggleInvertGyro() { globalSettings.controls.invertGyro = !globalSettings.controls.invertGyro; needsGyroZero = true; syncMobileControlTogglesUI(); saveGlobalSettings(); }
+function calibrateTiltSensor(silent = true) { if (hasGyroVal) { tiltCenterOffset = lastRawTilt; smoothedGyro = 0; needsGyroZero = false; } else needsGyroZero = true; setTextCached('gyroLiveAngleLabel', '0.0°'); if (!silent) playSfx('pickup'); }
+function updateGyroSpeedSetting(val) { const p = Math.max(20, Math.min(100, parseInt(val, 10) || 65)); globalSettings.controls.gyroSensitivity = p / 100; setTextCached('gyroSpeedLabel', `${p}%`); document.getElementById('gyroSpeedSlider').value = p; saveGlobalSettings(); }
+function toggleDoubleTapNitro() { globalSettings.controls.doubleTapNitro = !globalSettings.controls.doubleTapNitro; syncMobileControlTogglesUI(); saveGlobalSettings(); }
+function resetControlSettingsOnly() {
+    awaitingRebindAction = null;
+    globalSettings.controls = getDefaultGlobalSettings().controls;
+    needsGyroZero = true;
+    setMobileControlMode('buttons');
+    updateGyroSpeedSetting(65);
+    syncMobileControlTogglesUI();
+    refreshKeybindLabels();
+    saveGlobalSettings();
+}
+
+// =========================================================================
+// DEV CONSOLE (ZERO-TRUST ATOMIC ADMIN + 1-CLICK FACTORY PURGE DB)
+// =========================================================================
+function showDevFeedback(msg) { const el = document.getElementById('devConsoleFeedback'); if (el) { el.innerText = msg; el.classList.remove('hidden'); } }
+function toggleDevGodMode() { if (!activeAccount || !activeAccount.isDev) return; devGodModeActive = !devGodModeActive; if (devGodModeActive) { gameState.armor = 100; gameState.nitroFuel = 100; gameState.empCharge = 100; updateHudDOM(true); } syncDevUiVisibility(); playSfx('pickup'); showDevFeedback(devGodModeActive ? '⚡ God Mode ON' : 'God Mode OFF'); }
+function devRefillAllSystems() { if (!activeAccount || !activeAccount.isDev) return; gameState.armor = 100; gameState.nitroFuel = 100; gameState.empCharge = 100; updateHudDOM(true); spawnFloat('⚡ MAX ALL SYSTEMS', '#00f5d4', -45); playSfx('pickup'); }
+function devStartAtCustomEpoch() { if (!activeAccount || !activeAccount.isDev) return; startGameSession(Math.max(1, Math.min(99999, parseInt(document.getElementById('devEpochInput').value, 10) || 250))); }
+
+function computeRebuiltHofFromCache(bumpResetVer = false) {
+    const top = getAllTimeTop1Entry();
+    const nextResetVer = Math.max(1, Number(hofMeta.resetVer) || 1) + (bumpResetVer ? 1 : 0);
+    if (!top) return { champPubId: '', champName: '', champScore: 0, champEpoch: 1, prevChampPubId: '', crownedAt: 0, resetVer: nextResetVer };
+    return {
+        champPubId: top.pubId, champName: top.name, champScore: top.score, champEpoch: top.epoch || 1,
+        prevChampPubId: (hofMeta.champPubId && hofMeta.champPubId !== top.pubId && rosterCache[hofMeta.champPubId] && !revokedCache[hofMeta.champPubId]) ? hofMeta.champPubId : '',
+        crownedAt: (hofMeta.champPubId === top.pubId && hofMeta.crownedAt) ? hofMeta.crownedAt : (top.ts || Date.now()),
+        resetVer: nextResetVer
+    };
+}
+
+function setSeasonClockTo(targetSeasonNum, targetPhase) {
+    const sNum = Math.max(1, Math.floor(targetSeasonNum));
+    const phase = targetPhase === 'GAP' ? 'GAP' : 'ACTIVE';
+    const now = Date.now();
+    const targetElapsed = (sNum - 1) * SEASON_CYCLE_MS + (phase === 'GAP' ? SEASON_ACTIVE_MS : 0) + 1500;
+    const origin = Number(seasonStateCache.originTs) || CANONICAL_SEASON_ORIGIN;
+    seasonStateCache.devOffsetMs = (origin + targetElapsed) - now;
+    seasonStateCache.anchorSeason = sNum; seasonStateCache.anchorPhase = phase;
+    seasonStateCache.phaseChangedAt = now;
+    seasonStateCache.seasonVer = Math.max(1, Number(seasonStateCache.seasonVer) || 1) + 1;
+}
+
+async function devCommitSeasonClockChange(targetSeasonNum, targetPhase, labelMsg) {
+    setSeasonClockTo(targetSeasonNum, targetPhase);
+    const minKeep = Math.max(1, targetSeasonNum - 1);
+    const oldSeasonKeys = Object.keys(lbSeasonCache).map(Number).filter(s => s > 0 && s < minKeep);
+    const nextSeaLb = getSeasonLbFor(targetSeasonNum);
+
+    const res = await fbDevAtomicPatch(() => {
+        const patch = {
+            'public/meta/seasonState': { ...seasonStateCache },
+            'public/pulse': makePulsePayload('season', activeAccount.pubId, targetSeasonNum)
+        };
+        oldSeasonKeys.forEach(sk => { patch[`public/leaderboards/season/${sk}`] = null; });
+        Object.values(rosterCache).forEach(r => {
+            if (!r || !r.pubId || revokedCache[r.pubId]) return;
+            const sEntry = nextSeaLb.find(e => e.pubId === r.pubId);
+            patch[`public/roster/${r.pubId}`] = { ...r, seasonNum: targetSeasonNum, seasonBest: sEntry ? sEntry.score : 0 };
+        });
+        return patch;
+    });
+
+    if (!res.ok) { showToast('Season update failed.', 'err'); playSfx('hit'); return; }
+    oldSeasonKeys.forEach(sk => delete lbSeasonCache[sk]);
+    Object.values(rosterCache).forEach(r => {
+        if (!r || !r.pubId) return;
+        const sEntry = nextSeaLb.find(e => e.pubId === r.pubId);
+        r.seasonNum = targetSeasonNum; r.seasonBest = sEntry ? sEntry.score : 0;
+    });
+    reconcileActiveAccountWithPublicState();
+    refreshAllLiveViews(false);
+    showDevFeedback(labelMsg);
+    showToast(`🏆 Season ${seasonStatusCache.seasonNum} (${seasonStatusCache.phase})`, 'ok'); playSfx('pickup');
+}
+
+async function devStepSeasonPhase(dir) {
+    if (!activeAccount || !activeAccount.isDev) return;
+    await pullPublicState(true);
+    seasonStatusCache = computeSeasonStatus();
+    const curS = seasonStatusCache.seasonNum, curP = seasonStatusCache.phase;
+    let nextS = curS, nextP = curP;
+    if (dir >= 0) { if (curP === 'ACTIVE') { nextS = curS; nextP = 'GAP'; } else { nextS = curS + 1; nextP = 'ACTIVE'; } }
+    else {
+        if (curS <= 1 && curP === 'ACTIVE') { showToast('Already at Season 1.', 'info'); return; }
+        if (curP === 'GAP') { nextS = curS; nextP = 'ACTIVE'; } else { nextS = Math.max(1, curS - 1); nextP = 'GAP'; }
+    }
+    await devCommitSeasonClockChange(nextS, nextP, `${dir >= 0 ? '⏩' : '⏪'} Season ${nextS} (${nextP}) live.`);
+}
+
+async function devShiftSeason(delta) {
+    if (!activeAccount || !activeAccount.isDev) return;
+    await pullPublicState(true);
+    seasonStatusCache = computeSeasonStatus();
+    const curS = seasonStatusCache.seasonNum, curP = seasonStatusCache.phase, targetS = Math.max(1, curS + delta);
+    if (delta < 0 && curS <= 1 && curP === 'ACTIVE') { showToast('Already at Season 1.', 'info'); return; }
+    await devCommitSeasonClockChange(targetS, 'ACTIVE', `⏪ Season ${targetS} (ACTIVE) live.`);
+}
+
+async function devSyncNaturalSeasonRollover() {
+    if (!activeAccount || !activeAccount.isDev) return;
+    const st = computeSeasonStatus();
+    if (st.seasonNum === Number(seasonStateCache.anchorSeason) && st.phase === seasonStateCache.anchorPhase) return;
+    seasonStateCache.anchorSeason = st.seasonNum;
+    seasonStateCache.anchorPhase = st.phase;
+    seasonStateCache.phaseChangedAt = st.phaseStartTs;
+    const minKeep = Math.max(1, st.seasonNum - 1);
+    const oldKeys = Object.keys(lbSeasonCache).map(Number).filter(s => s > 0 && s < minKeep);
+    const curSeaLb = getSeasonLbFor(st.seasonNum);
+    await fbDevAtomicPatch(() => {
+        const patch = { 'public/meta/seasonState': { ...seasonStateCache } };
+        oldKeys.forEach(sk => { patch[`public/leaderboards/season/${sk}`] = null; });
+        Object.values(rosterCache).forEach(r => {
+            if (!r || !r.pubId || revokedCache[r.pubId]) return;
+            const sEntry = curSeaLb.find(e => e.pubId === r.pubId);
+            patch[`public/roster/${r.pubId}`] = { ...r, seasonNum: st.seasonNum, seasonBest: sEntry ? sEntry.score : 0 };
+        });
+        return patch;
+    });
+    oldKeys.forEach(sk => delete lbSeasonCache[sk]);
+}
+
+async function devResetSeasons() {
+    if (!activeAccount || !activeAccount.isDev) return;
+    const ok = await askConfirm({
+        title: 'Reset Seasons to S1?',
+        body: 'Resets season timer to Season 1 (Active) & clears seasonal leaderboards.\nAll-Time scores are preserved.',
+        okLabel: 'Reset S1'
+    });
+    if (!ok) return;
+
+    const now = Date.now();
+    const nextSeasonState = {
+        originTs: now, devOffsetMs: 0, anchorSeason: 1, anchorPhase: 'ACTIVE', phaseChangedAt: now,
+        seasonVer: Math.max(1, Number(seasonStateCache.seasonVer) || 1) + 1,
+        seasonResetVer: Math.max(1, Number(seasonStateCache.seasonResetVer) || 1) + 1
+    };
+
+    const res = await fbDevAtomicPatch(() => {
+        activeAccount.opNonce = Math.max(1, (Number(activeAccount.opNonce) || 1) + 1);
+        activeAccount.joinedSeason = 1; activeAccount.joinedPhase = 'ACTIVE';
+        activeAccount.stats.seasonScores = {}; activeAccount.seasonalSkins = [];
+        activeAccount.seasonResetAckVer = nextSeasonState.seasonResetVer;
+        if (activeAccount.seen) { activeAccount.seen.live = ''; activeAccount.seen.res = ''; activeAccount.seen.gap = ''; activeAccount.seen.exp = ''; }
+
+        const patch = {
+            'public/leaderboards/season': null,
+            'public/meta/seasonState': nextSeasonState,
+            [`accounts/${activeAccount.uid}`]: packAccount(activeAccount),
+            'public/pulse': makePulsePayload('season_reset', activeAccount.pubId, 1)
+        };
+        Object.values(rosterCache).forEach(r => {
+            if (!r || !r.pubId || revokedCache[r.pubId]) return;
+            patch[`public/roster/${r.pubId}`] = { ...r, seasonNum: 1, seasonBest: 0 };
+        });
+        return patch;
+    });
+
+    if (!res.ok) { showToast('Season reset failed.', 'err'); playSfx('hit'); return; }
+    seasonStateCache = nextSeasonState; lbSeasonCache = {};
+    Object.values(rosterCache).forEach(r => { if (r) { r.seasonNum = 1; r.seasonBest = 0; } });
+    refreshAllLiveViews(false);
+    showDevFeedback('↺ Seasons reset to S1 (Active).'); showToast('Seasons reset to S1.', 'ok'); playSfx('pickup');
+}
+
+async function devResetAllCustomSongs() {
+    if (!activeAccount || !activeAccount.isDev) return;
+    const ok = await askConfirm({ title: 'Clear Local Tracks?', body: 'Delete all custom songs stored on this device?', okLabel: 'Clear' });
+    if (!ok) return;
+    await clearAllLocalSongsStore(); renderDevCustomSongsList();
+    showDevFeedback('✓ Local tracks cleared.'); showToast('Local tracks cleared.', 'ok'); playSfx('pickup');
+}
+
+async function devResetSpecificScore(pubId) {
+    if (!activeAccount || !activeAccount.isDev || !pubId) return;
+    const target = rosterCache[pubId];
+    const ok = await askConfirm({ title: 'Reset Score?', body: `Reset Season & All-Time scores for "${target ? target.name : pubId}"?`, okLabel: 'Reset' });
+    if (!ok) return;
+
+    const now = Date.now(), prevVer = (resetsCache[pubId] && Number(resetsCache[pubId].ver)) || 0;
+    const nextResetObj = { ver: prevVer + 1, ts: now };
+
+    lbAllCache = lbAllCache.filter(e => e.pubId !== pubId);
+    Object.keys(lbSeasonCache).forEach(k => { lbSeasonCache[k] = (lbSeasonCache[k] || []).filter(e => e.pubId !== pubId); });
+    const nextHof = computeRebuiltHofFromCache(false);
+
+    const res = await fbDevAtomicPatch(() => {
+        const patch = {
+            [`public/resets/${pubId}`]: nextResetObj,
+            [`public/leaderboards/alltime/${pubId}`]: null,
+            'public/meta/hof': nextHof,
+            'public/pulse': makePulsePayload('reset_score', pubId, seasonStatusCache.seasonNum)
+        };
+        Object.keys(lbSeasonCache).forEach(sKey => { patch[`public/leaderboards/season/${sKey}/${pubId}`] = null; });
+        if (target) patch[`public/roster/${pubId}`] = { ...target, allTimeBest: 0, bestEpoch: 1, seasonBest: 0 };
+        if (pubId === activeAccount.pubId) {
+            activeAccount.opNonce = Math.max(1, (Number(activeAccount.opNonce) || 1) + 1);
+            activeAccount.stats.allTimeBest = 0; activeAccount.stats.bestEpoch = 1;
+            activeAccount.stats.totalFlashes = 0; activeAccount.stats.seasonScores = {};
+            activeAccount.resetAckVer = nextResetObj.ver;
+            if (activeAccount.seen) activeAccount.seen.hof = '';
+            patch[`accounts/${activeAccount.uid}`] = packAccount(activeAccount);
+        }
+        return patch;
+    });
+
+    if (!res.ok) { showToast('Reset failed.', 'err'); playSfx('hit'); return; }
+    resetsCache[pubId] = nextResetObj; hofMeta = nextHof;
+    if (target) { target.allTimeBest = 0; target.bestEpoch = 1; target.seasonBest = 0; }
+    refreshAllLiveViews(false);
+    showDevFeedback(`✓ Score reset for ${target ? target.name : pubId}.`); showToast('Score reset.', 'ok'); playSfx('pickup');
+}
+
+async function devResetAllScores() {
+    if (!activeAccount || !activeAccount.isDev) return;
+    const ok = await askConfirm({ title: 'Reset ALL Scores?', body: 'Wipe all Season & All-Time leaderboards and Hall of Fame?', okLabel: 'Reset All' });
+    if (!ok) return;
+
+    const nextGlobalVer = Math.max(1, globalResetVer) + 1;
+    const nextHof = { champPubId: '', champName: '', champScore: 0, champEpoch: 1, prevChampPubId: '', crownedAt: 0, resetVer: Math.max(1, Number(hofMeta.resetVer) || 1) + 1 };
+
+    const res = await fbDevAtomicPatch(() => {
+        activeAccount.opNonce = Math.max(1, (Number(activeAccount.opNonce) || 1) + 1);
+        activeAccount.stats.allTimeBest = 0; activeAccount.stats.bestEpoch = 1;
+        activeAccount.stats.totalFlashes = 0; activeAccount.stats.seasonScores = {};
+        activeAccount.globalResetAckVer = nextGlobalVer;
+        if (activeAccount.seen) activeAccount.seen.hof = '';
+
+        const patch = {
+            'public/leaderboards': null,
+            'public/resets': null,
+            'public/meta/hof': nextHof,
+            'public/meta/globalResetVer': nextGlobalVer,
+            [`accounts/${activeAccount.uid}`]: packAccount(activeAccount),
+            'public/pulse': makePulsePayload('reset_all', activeAccount.pubId, seasonStatusCache.seasonNum)
+        };
+        Object.values(rosterCache).forEach(r => {
+            if (!r || !r.pubId || revokedCache[r.pubId]) return;
+            patch[`public/roster/${r.pubId}`] = { ...r, allTimeBest: 0, bestEpoch: 1, seasonBest: 0 };
+        });
+        return patch;
+    });
+
+    if (!res.ok) { showToast('Reset failed.', 'err'); playSfx('hit'); return; }
+    globalResetVer = nextGlobalVer; lbAllCache = []; lbSeasonCache = {}; resetsCache = {}; hofMeta = nextHof;
+    Object.values(rosterCache).forEach(r => { if (r) { r.allTimeBest = 0; r.bestEpoch = 1; r.seasonBest = 0; } });
+    refreshAllLiveViews(false);
+    showDevFeedback('✓ All scores wiped.'); showToast('All scores wiped.', 'ok'); playSfx('pickup');
+}
+
+async function deleteAccountByPubId(pubId) {
+    if (!activeAccount || !activeAccount.isDev || !pubId || pubId === CANONICAL_DEV_PUB_ID) return;
+    const target = rosterCache[pubId];
+    if (!target || target.isDev) return;
+    const ok = await askConfirm({ title: 'Delete Pilot?', body: `Remove "${target.name}" (${pubId}) and wipe their scores?`, okLabel: 'Delete' });
+    if (!ok) return;
+
+    const now = Date.now();
+    delete rosterCache[pubId]; revokedCache[pubId] = { ts: now }; delete resetsCache[pubId];
+    lbAllCache = lbAllCache.filter(e => e.pubId !== pubId);
+    Object.keys(lbSeasonCache).forEach(k => { lbSeasonCache[k] = (lbSeasonCache[k] || []).filter(e => e.pubId !== pubId); });
+    const nextHof = computeRebuiltHofFromCache(false);
+
+    const res = await fbDevAtomicPatch(() => {
+        const patch = {
+            [`public/revoked/${pubId}`]: { ts: now },
+            [`public/resets/${pubId}`]: null,
+            [`public/roster/${pubId}`]: null,
+            [`public/leaderboards/alltime/${pubId}`]: null,
+            'public/meta/hof': nextHof,
+            'public/pulse': makePulsePayload('del_acc', pubId, seasonStatusCache.seasonNum)
+        };
+        Object.keys(lbSeasonCache).forEach(sKey => { patch[`public/leaderboards/season/${sKey}/${pubId}`] = null; });
+        return patch;
+    });
+
+    if (!res.ok) { showToast('Delete failed.', 'err'); playSfx('hit'); await pullPublicState(false); return; }
+    hofMeta = nextHof; refreshAllLiveViews(false);
+    showDevFeedback(`✓ Removed "${target.name}".`); showToast(`Removed "${target.name}".`, 'ok'); playSfx('pickup');
+}
+
+async function devDeleteAllNonDevAccounts() {
+    if (!activeAccount || !activeAccount.isDev) return;
+    const victims = Object.values(rosterCache).filter(r => r && !r.isDev && r.pubId !== CANONICAL_DEV_PUB_ID);
+    if (!victims.length) { showDevFeedback('No player accounts.'); showToast('No player accounts exist.'); return; }
+    const ok = await askConfirm({ title: 'Delete ALL Players?', body: `Remove all ${victims.length} player account(s) & scores?\nDev account is protected.`, okLabel: `Delete ${victims.length}` });
+    if (!ok) return;
+
+    const now = Date.now(), victimSet = new Set(victims.map(v => v.pubId));
+    victims.forEach(v => { delete rosterCache[v.pubId]; revokedCache[v.pubId] = { ts: now }; delete resetsCache[v.pubId]; });
+    lbAllCache = lbAllCache.filter(e => !victimSet.has(e.pubId));
+    Object.keys(lbSeasonCache).forEach(k => { lbSeasonCache[k] = (lbSeasonCache[k] || []).filter(e => !victimSet.has(e.pubId)); });
+    const nextHof = computeRebuiltHofFromCache(true);
+
+    const res = await fbDevAtomicPatch(() => {
+        const patch = {
+            'public/meta/hof': nextHof,
+            'public/pulse': makePulsePayload('reset_all', activeAccount.pubId, seasonStatusCache.seasonNum)
+        };
+        victims.forEach(v => {
+            patch[`public/revoked/${v.pubId}`] = { ts: now };
+            patch[`public/resets/${v.pubId}`] = null;
+            patch[`public/roster/${v.pubId}`] = null;
+            patch[`public/leaderboards/alltime/${v.pubId}`] = null;
+            Object.keys(lbSeasonCache).forEach(sKey => { patch[`public/leaderboards/season/${sKey}/${v.pubId}`] = null; });
+        });
+        return patch;
+    });
+
+    if (!res.ok) { showToast('Bulk delete failed.', 'err'); playSfx('hit'); await pullPublicState(false); return; }
+    hofMeta = nextHof; refreshAllLiveViews(false);
+    showDevFeedback(`✓ Deleted ${victims.length} players.`); showToast(`Deleted ${victims.length} players.`, 'ok'); playSfx('pickup');
+}
+
+async function devFactoryPurgeDatabase() {
+    if (!activeAccount || !activeAccount.isDev) return;
+    const ok = await askConfirm({
+        title: '☢️ FACTORY PURGE ENTIRE DB?',
+        body: 'Deletes EVERY player account, login mapping, leaderboard, Hall of Fame record, and tombstone from Firebase, and resets Season 1 to a spotless data.json slate.\n\nOnly your Dev account survives (scores reset to 0).',
+        okLabel: '☢️ PURGE ALL'
+    });
+    if (!ok) return;
+
+    const now = Date.now();
+    const nextGlobalVer = Math.max(1, globalResetVer) + 1;
+    const nextSeasonResetVer = Math.max(1, Number(seasonStateCache.seasonResetVer) || 1) + 1;
+    const nextHofResetVer = Math.max(1, Number(hofMeta.resetVer) || 1) + 1;
+
+    const cleanSeasonState = {
+        originTs: now, devOffsetMs: 0, anchorSeason: 1, anchorPhase: 'ACTIVE',
+        phaseChangedAt: now, seasonVer: 1, seasonResetVer: nextSeasonResetVer
+    };
+    const cleanHof = {
+        champPubId: '', champName: '', champScore: 0, champEpoch: 1,
+        prevChampPubId: '', crownedAt: 0, resetVer: nextHofResetVer
+    };
+
+    const buildCleanDevAccount = () => {
+        activeAccount.opNonce = Math.max(1, (Number(activeAccount.opNonce) || 1) + 1);
+        activeAccount.joinedSeason = 1;
+        activeAccount.joinedPhase = 'ACTIVE';
+        activeAccount.resetAckVer = 0;
+        activeAccount.globalResetAckVer = nextGlobalVer;
+        activeAccount.seasonResetAckVer = nextSeasonResetVer;
+        activeAccount.stats = { allTimeBest: 0, bestEpoch: 1, totalFlashes: 0, totalRuns: 0, completedEpoch250: true, seasonScores: {} };
+        activeAccount.custom = { ...DEV_DEFAULT_CUST };
+        activeAccount.seasonalSkins = [];
+        activeAccount.seen = { live: '', res: '', gap: '', hof: '', exp: '' };
+        return packAccount(activeAccount);
+    };
+
+    const cleanDevRoster = () => ({
+        pubId: CANONICAL_DEV_PUB_ID,
+        name: DEFAULT_DEV_NAME,
+        isDev: true,
+        accent: DEV_DEFAULT_CUST.bodySecondary,
+        createdAt: Number(activeAccount.createdAt) || CANONICAL_SEASON_ORIGIN,
+        allTimeBest: 0, bestEpoch: 1, totalRuns: 0, seasonNum: 1, seasonBest: 0
+    });
+
+    const res = await fbDevAtomicPatch(() => ({
+        'accounts': { [CANONICAL_DEV_UID]: buildCleanDevAccount() },
+        'po': { [CANONICAL_DEV_PUB_ID]: CANONICAL_DEV_UID },
+        'public/roster': { [CANONICAL_DEV_PUB_ID]: cleanDevRoster() },
+        'public/leaderboards': null,
+        'public/revoked': null,
+        'public/resets': null,
+        'public/meta/seasonState': cleanSeasonState,
+        'public/meta/hof': cleanHof,
+        'public/meta/globalResetVer': nextGlobalVer,
+        'public/pulse': makePulsePayload('factory_purge', CANONICAL_DEV_PUB_ID, 1)
+    }));
+
+    if (!res.ok) {
+        showDevFeedback('⚠️ Publish latest database.rules.json to enable full DB purge!');
+        showToast('Publish latest Firebase rules first!', 'err');
+        playSfx('hit');
+        return;
+    }
+
+    rosterCache = { [CANONICAL_DEV_PUB_ID]: cleanDevRoster() };
+    lbAllCache = []; lbSeasonCache = {}; revokedCache = {}; resetsCache = {};
+    seasonStateCache = cleanSeasonState; hofMeta = cleanHof; globalResetVer = nextGlobalVer;
+    lastLoggedOutUid = ''; lastLoggedOutPreview = null; lsRemove(LS_LAST_OUT_UID);
+    knownNotifiedUnreadSigs.clear(); hasInitializedInboxAlerts = false;
+    refreshAllLiveViews(false);
+    buildGarageUI();
+    showDevFeedback('☢️ Full Firebase DB purged cleanly to fresh Season 1.');
+    showToast('☢️ Database purged cleanly!', 'ok');
+    playSfx('pickup');
+}
+
+function renderDevAccountsList() {
+    const el = document.getElementById('devAccountsList'); if (!el || !activeAccount || !activeAccount.isDev) return;
+    const q = ((document.getElementById('devAccSearchInput') || {}).value || '').trim().toLowerCase();
+    const all = Object.values(rosterCache).filter(r => r && r.pubId && !revokedCache[r.pubId]);
+    all.sort((a, b) => (b.isDev ? 1 : 0) - (a.isDev ? 1 : 0) || (b.allTimeBest || 0) - (a.allTimeBest || 0));
+    setTextCached('devAccCountBadge', String(all.length));
+    const st = seasonStatusCache, curSeaLb = getSeasonLbFor(st.seasonNum);
+    const filtered = q ? all.filter(a => (a.name || '').toLowerCase().includes(q) || (a.pubId || '').toLowerCase().includes(q)) : all;
+    if (!filtered.length) { el.innerHTML = '<div style="padding:8px;text-align:center;color:var(--text-dim);font-size:10px;">No matching pilots.</div>'; return; }
+    el.innerHTML = filtered.map(a => {
+        const lbEntry = curSeaLb.find(e => e.pubId === a.pubId);
+        const sScore = lbEntry ? lbEntry.score : (a.seasonNum === st.seasonNum ? (a.seasonBest || 0) : 0);
+        const aScore = a.allTimeBest || 0;
+        return `<div class="recessed-well" style="padding:6px 8px;display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;"><div style="min-width:0;flex:1;"><div class="row-wrap" style="gap:5px;"><span style="width:7px;height:7px;border-radius:50%;background:${escapeHtml(a.accent || '#38bdf8')};"></span><strong style="font-size:11px;color:#fff;">${escapeHtml(a.name)}</strong>${a.isDev ? '<span class="badge badge-cyan mono" style="font-size:8px;">DEV</span>' : ''}<span class="badge mono" style="font-size:8.5px;">${escapeHtml(a.pubId)}</span><button type="button" class="btn btn-xs" style="padding:1px 5px;font-size:9px;" onclick="copyPubIdDirect('${escapeHtml(a.pubId)}')">📋</button></div><div class="mono" style="font-size:9px;color:var(--text-dim);margin-top:2px;">All: <span style="color:#34d399;">${aScore.toLocaleString()}</span> &bull; S${st.seasonNum}: <span style="color:#fcd34d;">${sScore.toLocaleString()}</span> &bull; Runs: ${a.totalRuns || 0}</div></div><div class="row" style="gap:4px;flex-shrink:0;"><button type="button" class="btn btn-xs btn-amber" onclick="devResetSpecificScore('${escapeHtml(a.pubId)}')">Reset</button>${a.isDev ? '' : `<button type="button" class="btn btn-xs btn-danger" onclick="deleteAccountByPubId('${escapeHtml(a.pubId)}')">Del</button>`}</div></div>`;
+    }).join('');
+}
+
+// =========================================================================
+// 14. SESSION, VIEWPORT, MOBILE FULLSCREEN & INPUT CONTROLLER
 // =========================================================================
 function syncCursorVisibility() {
-    const open = ['bootSplashModal', 'startModal', 'gameOverModal', 'inboxModal', 'leaderboardModal', 'pauseSettingsModal', 'confirmModal'].some(id => {
-        const el = document.getElementById(id);
-        return el && el.style.display === 'flex';
-    });
+    const open = ['bootSplashModal', 'startModal', 'gameOverModal', 'inboxModal', 'leaderboardModal', 'pauseSettingsModal', 'confirmModal'].some(id => document.getElementById(id).style.display === 'flex');
     document.body.classList.toggle('gameplay-active', gameState.running && !gameState.paused && !open);
 }
 function toggleGameHudVisibility() { isHudHidden = !isHudHidden; document.getElementById('gameViewportWrapper').classList.toggle('hud-hidden', isHudHidden); }
@@ -3892,7 +4982,6 @@ function returnToMainMenu() {
 }
 
 function cleanupAllResources() {
-    if (rafLoopId) { cancelAnimationFrame(rafLoopId); rafLoopId = 0; }
     if (colorSyncDebounceTimer) commitActiveColorChange(true);
     if (musicSchedId) { clearInterval(musicSchedId); musicSchedId = null; }
     if (rtPollTimer) { clearInterval(rtPollTimer); rtPollTimer = null; }
@@ -3901,57 +4990,25 @@ function cleanupAllResources() {
     if (customSongObjUrl) { URL.revokeObjectURL(customSongObjUrl); customSongObjUrl = null; }
 }
 
-// Hardware-Safe Portal Exit (Cancels render loop & closes WebAudio BEFORE touching fullscreen/DOM, preventing D3D11/WASAPI teardown race crashes)
 function exitGamePortal() {
     if (!activeAccount) { showToast('Sign in or create an account first.', 'err'); return; }
-    isPortalExiting = true;
-    gameState.running = false;
-    gameState.paused = true;
-    cleanupAllResources();
-    destroyAudioEngineCleanly();
-
-    const finishExitScreen = () => {
-        const startEl = document.getElementById('startModal');
-        if (startEl) startEl.style.display = 'none';
-        const bootEl = document.getElementById('bootSplashModal');
-        if (bootEl) {
-            bootEl.style.display = 'flex';
-            const btn = document.getElementById('bootEnterBtn');
-            if (btn) {
-                btn.innerText = '↻ RE-ENTER PORTAL';
-                btn.onclick = () => window.location.reload();
-            }
-        }
-    };
-
-    if (document.fullscreenElement && document.exitFullscreen) {
-        document.exitFullscreen().catch(() => {}).finally(() => setTimeout(finishExitScreen, 120));
-    } else {
-        setTimeout(finishExitScreen, 60);
-    }
+    isPortalExiting = true; gameState.running = false; gameState.paused = true;
+    cleanupAllResources(); silenceAllAudio();
+    if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(() => {});
+    try { window.open('', '_self', ''); window.close(); } catch (e) {}
+    setTimeout(() => { document.body.innerHTML = '<div style="position:fixed;inset:0;background:#05070b;color:#94a3b8;display:flex;align-items:center;justify-content:center;font-family:monospace;">SESSION CLOSED</div>'; }, 80);
 }
 
 window.addEventListener('pagehide', () => {
-    isPortalExiting = true;
-    cleanupAllResources();
-    destroyAudioEngineCleanly();
+    if (colorSyncDebounceTimer) commitActiveColorChange(true);
+    if (rtEventSource) { try { rtEventSource.close(); } catch (e) {} rtEventSource = null; }
 });
 window.addEventListener('online', () => { pullPublicState(true); connectRealtimeStream(); });
 
-function isStandalonePwaApp() {
-    return Boolean(
-        (window.matchMedia && (window.matchMedia('(display-mode: standalone)').matches || window.matchMedia('(display-mode: fullscreen)').matches)) ||
-        window.navigator.standalone === true
-    );
-}
-
 function resizeGameCanvas() {
-    if (isPortalExiting) return;
     detectDeviceHardware();
     const wrap = document.getElementById('gameViewportWrapper'), vv = window.visualViewport;
-    if (!wrap) return;
-    const winW = Math.max(1, Math.round(vv ? vv.width : window.innerWidth));
-    const winH = Math.max(1, Math.round(vv ? vv.height : window.innerHeight));
+    const winW = Math.round(vv ? vv.width : window.innerWidth), winH = Math.round(vv ? vv.height : window.innerHeight);
     let w = winW, h = winH;
     const isRotatedPortrait = Boolean(isMobileHardware && winH > winW);
     wrap.classList.toggle('is-rotated-portrait', isRotatedPortrait);
@@ -3968,13 +5025,11 @@ function resizeGameCanvas() {
     canvas.width = Math.max(1, Math.floor(w * effDpr)); canvas.height = Math.max(1, Math.floor(h * effDpr));
     ctx.setTransform(effDpr, 0, 0, effDpr, 0, 0);
     gameState.viewW = w; gameState.viewH = h; cachedGradients.key = '';
-    const pm = document.getElementById('pauseSettingsModal');
-    if (pm && pm.style.display === 'flex' && currentSettingsTab === 'garage') syncGarageCanvasResolution();
+    if (document.getElementById('pauseSettingsModal').style.display === 'flex' && currentSettingsTab === 'garage') syncGarageCanvasResolution();
 }
 
-// Safe Mobile Fullscreen: Skips requestFullscreen & orientation.lock when already running as an installed standalone PWA app!
 function requestMobileFullscreenSafe() {
-    if (!isMobileHardware || isPortalExiting || isStandalonePwaApp()) return;
+    if (!isMobileHardware || isPortalExiting) return;
     const el = document.documentElement;
     if (!document.fullscreenElement && el.requestFullscreen) {
         el.requestFullscreen({ navigationUI: 'hide' }).then(() => {
@@ -3990,7 +5045,7 @@ function enterFromBootSplash() {
     mainMenuSplashGuardUntil = performance.now() + 340;
     document.getElementById('bootSplashModal').style.display = 'none';
     document.getElementById('startModal').style.display = 'flex';
-    if (isMobileHardware && !isStandalonePwaApp()) requestMobileFullscreenSafe();
+    if (isMobileHardware) requestMobileFullscreenSafe();
     const actx = ensureAudioEngine();
     nextMenuNoteT = 0;
     if (actx && actx.state === 'running') tickMusicScheduler();
@@ -4118,14 +5173,14 @@ window.addEventListener('resize', resizeGameCanvas);
 if (window.visualViewport) window.visualViewport.addEventListener('resize', resizeGameCanvas);
 window.addEventListener('orientationchange', () => { setTimeout(resizeGameCanvas, 70); setTimeout(resizeGameCanvas, 220); });
 window.addEventListener('blur', () => { gameState.boosting = false; gameState.braking = false; if (gameState.running && !gameState.paused && !isPortalExiting) openSettingsModal('game'); });
-window.addEventListener('focus', () => { if (!isPortalExiting) { resizeGameCanvas(); resumeAudioForeground(); pullPublicState(true); } });
+window.addEventListener('focus', () => { resizeGameCanvas(); resumeAudioForeground(); pullPublicState(true); });
 document.addEventListener('visibilitychange', () => {
     if (document.hidden) {
         gameState.boosting = false; gameState.braking = false;
         if (colorSyncDebounceTimer) commitActiveColorChange(true);
         if (gameState.running && !gameState.paused) openSettingsModal('game');
         silenceAllAudio();
-    } else if (!isPortalExiting) {
+    } else {
         resizeGameCanvas(); resumeAudioForeground(); pullPublicState(true);
     }
 });
@@ -4153,7 +5208,7 @@ Object.assign(window, {
 });
 
 // =========================================================================
-// 15. ZERO-TRUST PURE FIREBASE BOOT & HARDWARE-SAFE 120FPS PACED LOOP
+// 15. ZERO-TRUST PURE FIREBASE BOOT & 60/120FPS LOOP
 // =========================================================================
 async function bootEngine() {
     detectDeviceHardware();
@@ -4212,7 +5267,6 @@ async function bootEngine() {
 bootEngine();
 
 setInterval(() => {
-    if (isPortalExiting) return;
     const prevS = seasonStatusCache.seasonNum, prevP = seasonStatusCache.phase;
     seasonStatusCache = computeSeasonStatus();
     if (seasonStatusCache.seasonNum !== prevS || seasonStatusCache.phase !== prevP) {
@@ -4221,22 +5275,15 @@ setInterval(() => {
         if (activeAccount && activeAccount.isDev) devSyncNaturalSeasonRollover();
     } else if (!gameState.running) {
         refreshSeasonUI();
-        const im = document.getElementById('inboxModal');
-        if (im && im.style.display === 'flex') renderStaticInboxSlots();
+        if (document.getElementById('inboxModal').style.display === 'flex') renderStaticInboxSlots();
     }
 }, 1000);
 
-// 120 FPS Frame Pacer (Prevents 240Hz/360Hz monitors from hammering CPU/GPU with redundant Canvas2D blur passes)
-const MIN_FRAME_INTERVAL_MS = 1000 / 125;
 let lastLoopTs = performance.now();
 function mainLoop(now) {
-    if (isPortalExiting) return;
-    rafLoopId = requestAnimationFrame(mainLoop);
-    if (document.hidden) { lastLoopTs = now; return; }
-    const elapsedMs = now - lastLoopTs;
-    if (elapsedMs < MIN_FRAME_INTERVAL_MS) return;
+    requestAnimationFrame(mainLoop);
     try {
-        const dt = Math.min(0.05, Math.max(0.001, elapsedMs / 1000));
+        const dt = Math.min(0.05, Math.max(0.001, (now - lastLoopTs) / 1000));
         lastLoopTs = now;
         updateGamePhysics(dt, now);
         renderSceneFrame(now);
@@ -4244,6 +5291,6 @@ function mainLoop(now) {
         console.error('Frame error:', err);
     }
 }
-rafLoopId = requestAnimationFrame(mainLoop);
+requestAnimationFrame(mainLoop);
 
 })();
