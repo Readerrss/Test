@@ -25,89 +25,6 @@ function strokeNeon(tCtx, color, coreWidth, bloomOn) {
 }
 
 // =========================================================================
-// TRUE 3D ASPHALT-PROJECTED HEADLIGHT CONES (FOLLOWS STEERING & ROAD CURVE, NEVER ENTERS SKY!)
-// =========================================================================
-function drawRoadProjectedHeadlights(W, H, horizonY, roadCurve, cust, chroma, isBoosting) {
-    const gs = RS.state.gameState, gfx = RS.state.globalSettings.graphics;
-    const zStart = 1.92;
-    const zEnd = isBoosting ? 14.8 : 10.6;
-    const steps = 6;
-    const sheenBoost = gfx.reflections ? 1.25 : 1.0;
-    const accent = chroma.isAllInOne ? chroma.primaryGlow : (cust.empColor || cust.bodySecondary || '#38bdf8');
-    const aimBias = gs.egoRoll * 0.42;
-
-    const y0 = Math.max(horizonY + 2, projectY(zStart, 0, H));
-    const y1 = Math.max(horizonY + 2, projectY(zEnd, 0, H));
-    if (y0 <= y1 + 2) return;
-
-    ctx.save();
-    ctx.beginPath(); ctx.rect(0, horizonY + 1, W, H - horizonY); ctx.clip();
-
-    const outerGrad = ctx.createLinearGradient(0, y0, 0, y1);
-    outerGrad.addColorStop(0, `rgba(248,250,252,${Math.min(0.32, (isBoosting ? 0.24 : 0.18) * sheenBoost)})`);
-    outerGrad.addColorStop(0.32, colorWithAlpha(accent, (isBoosting ? 0.15 : 0.10) * sheenBoost));
-    outerGrad.addColorStop(0.74, colorWithAlpha(accent, (isBoosting ? 0.05 : 0.03) * sheenBoost));
-    outerGrad.addColorStop(1, 'transparent');
-
-    const coreGrad = ctx.createLinearGradient(0, y0, 0, y1);
-    coreGrad.addColorStop(0, `rgba(255,255,255,${Math.min(0.46, (isBoosting ? 0.34 : 0.26) * sheenBoost)})`);
-    coreGrad.addColorStop(0.45, colorWithAlpha(accent, (isBoosting ? 0.14 : 0.09) * sheenBoost));
-    coreGrad.addColorStop(1, 'transparent');
-
-    const traceBeam = (sideOffset, wNear, wFar) => {
-        for (let i = 0; i <= steps; i++) {
-            const t = i / steps, z = zStart + (zEnd - zStart) * t;
-            const halfW = wNear + (wFar - wNear) * Math.pow(t, 0.85);
-            const laneC = gs.egoLaneX + sideOffset + aimBias * t;
-            const x = projectX(laneC - halfW, z, W, H, roadCurve), y = Math.max(horizonY + 1, projectY(z, 0, H));
-            if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
-        }
-        for (let i = steps; i >= 0; i--) {
-            const t = i / steps, z = zStart + (zEnd - zStart) * t;
-            const halfW = wNear + (wFar - wNear) * Math.pow(t, 0.85);
-            const laneC = gs.egoLaneX + sideOffset + aimBias * t;
-            ctx.lineTo(projectX(laneC + halfW, z, W, H, roadCurve), Math.max(horizonY + 1, projectY(z, 0, H)));
-        }
-        ctx.closePath();
-    };
-
-    ctx.fillStyle = outerGrad;
-    ctx.beginPath(); traceBeam(-0.21, 0.095, 0.42); traceBeam(0.21, 0.095, 0.42); ctx.fill();
-
-    ctx.fillStyle = coreGrad;
-    ctx.beginPath(); traceBeam(-0.21, 0.048, 0.18); traceBeam(0.21, 0.048, 0.18); ctx.fill();
-
-    ctx.restore();
-}
-
-// Garage Studio Floor-Projected Headlight Cones (stays cleanly inside the studio floor below y=26!)
-function drawGarageFloorHeadlights(W, H, carCenterX, rearY, carScale, sway, cust, chroma, isBoosting) {
-    const accent = chroma.isAllInOne ? chroma.primaryGlow : (cust.empColor || cust.bodySecondary || '#38bdf8');
-    const originY = rearY - Math.round(48 * carScale);
-    const farY = Math.max(26, originY - Math.round((isBoosting ? 58 : 48) * carScale));
-    const offsetX = Math.round(19.5 * carScale), aimX = sway * 0.45 * carScale;
-
-    gCtx.save();
-    gCtx.beginPath(); gCtx.rect(0, 23, W, H - 23); gCtx.clip();
-    const g = gCtx.createLinearGradient(0, originY, 0, farY);
-    g.addColorStop(0, 'rgba(255,255,255,0.42)');
-    g.addColorStop(0.34, colorWithAlpha(accent, 0.18));
-    g.addColorStop(1, 'transparent');
-    gCtx.fillStyle = g;
-    gCtx.beginPath();
-    [-1, 1].forEach(side => {
-        const bx = carCenterX + side * offsetX;
-        gCtx.moveTo(bx - 3.2 * carScale, originY);
-        gCtx.lineTo(bx + aimX + (side < 0 ? -15 : -8) * carScale, farY);
-        gCtx.lineTo(bx + aimX + (side < 0 ? 8 : 15) * carScale, farY);
-        gCtx.lineTo(bx + 3.2 * carScale, originY);
-        gCtx.closePath();
-    });
-    gCtx.fill();
-    gCtx.restore();
-}
-
-// =========================================================================
 // PICKUPS & HIGH-TEXTURE HAZARDS
 // =========================================================================
 function renderHighTexturePickup(pk, W, H, roadCurve, now) {
@@ -279,7 +196,7 @@ function renderHighTextureDistinctHazard(hz, zSafe, W, H, roadCurve, dynamicWorl
 }
 
 // =========================================================================
-// HYPER-ROADSTER CHASSIS (ZERO shadowBlur FBOs — CRISP MULTI-PASS NEON + COMPACT LED EMITTERS)
+// HYPER-ROADSTER CHASSIS (1:1 GARAGE & IN-GAME TWIN VOLUMETRIC FENDER HEADLIGHTS!)
 // =========================================================================
 function drawRoadsterVehicle(tCtx, carCenterX, rearY, halfW, carH, hoodLeadX, cust, isBoosting, isBraking, now, allowBloom, rollRad = 0, isGarageMode = false) {
     const gs = RS.state.gameState, gfx = RS.state.globalSettings.graphics;
@@ -321,7 +238,7 @@ function drawRoadsterVehicle(tCtx, carCenterX, rearY, halfW, carH, hoodLeadX, cu
         tCtx.restore();
     }
 
-    // Overdrive Chassis Halo Rings (Multi-pass zero-FBO glow)
+    // Overdrive Chassis Halo Rings
     tCtx.save();
     tCtx.globalAlpha = isBoosting ? 0.94 : 0.72;
     tCtx.beginPath(); tCtx.ellipse(0, 3, ringR, ringRY, 0, 0, Math.PI * 2);
@@ -359,12 +276,45 @@ function drawRoadsterVehicle(tCtx, carCenterX, rearY, halfW, carH, hoodLeadX, cu
     const diffuserBotY = 0, fasciaTopY = -Math.round(L_CH * 0.34), shoulderY = -Math.round(L_CH * 0.56), roofTopY = -L_CH;
     const shoulderHalfW = Math.round(L_HW * 0.96), roofHalfW = Math.round(L_HW * 0.56), hoodHalfW = Math.round(L_HW * 0.44);
 
+    // TWIN 3D VOLUMETRIC FENDER HEADLIGHT BEAMS (1:1 identical shader in Garage & In-Game, locked to front fenders & below horizon!)
+    const hlX = lHoodX - hoodHalfW + 4.5;
+    const hrX = lHoodX + hoodHalfW - 4.5;
+    const hlY = roofTopY + 3.2;
+    const beamLen = isGarageMode ? (isBoosting ? 46 : 40) : (isBoosting ? 66 : 54);
+    const beamFarY = roofTopY - beamLen;
+    const beamAimX = lHoodX * 2.2;
+    const beamTint = chroma.isAllInOne ? chroma.primaryGlow : (cust.empColor || cust.bodySecondary || '#38bdf8');
+    const sheenBoost = gfx.reflections ? 1.22 : 1.0;
+
+    tCtx.save();
+    const beamGrad = tCtx.createLinearGradient(lHoodX, hlY, lHoodX + beamAimX, beamFarY);
+    beamGrad.addColorStop(0, colorWithAlpha('#ffffff', Math.min(0.62, (isBoosting ? 0.46 : 0.36) * sheenBoost)));
+    beamGrad.addColorStop(0.26, colorWithAlpha(beamTint, Math.min(0.42, (isBoosting ? 0.28 : 0.20) * sheenBoost)));
+    beamGrad.addColorStop(0.68, colorWithAlpha(beamTint, (isBoosting ? 0.09 : 0.06) * sheenBoost));
+    beamGrad.addColorStop(1, 'transparent');
+    tCtx.fillStyle = beamGrad;
+    tCtx.beginPath();
+    tCtx.moveTo(hlX - 3.0, hlY); tCtx.lineTo(hlX - 13 + beamAimX, beamFarY); tCtx.lineTo(hlX + 7 + beamAimX, beamFarY); tCtx.lineTo(hlX + 3.4, hlY); tCtx.closePath();
+    tCtx.moveTo(hrX - 3.4, hlY); tCtx.lineTo(hrX - 7 + beamAimX, beamFarY); tCtx.lineTo(hrX + 13 + beamAimX, beamFarY); tCtx.lineTo(hrX + 3.0, hlY); tCtx.closePath();
+    tCtx.fill();
+
+    const coreGrad = tCtx.createLinearGradient(lHoodX, hlY, lHoodX + beamAimX * 0.68, roofTopY - beamLen * 0.68);
+    coreGrad.addColorStop(0, 'rgba(255,255,255,0.72)');
+    coreGrad.addColorStop(0.38, colorWithAlpha(beamTint, 0.25));
+    coreGrad.addColorStop(1, 'transparent');
+    tCtx.fillStyle = coreGrad;
+    tCtx.beginPath();
+    tCtx.moveTo(hlX - 1.5, hlY); tCtx.lineTo(hlX - 4.5 + beamAimX * 0.68, roofTopY - beamLen * 0.68); tCtx.lineTo(hlX + 2.8 + beamAimX * 0.68, roofTopY - beamLen * 0.68); tCtx.lineTo(hlX + 1.6, hlY); tCtx.closePath();
+    tCtx.moveTo(hrX - 1.6, hlY); tCtx.lineTo(hrX - 2.8 + beamAimX * 0.68, roofTopY - beamLen * 0.68); tCtx.lineTo(hrX + 4.5 + beamAimX * 0.68, roofTopY - beamLen * 0.68); tCtx.lineTo(hrX + 1.5, hlY); tCtx.closePath();
+    tCtx.fill();
+    tCtx.restore();
+
     // Wide rear slick tires
     const tireW = Math.max(9, Math.round(L_HW * 0.26)), tireH = Math.max(13, Math.round(L_CH * 0.36));
     tCtx.fillStyle = '#04060a'; tCtx.strokeStyle = chroma.isAllInOne ? borderGlowCol : colorWithAlpha(borderGlowCol, 0.53); tCtx.lineWidth = 1.3;
     tCtx.beginPath(); tCtx.roundRect(-L_HW - 2, diffuserBotY - tireH + 3, tireW, tireH, 3); tCtx.roundRect(L_HW - tireW + 2, diffuserBotY - tireH + 3, tireW, tireH, 3); tCtx.fill(); tCtx.stroke();
 
-    // Sculpted Widebody Chassis (Multi-pass crisp neon edge — zero shadowBlur FBOs!)
+    // Sculpted Widebody Chassis
     const bodyGrad = tCtx.createLinearGradient(-L_HW * 0.5, roofTopY, L_HW * 0.5, diffuserBotY);
     if (chroma.isAllInOne) { bodyGrad.addColorStop(0, '#0a0f1c'); bodyGrad.addColorStop(0.32, chroma.bodyTint); bodyGrad.addColorStop(0.66, chroma.bodyMidTint); bodyGrad.addColorStop(1, '#070a12'); }
     else { bodyGrad.addColorStop(0, primary); bodyGrad.addColorStop(0.45, chroma.bodyTint); bodyGrad.addColorStop(1, '#080c15'); }
@@ -380,8 +330,7 @@ function drawRoadsterVehicle(tCtx, carCenterX, rearY, halfW, carH, hoodLeadX, cu
     tCtx.fill();
     strokeNeon(tCtx, borderGlowCol, chroma.isAllInOne ? 2.3 : 2.15, allowBloom);
 
-    // Compact Front Fender LED Headlight Projector Lenses (matching the 3D road-projected beams!)
-    const beamTint = chroma.isAllInOne ? chroma.primaryGlow : (cust.empColor || cust.bodySecondary || '#38bdf8');
+    // Compact Front Fender LED Headlight Projector Lenses (aligned right at the base of the twin beams!)
     tCtx.save();
     tCtx.fillStyle = '#ffffff'; tCtx.strokeStyle = beamTint; tCtx.lineWidth = 1.1;
     tCtx.beginPath();
@@ -434,7 +383,7 @@ function drawRoadsterVehicle(tCtx, carCenterX, rearY, halfW, carH, hoodLeadX, cu
     tCtx.fillStyle = '#070b14'; tCtx.strokeStyle = borderGlowCol; tCtx.lineWidth = 1.6;
     tCtx.beginPath(); tCtx.moveTo(-wingW, wingY + 2); tCtx.quadraticCurveTo(0, wingY - 2, wingW, wingY + 2); tCtx.lineTo(wingW - 3, wingY + 5); tCtx.quadraticCurveTo(0, wingY + 2, -wingW + 3, wingY + 5); tCtx.closePath(); tCtx.fill(); tCtx.stroke();
 
-    // Carbon Rear Fascia + Blazing Taillight Blades (multi-pass halo — 0 shadowBlur FBO!)
+    // Carbon Rear Fascia + Blazing Taillight Blades
     const fasciaW = Math.round(L_HW * 0.90), fasciaH = Math.max(10, diffuserBotY - fasciaTopY - 3);
     tCtx.fillStyle = '#05070e'; tCtx.strokeStyle = chroma.isAllInOne ? secGlowCol : '#1e293b'; tCtx.lineWidth = 1.25;
     tCtx.beginPath(); tCtx.roundRect(-fasciaW, fasciaTopY, fasciaW * 2, fasciaH, 4); tCtx.fill(); tCtx.stroke();
@@ -651,7 +600,6 @@ function renderSceneFrame(now) {
     ctx.stroke();
 
     const isCarBoosting = Boolean(gs.running && gs.boosting);
-    drawRoadProjectedHeadlights(W, H, horizonY, roadCurve, cust, chroma, isCarBoosting);
 
     if (gs.running) {
         for (let i = gs.pickups.length - 1; i >= 0; i--) renderHighTexturePickup(gs.pickups[i], W, H, roadCurve, sceneNow);
@@ -754,7 +702,6 @@ function renderGaragePreview(now, dtRender, cust) {
     gCtx.strokeStyle = chroma.railColor; gCtx.lineWidth = 2; gCtx.beginPath(); gCtx.moveTo(W * 0.5 - 38, 22); gCtx.lineTo(W * 0.5 - 112, H); gCtx.moveTo(W * 0.5 + 38, 22); gCtx.lineTo(W * 0.5 + 112, H); gCtx.stroke();
 
     const sway = Math.sin(now * 0.0024) * 7, carScale = Math.min(1, H / 160), carCenterX = W * 0.5 + sway, rearY = H * 0.68;
-    drawGarageFloorHeadlights(W, H, carCenterX, rearY, carScale, sway, cust, chroma, ui.garageNitroPreviewOn);
     drawRoadsterVehicle(gCtx, carCenterX, rearY, Math.round(54 * carScale), Math.round(52 * carScale), sway * 0.35 * carScale, cust, ui.garageNitroPreviewOn, false, now, true, sway * 0.010, true);
 
     if (ui.garageEmpPreviewRadius > 0) {
