@@ -36,14 +36,14 @@ function stampGlow(x, y, rx, ry, key, c0, c1) {
 }
 
 // =========================================================================
-// LIVE CAR-SYNCED COSMIC COLOR PALETTE (WORKS FOR ALL-IN-ONE & STANDARD SKINS)
+// LIVE CAR & ROAD SYNCED COSMIC COLOR PALETTE
 // =========================================================================
 function getLiveCosmicPalette(now) {
     const cust = (RS.state.activeAccount && RS.state.activeAccount.custom) ? RS.state.activeAccount.custom : DEFAULT_VEHICLE_CUST;
     const skin = cust.nitroSkin || 'standard';
     const chroma = getSkinChromaPalette(skin, cust, now);
 
-    let h1, h2, h3, s1 = 100, s2 = 96, s3 = 94, l1 = 62, l2 = 64, l3 = 56;
+    let h1, h2, h3, s1 = 100, s2 = 96, s3 = 94, l1 = 62, l2 = 60, l3 = 52;
 
     if (skin === 'void_chroma') {
         h1 = (now * 0.14) % 360;
@@ -65,7 +65,6 @@ function getLiveCosmicPalette(now) {
         h2 = (172 - w * 26 + 360) % 360;
         h3 = (134 + w * 20 + 360) % 360;
     } else {
-        // Standard Overdrive: smoothly cycle & oscillate through the car's custom color channels
         const c1 = hexToHsl(cust.bodySecondary || '#38bdf8');
         const c2 = hexToHsl(cust.boostColor || '#fbbf24');
         const c3 = hexToHsl(cust.empColor || '#38bdf8');
@@ -83,14 +82,14 @@ function getLiveCosmicPalette(now) {
         h1 = lerpHue(hues[idx], hues[(idx + 1) % hues.length], smooth);
         h2 = lerpHue(hues[(idx + 1) % hues.length], hues[(idx + 2) % hues.length], smooth);
         h3 = lerpHue(hues[(idx + 2) % hues.length], hues[(idx + 3) % hues.length], smooth);
-        s1 = Math.max(82, c1.s);
-        s2 = Math.max(82, c2.s);
-        s3 = Math.max(80, c3.s);
+        s1 = Math.max(85, c1.s);
+        s2 = Math.max(85, c2.s);
+        s3 = Math.max(82, c3.s);
     }
 
     return {
         h1, h2, h3,
-        core: `hsl(${Math.round(h1)},100%,90%)`,
+        core: `hsl(${Math.round(h1)},100%,92%)`,
         primary: chroma.isAllInOne ? chroma.primaryGlow : `hsl(${Math.round(h1)},${s1}%,${l1}%)`,
         secondary: chroma.isAllInOne ? chroma.secondaryGlow : `hsl(${Math.round(h2)},${s2}%,${l2}%)`,
         tertiary: `hsl(${Math.round(h3)},${s3}%,${l3}%)`
@@ -98,323 +97,509 @@ function getLiveCosmicPalette(now) {
 }
 
 // =========================================================================
-// DETERMINISTIC PROPORTIONAL DEEP-SPACE STARFIELD (NO INWARD LINES OR PULSARS)
+// PER-PIXEL RAY-TRACED GARGANTUA SHADER BAKE + LIVE COLOR & SPIN COMPOSITOR
+// (Zero Saturn rings, wide sweeping wings, seamless front bridge, real spinning plasma!)
 // =========================================================================
-const COSMIC_DEEP_STARS = (() => {
-    const arr = [];
+let gargantuaShaderCache = {
+    key: '',
+    cw: 0, ch: 0, bhPx: 0,
+    haloCan: null,   // Per-pixel outer/mid relativistic disk & lensed arches
+    coreCan: null,   // Per-pixel white-hot inner ISCO rim & photon ring
+    occCan: null,    // Per-pixel upper & lower event horizon occlusion mask
+    spinCan: null,   // Soft organic spiral plasma cloud texture for live 3D disk rotation
+    compCan: null,   // Live color-graded composite workspace
+    compCtx: null,
+    workCan: null,
+    workCtx: null
+};
+
+function evalDiskProfile(Rd, u, angle, isFront) {
+    if (Rd <= 1.03 || Rd >= 3.92) return null;
+    let profile;
+    if (Rd < 1.24) {
+        const t = (Rd - 1.03) / 0.21;
+        profile = t * t * (3 - 2 * t);
+    } else {
+        const t = (Rd - 1.24) / 2.68;
+        // Wide, full Interstellar wing falloff so wings stay bright and never look pinched
+        profile = Math.pow(Math.max(0, 1 - t), 1.48) * (0.52 + 0.48 * Math.exp(-t * 1.35));
+    }
+    if (profile <= 0.003) return null;
+
+    // Subtle continuous gas texture (no discrete rings)
+    const gas = 0.90 + 0.10 * Math.sin(Rd * 9.5 + angle * 2.0) * Math.cos(Rd * 15.0 - angle);
+    // Relativistic Doppler beaming (approaching left side u < 0 is hotter & brighter)
+    const doppler = Math.max(0.48, Math.min(1.48, 1.05 - 0.36 * (u / Math.sqrt(u * u + 0.55))));
+    const intensity = Math.min(1.35, profile * gas * doppler * (isFront ? 0.96 : 1.0));
+    const hotness = Math.min(1.0, Math.pow(Math.max(0, 1 - (Rd - 1.06) / 1.55), 1.75) * (0.72 + 0.32 * doppler));
+    return { intensity, hotness };
+}
+
+function getGargantuaShaderBake(bhR) {
+    const bhPx = Math.max(54, Math.min(88, Math.round(bhR)));
+    const key = String(bhPx);
+    if (gargantuaShaderCache.key === key && gargantuaShaderCache.haloCan) return gargantuaShaderCache;
+
+    const cw = Math.round(bhPx * 8.2);
+    const ch = Math.round(bhPx * 3.6);
+    const cx0 = cw * 0.5, cy0 = ch * 0.5;
+
+    const makeCan = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
+    const haloCan = makeCan(cw, ch), coreCan = makeCan(cw, ch), occCan = makeCan(cw, ch);
+    const compCan = makeCan(cw, ch), workCan = makeCan(cw, ch);
+
+    const hCtx = haloCan.getContext('2d'), cCtx = coreCan.getContext('2d'), oCtx = occCan.getContext('2d');
+    const hImg = hCtx.createImageData(cw, ch), cImg = cCtx.createImageData(cw, ch), oImg = oCtx.createImageData(cw, ch);
+    const hData = hImg.data, cData = cImg.data, oData = oImg.data;
+
+    for (let py = 0; py < ch; py++) {
+        const v = (py - cy0) / bhPx;
+        for (let px = 0; px < cw; px++) {
+            const u = (px - cx0) / bhPx;
+            const r = Math.hypot(u, v);
+            const idx = (py * cw + px) * 4;
+
+            let haloI = 0, coreI = 0, shadowOcc = 0;
+
+            // 1. Background Gravitationally-Lensed Upper/Lower Arches & Far Equatorial Wings (r >= 0.985)
+            if (r >= 0.985) {
+                // Flared lensed arch coordinates: horizontally wider (u * 0.52) so the upper & lower domes flare smoothly into the wings!
+                const rFlared = Math.hypot(u * 0.54, v);
+                const poleWeight = Math.pow(Math.abs(v) / Math.max(0.12, rFlared), 1.12);
+                const archSpan = (v < 0 ? 0.52 : 0.38) * poleWeight + 0.12 * (1 - poleWeight);
+                const R_lensed = 1.14 + Math.max(0, r - 0.992) / Math.max(0.08, archSpan);
+                const resL = evalDiskProfile(R_lensed, u, Math.atan2(v, u), false);
+                if (resL) {
+                    const wL = Math.min(1, poleWeight * 1.15);
+                    haloI = Math.max(haloI, resL.intensity * wL);
+                    coreI = Math.max(coreI, resL.intensity * resL.hotness * wL);
+                }
+
+                // Back half of the wide equatorial accretion disk wings
+                const vBack = v + 0.08 * Math.exp(-(u * u) / 2.2);
+                if (vBack <= 0.24) {
+                    const incBack = 0.165;
+                    const R_back = Math.hypot(u, vBack / incBack);
+                    const resB = evalDiskProfile(R_back, u, Math.atan2(vBack / incBack, u), false);
+                    if (resB) {
+                        haloI = Math.min(1.25, haloI + resB.intensity * (1 - haloI * 0.42));
+                        coreI = Math.min(1.25, coreI + resB.intensity * resB.hotness * (1 - coreI * 0.35));
+                    }
+                }
+
+                // Razor-thin Relativistic Photon Ring hugging r = 1.005
+                const phDist = Math.abs(r - 1.005);
+                if (phDist < 0.065) {
+                    const ph = Math.exp(-(phDist * phDist) / 0.00042) * (u < 0 ? 0.96 : 0.68);
+                    haloI = Math.min(1.25, haloI + ph * 0.75);
+                    coreI = Math.min(1.25, coreI + ph * 1.05);
+                }
+            } else {
+                // Pitch-Black Event Horizon Shadow (r < 0.985)
+                shadowOcc = r < 0.962 ? 1.0 : (0.985 - r) / 0.023;
+            }
+
+            // 2. Foreground 3D Equatorial Accretion Disk Bridge (Passes smoothly IN FRONT of the black shadow!)
+            // Foreshortened near |u| < 1.2 so both the upper black void and lower black crescent remain clearly visible!
+            const yBridgeCenter = 0.04 + 0.07 * Math.exp(-(u * u) / 1.75);
+            const vFront = v - yBridgeCenter;
+            if (vFront > -0.05) {
+                const incFront = 0.082 + 0.085 * (1 - Math.exp(-(u * u) / 2.35));
+                const R_front = Math.hypot(u, vFront / incFront);
+                const resF = evalDiskProfile(R_front, u, Math.atan2(vFront / incFront, u), true);
+                if (resF) {
+                    const feather = vFront < 0.025 ? (vFront + 0.05) / 0.075 : 1.0;
+                    const fI = resF.intensity * feather;
+                    const fC = resF.intensity * resF.hotness * feather;
+                    if (r < 0.985) {
+                        // Across the front of the black shadow, the glowing bridge occludes the black void
+                        haloI = fI;
+                        coreI = fC;
+                        shadowOcc = Math.max(0, shadowOcc * (1 - Math.min(1, fI * 1.35)));
+                    } else {
+                        haloI = Math.min(1.25, haloI + fI * (1 - haloI * 0.45));
+                        coreI = Math.min(1.25, coreI + fC * (1 - coreI * 0.40));
+                    }
+                }
+            }
+
+            if (haloI > 0.002) {
+                hData[idx] = 255; hData[idx + 1] = 255; hData[idx + 2] = 255;
+                hData[idx + 3] = Math.min(255, Math.round(Math.min(1, haloI) * 255));
+            }
+            if (coreI > 0.002) {
+                cData[idx] = 255; cData[idx + 1] = 255; cData[idx + 2] = 255;
+                cData[idx + 3] = Math.min(255, Math.round(Math.min(1, coreI) * 255));
+            }
+            if (shadowOcc > 0.004) {
+                oData[idx] = 2; oData[idx + 1] = 1; oData[idx + 2] = 5;
+                oData[idx + 3] = Math.min(255, Math.round(Math.min(1, shadowOcc) * 255));
+            }
+        }
+    }
+
+    hCtx.putImageData(hImg, 0, 0);
+    cCtx.putImageData(cImg, 0, 0);
+    oCtx.putImageData(oImg, 0, 0);
+
+    // 3. Pre-bake a 256x256 Soft Organic Logarithmic Spiral Plasma Cloud Texture (For Live 3D Spinning!)
+    const sSz = 256;
+    const spinCan = makeCan(sSz, sSz);
+    const sCtx = spinCan.getContext('2d');
+    const sImg = sCtx.createImageData(sSz, sSz);
+    const sData = sImg.data;
+    const sc = sSz * 0.5;
+
+    for (let y = 0; y < sSz; y++) {
+        const ny = (y - sc) / sc;
+        for (let x = 0; x < sSz; x++) {
+            const nx = (x - sc) / sc;
+            const rr = Math.hypot(nx, ny);
+            if (rr < 0.27 || rr > 0.98) continue;
+            const ang = Math.atan2(ny, nx);
+            const logR = Math.log(rr * 3.8);
+            // Smooth multi-arm logarithmic spiral turbulence (soft gas clouds, zero sharp lines!)
+            const arm1 = 0.5 + 0.5 * Math.sin(ang * 2.0 - logR * 7.5);
+            const arm2 = 0.5 + 0.5 * Math.cos(ang * 3.0 - logR * 11.5 + Math.sin(ang * 2.0));
+            constarm3 = 0.5 + 0.5 * Math.sin(ang * 5.0 - logR * 16.0);
+            const envIn = rr < 0.35 ? (rr - 0.27) / 0.08 : 1.0;
+            const envOut = Math.pow(Math.max(0, 1 - (rr - 0.32) / 0.66), 1.55);
+            const cloud = Math.pow(arm1 * 0.48 + arm2 * 0.34 + constarm3 * 0.18, 1.8) * envIn * envOut;
+            if (cloud > 0.005) {
+                const sIdx = (y * sSz + x) * 4;
+                sData[sIdx] = 255; sData[sIdx + 1] = 255; sData[sIdx + 2] = 255;
+                sData[sIdx + 3] = Math.min(255, Math.round(cloud * 210));
+            }
+        }
+    }
+    sCtx.putImageData(sImg, 0, 0);
+
+    gargantuaShaderCache = {
+        key, cw, ch, bhPx,
+        haloCan, coreCan, occCan, spinCan,
+        compCan, compCtx: compCan.getContext('2d'),
+        workCan, workCtx: workCan.getContext('2d')
+    };
+    return gargantuaShaderCache;
+}
+
+// =========================================================================
+// DETERMINISTIC STARS, NEBULA & SPIRAL ABSORBED ASTEROIDS / LIGHTS
+// =========================================================================
+const COSMIC_FIELD_DATA = (() => {
     const hash = n => { const v = Math.sin(n * 127.1 + 311.7) * 43758.5453; return v - Math.floor(v); };
-    for (let i = 0; i < 64; i++) {
-        const u1 = hash(i * 3.1 + 1.7), u2 = hash(i * 7.3 + 5.9), u3 = hash(i * 13.7 + 9.1);
-        arr.push({
-            x: 0.02 + u1 * 0.96,
-            y: 0.03 + u2 * 0.90,
-            r: 0.55 + Math.pow(u3, 2.2) * 1.35,
-            isGlint: i % 9 === 0,
+    const bgStars = [], absorbedStars = [], asteroids = [], nebulae = [];
+
+    for (let i = 0; i < 60; i++) {
+        bgStars.push({
+            x: 0.02 + hash(i * 3.1 + 1.1) * 0.96,
+            y: 0.04 + hash(i * 7.7 + 2.3) * 0.90,
+            r: 0.55 + Math.pow(hash(i * 11.3 + 4.7), 2.0) * 1.25,
             tone: i % 4,
-            alpha: 0.48 + u3 * 0.44
+            alpha: 0.42 + hash(i * 17.9 + 8.1) * 0.48
         });
     }
-    return arr;
+    for (let i = 0; i < 7; i++) {
+        nebulae.push({
+            ox: (hash(i * 19.3 + 3.7) - 0.5) * 0.78,
+            oy: 0.16 + hash(i * 29.1 + 6.1) * 0.66,
+            rx: 0.14 + hash(i * 37.7 + 9.3) * 0.14,
+            ry: 0.06 + hash(i * 43.1 + 2.9) * 0.07,
+            rot: (hash(i * 53.3 + 7.1) - 0.5) * 0.7,
+            tone: i % 3
+        });
+    }
+    for (let i = 0; i < 34; i++) {
+        absorbedStars.push({
+            phase: hash(i * 23.7 + 5.3),
+            spd: 0.65 + hash(i * 31.1 + 9.7) * 0.65,
+            angle0: hash(i * 41.9 + 1.3) * Math.PI * 2,
+            swirl: 4.5 + hash(i * 59.3 + 7.9) * 2.8,
+            flatY: 0.20 + hash(i * 67.7 + 3.1) * 0.24,
+            sz: 0.75 + hash(i * 73.1 + 6.7) * 1.05,
+            tone: i % 3
+        });
+    }
+    for (let i = 0; i < 10; i++) {
+        asteroids.push({
+            phase: hash(i * 83.3 + 2.1),
+            spd: 0.45 + hash(i * 97.1 + 4.9) * 0.40,
+            angle0: (i / 10) * Math.PI * 2 + hash(i * 103.7) * 0.4,
+            swirl: 5.2 + hash(i * 113.1) * 2.0,
+            flatY: 0.17 + hash(i * 127.9) * 0.14,
+            sz: 2.2 + hash(i * 139.3) * 2.0,
+            rotSpd: (i % 2 === 0 ? 1 : -1) * (0.0025 + hash(i * 149.9) * 0.0025)
+        });
+    }
+    return { bgStars, nebulae, absorbedStars, asteroids };
 })();
 
-// =========================================================================
-// INTERSTELLAR GARGANTUA RELATIVISTIC BLACK HOLE RENDERER
-// =========================================================================
-function renderGargantuaSingularity(W, H, horizonY, now, pal) {
+function renderCosmicSingularityScene(W, H, horizonY, now, pal) {
     const gfx = RS.state.globalSettings.graphics;
     const isMob = RS.state.ui.isMobileHardware;
-    const cx = W * 0.5;
+    const pScale = Math.max(0.25, Math.min(1.4, gfx.particles || 0.65));
 
-    // Massive, proportional Gargantua scale commanding the horizon
-    const bhR = Math.min(W * 0.128, horizonY * 0.365);
-    const cy = horizonY - bhR * 1.44;
-    const tilt = -0.115 + Math.sin(now * 0.00045) * 0.015;
+    // Proportional Gargantua dimensions: fits 100% cleanly between top HUD and road horizon with sweeping 3.85x wings
+    const bhR = Math.min(W * 0.095, horizonY * 0.275);
+    const cx = W * 0.5;
+    const cy = horizonY - bhR * 1.62;
+    const tilt = -0.12 + Math.sin(now * 0.00045) * 0.015;
+    const cosT = Math.cos(tilt), sinT = Math.sin(tilt);
 
     const { h1, h2, h3, core: cCore, primary: cPri, secondary: cSec, tertiary: cTert } = pal;
     const aPri = a => `hsla(${Math.round(h1)},100%,62%,${a})`;
-    const aSec = a => `hsla(${Math.round(h2)},96%,64%,${a})`;
-    const aTert = a => `hsla(${Math.round(h3)},94%,54%,${a})`;
-    const aCore = a => `hsla(${Math.round(h1)},100%,90%,${a})`;
+    const aSec = a => `hsla(${Math.round(h2)},96%,60%,${a})`;
+    const aTert = a => `hsla(${Math.round(h3)},94%,52%,${a})`;
+    const aCore = a => `hsla(${Math.round(h1)},100%,92%,${a})`;
 
-    // 1. Calm, Proportional Deep-Space Starfield & Celestial Glints (Synced to Car/Road Colors)
-    const pScale = Math.max(0.25, Math.min(1.35, gfx.particles || 0.65));
-    const starLimit = Math.round((isMob ? 38 : 64) * Math.min(1, pScale));
-    const avoidR = bhR * 1.55;
-
+    // 1. Volumetric Deep-Space Nebula Clouds (Tinted Live with Road & Car Colors)
     ctx.save();
-    for (let i = 0; i < starLimit; i++) {
-        const st = COSMIC_DEEP_STARS[i];
-        const sx = st.x * W, sy = st.y * horizonY;
-        const dx = sx - cx, dy = sy - cy;
-        const dist = Math.hypot(dx, dy);
-        if (dist < avoidR) continue;
-
-        const col = st.tone === 0 ? '#ffffff' : (st.tone === 1 ? cCore : (st.tone === 2 ? cPri : cSec));
-        ctx.globalAlpha = st.alpha;
-        ctx.fillStyle = col;
-        ctx.beginPath();
-        ctx.arc(sx, sy, st.r, 0, Math.PI * 2);
-        ctx.fill();
-
-        if (st.isGlint && gfx.bloom) {
-            const gLen = st.r * 3.4;
-            ctx.strokeStyle = col;
-            ctx.lineWidth = 0.85;
-            ctx.beginPath();
-            ctx.moveTo(sx - gLen, sy); ctx.lineTo(sx + gLen, sy);
-            ctx.moveTo(sx, sy - gLen); ctx.lineTo(sx, sy + gLen);
-            ctx.stroke();
-        }
+    for (let i = 0; i < COSMIC_FIELD_DATA.nebulae.length; i++) {
+        const nb = COSMIC_FIELD_DATA.nebulae[i];
+        const nx = cx + nb.ox * W + Math.sin(now * 0.0003 + i) * 18;
+        const ny = nb.oy * horizonY;
+        const nrx = nb.rx * W, nry = nb.ry * horizonY;
+        const c0 = nb.tone === 0 ? aPri(0.16) : (nb.tone === 1 ? aSec(0.15) : aTert(0.14));
+        ctx.save();
+        ctx.translate(nx, ny);
+        ctx.rotate(nb.rot);
+        const ng = ctx.createRadialGradient(0, 0, 2, 0, 0, nrx);
+        ng.addColorStop(0, c0);
+        ng.addColorStop(0.55, nb.tone === 0 ? aSec(0.06) : aTert(0.05));
+        ng.addColorStop(1, 'transparent');
+        ctx.fillStyle = ng;
+        ctx.scale(1, nry / Math.max(1, nrx));
+        ctx.beginPath(); ctx.arc(0, 0, nrx, 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
     }
     ctx.restore();
 
-    // 2. Massive Ambient Relativistic Corona & Horizon Glow
+    // 2. Deep-Space Background Starfield (Outside Event Horizon Shadow)
+    const bgLimit = Math.round((isMob ? 36 : 60) * Math.min(1, pScale));
     ctx.save();
-    const ambGrad = ctx.createRadialGradient(cx, cy, bhR * 0.6, cx, cy, bhR * 4.2);
-    ambGrad.addColorStop(0, aPri(0.32));
-    ambGrad.addColorStop(0.35, aSec(0.16));
-    ambGrad.addColorStop(0.70, aTert(0.06));
+    for (let i = 0; i < bgLimit; i++) {
+        const st = COSMIC_FIELD_DATA.bgStars[i];
+        const sx = st.x * W, sy = st.y * horizonY;
+        if (Math.hypot(sx - cx, sy - cy) < bhR * 1.18) continue;
+        ctx.globalAlpha = st.alpha;
+        ctx.fillStyle = st.tone === 0 ? '#ffffff' : (st.tone === 1 ? cCore : (st.tone === 2 ? cPri : cSec));
+        ctx.beginPath(); ctx.arc(sx, sy, st.r, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.restore();
+
+    // 3. Ambient Relativistic Corona & Horizon Reflection Glow
+    ctx.save();
+    const ambGrad = ctx.createRadialGradient(cx, cy, bhR * 0.5, cx, cy, bhR * 4.4);
+    ambGrad.addColorStop(0, aPri(0.30));
+    ambGrad.addColorStop(0.38, aSec(0.14));
+    ambGrad.addColorStop(0.72, aTert(0.05));
     ambGrad.addColorStop(1, 'transparent');
     ctx.fillStyle = ambGrad;
     ctx.fillRect(0, 0, W, horizonY);
 
-    const horGlow = ctx.createRadialGradient(cx, horizonY, bhR * 0.2, cx, horizonY, W * 0.48);
-    horGlow.addColorStop(0, aPri(0.30));
-    horGlow.addColorStop(0.45, aSec(0.12));
+    const horGlow = ctx.createRadialGradient(cx, horizonY, bhR * 0.2, cx, horizonY, W * 0.46);
+    horGlow.addColorStop(0, aPri(0.28));
+    horGlow.addColorStop(0.48, aSec(0.10));
     horGlow.addColorStop(1, 'transparent');
     ctx.fillStyle = horGlow;
-    ctx.fillRect(0, horizonY - bhR * 1.4, W, bhR * 1.4);
+    ctx.fillRect(0, horizonY - bhR * 1.3, W, bhR * 1.3);
     ctx.restore();
 
-    // Enter Gargantua tilted relativistic coordinate frame
+    // 4. Spiral-Captured Stars, Light Streams & Asteroids (Back Half of Orbit -> Behind Black Hole)
+    const flowSpd = gfx.transitions ? 0.00011 : 0.00003;
+    const maxCaptureR = bhR * 3.85;
+    const minCaptureR = bhR * 0.98;
+
+    const renderCapturedParticles = (frontPass) => {
+        if (pScale <= 0.08) return;
+        ctx.save();
+        ctx.lineCap = 'round';
+
+        // 4a. Captured Stars & Light Motes Being Pulled & Absorbed into Event Horizon
+        const absCnt = Math.round((isMob ? 20 : 34) * Math.min(1.15, pScale));
+        for (let i = 0; i < absCnt; i++) {
+            const pObj = COSMIC_FIELD_DATA.absorbedStars[i];
+            const prog = (now * flowSpd * pObj.spd + pObj.phase) % 1;
+            const evalOrbit = p => {
+                const rad = minCaptureR + Math.pow(1 - p, 1.72) * (maxCaptureR - minCaptureR);
+                const ang = pObj.angle0 + Math.pow(p, 1.85) * pObj.swirl + now * flowSpd * 1.4;
+                const lx = Math.cos(ang) * rad, ly = Math.sin(ang) * rad * pObj.flatY;
+                return {
+                    x: cx + (lx * cosT - ly * sinT),
+                    y: cy + (lx * sinT + ly * cosT),
+                    sinA: Math.sin(ang)
+                };
+            };
+            const cur = evalOrbit(prog);
+            const isFront = cur.sinA >= 0;
+            if (isFront !== frontPass) continue;
+
+            // Smooth fade-in at outer capture edge and intense tidal heating right before absorption at prog -> 1
+            const alpha = Math.sin(prog * Math.PI) * (0.45 + 0.55 * prog);
+            if (alpha <= 0.03) continue;
+
+            // Short curved tidal spaghettification tail right near the black hole (no long straight sticks!)
+            const tailSpan = 0.008 + Math.pow(prog, 2.4) * 0.022;
+            const prev = evalOrbit(Math.max(0, prog - tailSpan));
+            const mid = evalOrbit(Math.max(0, prog - tailSpan * 0.5));
+            const col = prog > 0.78 ? '#ffffff' : (pObj.tone === 0 ? cCore : (pObj.tone === 1 ? cPri : cSec));
+
+            const tg = ctx.createLinearGradient(prev.x, prev.y, cur.x, cur.y);
+            tg.addColorStop(0, 'transparent');
+            tg.addColorStop(1, colorWithAlpha(col, alpha * 0.82));
+            ctx.strokeStyle = tg;
+            ctx.lineWidth = Math.max(0.7, pObj.sz * (1 - prog * 0.35));
+            const qx = 2 * mid.x - 0.5 * (prev.x + cur.x), qy = 2 * mid.y - 0.5 * (prev.y + cur.y);
+            ctx.beginPath(); ctx.moveTo(prev.x, prev.y); ctx.quadraticCurveTo(qx, qy, cur.x, cur.y); ctx.stroke();
+
+            ctx.globalAlpha = alpha;
+            ctx.fillStyle = prog > 0.65 ? '#ffffff' : col;
+            ctx.beginPath(); ctx.arc(cur.x, cur.y, pObj.sz * (1 - prog * 0.3), 0, Math.PI * 2); ctx.fill();
+        }
+
+        // 4b. Spiraling Rocky Asteroids Heated & Absorbed by Gargantua
+        const astCnt = Math.round((isMob ? 6 : 10) * Math.min(1.15, pScale));
+        for (let i = 0; i < astCnt; i++) {
+            const ast = COSMIC_FIELD_DATA.asteroids[i];
+            const prog = (now * flowSpd * ast.spd + ast.phase) % 1;
+            const evalAst = p => {
+                const rad = bhR * 1.02 + Math.pow(1 - p, 1.65) * (bhR * 3.45 - bhR * 1.02);
+                const ang = ast.angle0 + Math.pow(p, 1.75) * ast.swirl + now * flowSpd * 1.2;
+                const lx = Math.cos(ang) * rad, ly = Math.sin(ang) * rad * ast.flatY;
+                return {
+                    x: cx + (lx * cosT - ly * sinT),
+                    y: cy + (lx * sinT + ly * cosT),
+                    ang,
+                    sinA: Math.sin(ang)
+                };
+            };
+            const cur = evalAst(prog);
+            if ((cur.sinA >= 0) !== frontPass) continue;
+
+            const alpha = Math.sin(prog * Math.PI);
+            if (alpha <= 0.04) continue;
+
+            const prev = evalAst(Math.max(0, prog - (0.014 + prog * 0.022)));
+            const heatCol = prog > 0.72 ? cCore : (prog > 0.40 ? cPri : cSec);
+
+            // Vaporized plasma wake behind the asteroid
+            const wg = ctx.createLinearGradient(prev.x, prev.y, cur.x, cur.y);
+            wg.addColorStop(0, 'transparent');
+            wg.addColorStop(1, colorWithAlpha(heatCol, alpha * (0.45 + prog * 0.45)));
+            ctx.strokeStyle = wg;
+            ctx.lineWidth = ast.sz * (0.95 - prog * 0.35);
+            ctx.beginPath(); ctx.moveTo(prev.x, prev.y); ctx.lineTo(cur.x, cur.y); ctx.stroke();
+
+            // Faceted rocky asteroid body with incandescent heated rim facing the black hole
+            const sz = ast.sz * (1 - prog * 0.42);
+            const stretch = 1 + Math.pow(prog, 3.0) * 1.15; // Tidal spaghettification near horizon
+            const tangentAng = Math.atan2(cur.y - prev.y, cur.x - prev.x);
+
+            ctx.save();
+            ctx.globalAlpha = alpha;
+            ctx.translate(cur.x, cur.y);
+            ctx.rotate(tangentAng);
+            ctx.scale(stretch, 1 / Math.sqrt(stretch));
+            ctx.rotate(now * ast.rotSpd);
+
+            ctx.fillStyle = prog > 0.80 ? cCore : '#13111c';
+            ctx.strokeStyle = prog > 0.75 ? '#ffffff' : heatCol;
+            ctx.lineWidth = Math.max(0.9, 1.15 * (0.6 + prog * 0.6));
+            ctx.beginPath();
+            ctx.moveTo(-sz, -sz * 0.4);
+            ctx.lineTo(-sz * 0.3, -sz * 0.95);
+            ctx.lineTo(sz * 0.75, -sz * 0.7);
+            ctx.lineTo(sz * 1.05, sz * 0.15);
+            ctx.lineTo(sz * 0.35, sz * 0.9);
+            ctx.lineTo(-sz * 0.7, sz * 0.65);
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+            ctx.restore();
+        }
+
+        ctx.restore();
+    };
+
+    // Render back half of captured stars & asteroids (behind Gargantua)
+    renderCapturedParticles(false);
+
+    // 5. Live Color-Graded & Spinning Per-Pixel Ray-Traced Gargantua Composite
+    const bake = getGargantuaShaderBake(bhR);
+    const { cw, ch, bhPx, haloCan, coreCan, occCan, spinCan, compCan, compCtx, workCan, workCtx } = bake;
+    const cx0 = cw * 0.5, cy0 = ch * 0.5;
+
+    // 5a. Tint the per-pixel ray-traced accretion disk & lensed halo with the live road/car colors
+    compCtx.clearRect(0, 0, cw, ch);
+    compCtx.globalCompositeOperation = 'source-over';
+    compCtx.drawImage(haloCan, 0, 0);
+
+    compCtx.globalCompositeOperation = 'source-in';
+    const diskColorGrad = compCtx.createRadialGradient(cx0 - bhPx * 0.25, cy0, bhPx * 0.92, cx0, cy0, bhPx * 3.85);
+    diskColorGrad.addColorStop(0.0, cCore);
+    diskColorGrad.addColorStop(0.18, cPri);
+    diskColorGrad.addColorStop(0.55, cSec);
+    diskColorGrad.addColorStop(0.85, cTert);
+    diskColorGrad.addColorStop(1.0, cTert);
+    compCtx.fillStyle = diskColorGrad;
+    compCtx.fillRect(0, 0, cw, ch);
+
+    // 5b. Blend the live 3D-spinning spiral plasma texture into the accretion disk plane
+    workCtx.clearRect(0, 0, cw, ch);
+    workCtx.globalCompositeOperation = 'source-over';
+    workCtx.save();
+    workCtx.translate(cx0, cy0 + bhPx * 0.04);
+    workCtx.scale(1.0, 0.165);
+    workCtx.rotate(now * 0.0014);
+    const spinR = bhPx * 3.85;
+    workCtx.drawImage(spinCan, -spinR, -spinR, spinR * 2, spinR * 2);
+    workCtx.restore();
+
+    // Mask the spinning plasma strictly to the ray-traced disk & tint it in bright core/primary
+    workCtx.globalCompositeOperation = 'destination-in';
+    workCtx.drawImage(haloCan, 0, 0);
+    workCtx.globalCompositeOperation = 'source-in';
+    const spinGrad = workCtx.createRadialGradient(cx0 - bhPx * 0.2, cy0, bhPx * 0.95, cx0, cy0, bhPx * 3.7);
+    spinGrad.addColorStop(0.0, '#ffffff');
+    spinGrad.addColorStop(0.32, cCore);
+    spinGrad.addColorStop(0.70, cPri);
+    spinGrad.addColorStop(1.0, cSec);
+    workCtx.fillStyle = spinGrad;
+    workCtx.fillRect(0, 0, cw, ch);
+
+    compCtx.globalCompositeOperation = 'lighter';
+    compCtx.drawImage(workCan, 0, 0);
+
+    // 5c. Add the per-pixel white-hot inner ISCO rim, Doppler hotspot & photon ring
+    workCtx.clearRect(0, 0, cw, ch);
+    workCtx.globalCompositeOperation = 'source-over';
+    workCtx.drawImage(coreCan, 0, 0);
+    workCtx.globalCompositeOperation = 'source-in';
+    const coreGrad = workCtx.createRadialGradient(cx0 - bhPx * 0.2, cy0, bhPx * 0.92, cx0, cy0, bhPx * 2.4);
+    coreGrad.addColorStop(0.0, '#ffffff');
+    coreGrad.addColorStop(0.45, '#ffffff');
+    coreGrad.addColorStop(0.80, cCore);
+    coreGrad.addColorStop(1.0, cPri);
+    workCtx.fillStyle = coreGrad;
+    workCtx.fillRect(0, 0, cw, ch);
+
+    compCtx.globalCompositeOperation = 'lighter';
+    compCtx.drawImage(workCan, 0, 0);
+
+    // 5d. Stamp the pitch-black Event Horizon occlusion mask (upper void & lower crescent) so nothing EVER clips inside the black hole!
+    compCtx.globalCompositeOperation = 'source-over';
+    compCtx.drawImage(occCan, 0, 0);
+
+    // Draw the finished ray-traced Gargantua onto the main screen canvas
+    const drawW = bhR * 8.2, drawH = bhR * 3.6;
     ctx.save();
     ctx.translate(cx, cy);
     ctx.rotate(tilt);
-
-    // 3. Subtle Einstein Gravitational-Lensing Starlight Arcs (Tangential around outer field)
-    if (gfx.pillars) {
-        ctx.save();
-        ctx.lineCap = 'round';
-        const lensArcs = [
-            { rx: bhR * 1.98, ry: bhR * 1.66, a0: -2.25, a1: -1.72, w: 1.1, al: 0.32, c: cCore },
-            { rx: bhR * 2.12, ry: bhR * 1.76, a0: -1.42, a1: -0.95, w: 0.9, al: 0.25, c: cPri },
-            { rx: bhR * 1.88, ry: bhR * 1.54, a0: 1.05,  a1: 1.52,  w: 1.0, al: 0.24, c: cSec },
-            { rx: bhR * 2.02, ry: bhR * 1.62, a0: 1.78,  a1: 2.22,  w: 0.85, al: 0.20, c: cCore }
-        ];
-        for (let i = 0; i < lensArcs.length; i++) {
-            const la = lensArcs[i];
-            ctx.globalAlpha = la.al;
-            ctx.strokeStyle = la.c;
-            ctx.lineWidth = la.w;
-            ctx.beginPath();
-            ctx.ellipse(0, 0, la.rx, la.ry, 0, la.a0, la.a1);
-            ctx.stroke();
-        }
-        ctx.restore();
-    }
-
-    // 4. Gravitationally-Lensed Upper Dome & Lower Counter-Arch
-    // Wide horizontal radii (rx > 1.85 * bhR) flare smoothly outward into the equatorial disk so there is ZERO waist pinch!
-    // 4a. Upper Lensed Dome (y <= 0)
-    ctx.save();
-    const upRx = bhR * 1.94, upRy = bhR * 1.54;
-    ctx.scale(upRx / bhR, upRy / bhR);
-    const upGrad = ctx.createRadialGradient(0, 0, bhR * 0.50, 0, 0, bhR * 1.02);
-    upGrad.addColorStop(0.0, 'transparent');
-    upGrad.addColorStop(0.50, aCore(0.95));
-    upGrad.addColorStop(0.64, aPri(0.88));
-    upGrad.addColorStop(0.82, aSec(0.46));
-    upGrad.addColorStop(0.94, aTert(0.16));
-    upGrad.addColorStop(1.0, 'transparent');
-    ctx.fillStyle = upGrad;
-    ctx.beginPath();
-    ctx.arc(0, 0, bhR * 1.02, Math.PI, Math.PI * 2);
-    ctx.closePath();
-    ctx.fill();
+    ctx.drawImage(compCan, -drawW * 0.5, -drawH * 0.5, drawW, drawH);
     ctx.restore();
 
-    // 4b. Lower Lensed Counter-Arch (y >= 0)
-    ctx.save();
-    const loRx = bhR * 1.82, loRy = bhR * 1.38;
-    ctx.scale(loRx / bhR, loRy / bhR);
-    const loGrad = ctx.createRadialGradient(0, 0, bhR * 0.54, 0, 0, bhR * 1.02);
-    loGrad.addColorStop(0.0, 'transparent');
-    loGrad.addColorStop(0.54, aCore(0.86));
-    loGrad.addColorStop(0.68, aPri(0.76));
-    loGrad.addColorStop(0.84, aSec(0.38));
-    loGrad.addColorStop(0.95, aTert(0.12));
-    loGrad.addColorStop(1.0, 'transparent');
-    ctx.fillStyle = loGrad;
-    ctx.beginPath();
-    ctx.arc(0, 0, bhR * 1.02, 0, Math.PI);
-    ctx.closePath();
-    ctx.fill();
-    ctx.restore();
-
-    // 4c. Smooth Lensed Plasma Striations across Upper & Lower Domes
-    const domeBands = [
-        { rx: bhR * 1.24, ry: bhR * 1.13, w: bhR * 0.08, c: aCore(0.70), top: true },
-        { rx: bhR * 1.44, ry: bhR * 1.26, w: bhR * 0.10, c: aPri(0.55),  top: true },
-        { rx: bhR * 1.66, ry: bhR * 1.38, w: bhR * 0.09, c: aSec(0.35),  top: true },
-        { rx: bhR * 1.22, ry: bhR * 1.09, w: bhR * 0.07, c: aCore(0.60), top: false },
-        { rx: bhR * 1.42, ry: bhR * 1.21, w: bhR * 0.09, c: aPri(0.45),  top: false }
-    ];
-    for (let i = 0; i < domeBands.length; i++) {
-        const db = domeBands[i];
-        ctx.strokeStyle = db.c;
-        ctx.lineWidth = db.w;
-        ctx.beginPath();
-        if (db.top) ctx.ellipse(0, 0, db.rx, db.ry, 0, Math.PI * 1.04, Math.PI * 1.96);
-        else ctx.ellipse(0, 0, db.rx, db.ry, 0, Math.PI * 0.05, Math.PI * 0.95);
-        ctx.stroke();
-    }
-
-    // 5. Massive Sweeping Equatorial Accretion Disk (Back Half & Wide Lateral Wings)
-    const diskRx = bhR * 3.88;
-    const diskSquash = 0.145;
-
-    // 5a. Volumetric Base Accretion Sheet (Full Width Wings)
-    ctx.save();
-    ctx.scale(1, diskSquash);
-    const wingGrad = ctx.createRadialGradient(-bhR * 0.22, 0, bhR * 0.95, 0, 0, diskRx * 1.04);
-    wingGrad.addColorStop(0.0, '#ffffff');
-    wingGrad.addColorStop(0.12, aCore(0.96));
-    wingGrad.addColorStop(0.32, aPri(0.88));
-    wingGrad.addColorStop(0.62, aSec(0.58));
-    wingGrad.addColorStop(0.84, aTert(0.24));
-    wingGrad.addColorStop(1.0, 'transparent');
-    ctx.fillStyle = wingGrad;
-    ctx.beginPath();
-    ctx.arc(0, 0, diskRx * 1.04, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.restore();
-
-    // 5b. Overlapping Relativistic Plasma Bands (Back Half + Outer Wing Tips)
-    const bandSteps = isMob ? 12 : 16;
-    for (let i = bandSteps - 1; i >= 0; i--) {
-        const t = i / (bandSteps - 1); // 0 = inner ISCO, 1 = outer wing edge
-        const rMul = 1.06 + t * 2.76;
-        const rx = bhR * rMul;
-        const ry = rx * (0.125 + t * 0.032);
-        const alpha = Math.pow(1 - t * 0.82, 1.35) * 0.62;
-        const col = t < 0.20 ? aCore(alpha * 1.25) : (t < 0.55 ? aPri(alpha) : (t < 0.82 ? aSec(alpha * 0.85) : aTert(alpha * 0.65)));
-
-        ctx.strokeStyle = col;
-        ctx.lineWidth = bhR * (0.13 + (1 - t) * 0.08);
-        ctx.beginPath();
-        ctx.ellipse(0, -bhR * 0.03 * (1 - t), rx, ry, 0, Math.PI - 0.18, Math.PI * 2 + 0.18);
-        ctx.stroke();
-    }
-
-    // 6. Pitch-Black Event Horizon Void & Razor-Sharp Photon Sphere
-    // 6a. Outer Photon Sphere Glow
-    ctx.save();
-    const phGlow = ctx.createRadialGradient(-bhR * 0.08, 0, bhR * 0.88, 0, 0, bhR * 1.16);
-    phGlow.addColorStop(0.0, '#000000');
-    phGlow.addColorStop(0.76, '#020106');
-    phGlow.addColorStop(0.86, '#ffffff');
-    phGlow.addColorStop(0.92, aCore(0.92));
-    phGlow.addColorStop(0.97, aPri(0.55));
-    phGlow.addColorStop(1.0, 'transparent');
-    ctx.fillStyle = phGlow;
-    ctx.beginPath();
-    ctx.arc(0, 0, bhR * 1.16, 0, Math.PI * 2);
-    ctx.fill();
-
-    // 6b. Pure Black Event Horizon Shadow Core
-    ctx.fillStyle = '#010103';
-    ctx.beginPath();
-    ctx.arc(0, 0, bhR * 0.992, 0, Math.PI * 2);
-    ctx.fill();
-
-    // 6c. Incandescent Doppler-Beamed Photon Ring (r = 1.002 * bhR)
-    const phRingGrad = ctx.createLinearGradient(-bhR, 0, bhR, 0);
-    phRingGrad.addColorStop(0.0, '#ffffff');
-    phRingGrad.addColorStop(0.35, cCore);
-    phRingGrad.addColorStop(0.75, cPri);
-    phRingGrad.addColorStop(1.0, cSec);
-    ctx.strokeStyle = phRingGrad;
-    ctx.lineWidth = Math.max(1.8, bhR * 0.026);
-    ctx.beginPath();
-    ctx.arc(0, 0, bhR * 1.002, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.restore();
-
-    // 7. Foreground Accretion Disk Bridge (Passing Continuously IN FRONT of the Event Horizon!)
-    // 7a. Subtle Dark Relativistic Inner Gap right above the front bridge for 3D depth
-    ctx.strokeStyle = 'rgba(1, 1, 4, 0.86)';
-    ctx.lineWidth = bhR * 0.075;
-    ctx.beginPath();
-    ctx.ellipse(0, bhR * 0.055, bhR * 1.05, bhR * 0.145, 0, 0.04, Math.PI - 0.04);
-    ctx.stroke();
-
-    // 7b. Seamless Volumetric Front Accretion Bridge & Wings
-    for (let i = bandSteps - 1; i >= 0; i--) {
-        const t = i / (bandSteps - 1);
-        const rMul = 1.08 + t * 2.74;
-        const rx = bhR * rMul;
-        const ry = rx * (0.128 + t * 0.032);
-        const yOff = bhR * 0.075 * Math.pow(1 - t, 1.5);
-        const alpha = Math.pow(1 - t * 0.78, 1.25) * 0.72;
-        const col = t < 0.22 ? aCore(Math.min(1, alpha * 1.32)) : (t < 0.56 ? aPri(alpha) : (t < 0.84 ? aSec(alpha * 0.88) : aTert(alpha * 0.68)));
-
-        ctx.strokeStyle = col;
-        ctx.lineWidth = bhR * (0.12 + (1 - t) * 0.075);
-        ctx.beginPath();
-        ctx.ellipse(0, yOff, rx, ry, 0, -0.05, Math.PI + 0.05);
-        ctx.stroke();
-    }
-
-    // 7c. White-Hot Inner ISCO Bridge Core & Doppler Left-Wing Hotspot
-    const bridgeCoreGrad = ctx.createLinearGradient(-bhR * 2.4, 0, bhR * 2.4, 0);
-    bridgeCoreGrad.addColorStop(0.0, aPri(0.45));
-    bridgeCoreGrad.addColorStop(0.22, '#ffffff');
-    bridgeCoreGrad.addColorStop(0.48, cCore);
-    bridgeCoreGrad.addColorStop(0.76, cPri);
-    bridgeCoreGrad.addColorStop(1.0, aSec(0.38));
-
-    ctx.strokeStyle = bridgeCoreGrad;
-    ctx.lineWidth = bhR * 0.095;
-    ctx.beginPath();
-    ctx.ellipse(0, bhR * 0.068, bhR * 1.18, bhR * 0.155, 0, -0.04, Math.PI + 0.04);
-    ctx.stroke();
-
-    ctx.strokeStyle = '#ffffff';
-    ctx.lineWidth = bhR * 0.038;
-    ctx.beginPath();
-    ctx.ellipse(0, bhR * 0.072, bhR * 1.12, bhR * 0.145, 0, 0.02, Math.PI - 0.02);
-    ctx.stroke();
-
-    // 7d. Smooth Keplerian Orbiting Plasma Filaments Gliding Along the Disk
-    if (gfx.transitions) {
-        ctx.save();
-        ctx.lineCap = 'round';
-        const streamCnt = isMob ? 6 : 10;
-        for (let s = 0; s < streamCnt; s++) {
-            const t = (s + 0.5) / streamCnt;
-            const rMul = 1.18 + t * 2.35;
-            const rx = bhR * rMul;
-            const ry = rx * (0.13 + t * 0.03);
-            const yOff = bhR * 0.07 * Math.pow(1 - t, 1.5);
-            const keplerSpd = (0.0018 / Math.pow(rMul, 1.35)) * (s % 2 === 0 ? 1 : 0.85);
-            const a0 = (now * keplerSpd + s * 1.95) % (Math.PI * 2);
-            const span = 0.42 + (1 - t) * 0.35;
-
-            // Only render filament on the front bridge or outer wings (never cutting across the upper black void)
-            const midA = a0 + span * 0.5;
-            if (Math.sin(midA) < 0.02 && Math.abs(Math.cos(midA)) < 0.62) continue;
-
-            ctx.strokeStyle = s % 3 === 0 ? '#ffffff' : (s % 2 === 0 ? cCore : cPri);
-            ctx.globalAlpha = (1 - t * 0.55) * 0.48;
-            ctx.lineWidth = Math.max(1.2, bhR * (0.028 - t * 0.014));
-            ctx.beginPath();
-            ctx.ellipse(0, yOff, rx, ry, 0, a0, a0 + span);
-            ctx.stroke();
-        }
-        ctx.restore();
-    }
-
-    ctx.restore();
+    // 6. Render front half of captured stars & asteroids (passing in front of Gargantua before absorption)
+    renderCapturedParticles(true);
 }
 
 function invalidateBiomeCache() {
@@ -489,11 +674,11 @@ function renderUniqueDimensionHorizon(W, H, horizonY, theme, now, dynamicWorldCo
     ctx.clip();
 
     // ---------------------------------------------------------------------
-    // 14. COSMIC SINGULARITY / EPOCH 250 — MASSIVE COLOR-SYNCED GARGANTUA
+    // 14. COSMIC SINGULARITY / EPOCH 250 — PER-PIXEL RAY-TRACED GARGANTUA
     // ---------------------------------------------------------------------
     if (hType === 'cosmic250') {
         const pal = cosmicPalette || getLiveCosmicPalette(now);
-        renderGargantuaSingularity(W, H, horizonY, now, pal);
+        renderCosmicSingularityScene(W, H, horizonY, now, pal);
         ctx.restore();
         return;
     }
@@ -1369,4 +1554,3 @@ RS.biomes = {
     renderBiomeWeather
 };
 })();
-
