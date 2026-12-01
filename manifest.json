@@ -3,7 +3,7 @@
   "name": "RoadSense: Overdrive",
   "short_name": "RoadSense",
   "description": "Neural Highway Racer",
-  "start_url": "./index.html",
+  "start_url": "./",
   "scope": "./",
   "display": "standalone",
   "display_override": ["standalone", "minimal-ui"],
