@@ -335,7 +335,7 @@ function drawRoadsterVehicle(tCtx, carCenterX, rearY, halfW, carH, hoodLeadX, cu
     tCtx.fill(); tCtx.stroke();
     tCtx.restore();
 
-    // Sleek Chassis Aero Lines (Removed the extra floating top circle for void_chroma in-game & garage!)
+    // Sleek Chassis Aero Lines (No extra floating top circle on void_chroma in-game or garage!)
     if (skin === 'void_chroma') {
         tCtx.strokeStyle = secGlowCol; tCtx.lineWidth = 1.4;
         tCtx.beginPath();
@@ -540,7 +540,7 @@ function renderSceneFrame(now) {
 
     ctx.fillStyle = grads.sky; ctx.fillRect(0, 0, W, H);
 
-    // Non-cosmic biomes render their scrolling background stars; Cosmic Singularity renders its own proportional deep-space field
+    // Non-cosmic biomes render their scrolling background stars; Cosmic Singularity renders its own nebula, stars & absorbed asteroids
     if (!isCosmic250) {
         const starCount = Math.min(gs.stars.length, Math.floor((isMob ? 42 : 68) * gfx.particles));
         const isPinpointSpaceBiome = theme.horizonType === 'saturn' || theme.horizonType === 'astral';
