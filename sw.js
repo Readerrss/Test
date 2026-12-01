@@ -1,25 +1,25 @@
-const CACHE_NAME = 'roadsense-static-v4';
+const CACHE_NAME = 'roadsense-static-v5';
 const APP_SHELL = [
     './',
     './index.html',
     './manifest.json',
-    './style.css?v=10',
-    './script.js?v=10',
+    './style.css?v=11',
+    './rs-core.js?v=11',
+    './rs-audio.js?v=11',
+    './rs-cloud.js?v=11',
+    './rs-biomes.js?v=11',
+    './rs-render.js?v=11',
+    './script.js?v=11',
     './icon-192.png',
     './icon-512.png'
 ];
 
 self.addEventListener('install', e => {
-    // Opt out of Chrome 143+ ServiceWorkerAutoPreload cold-start black-screen regression
     if (typeof e.addRoutes === 'function' && typeof URLPattern === 'function') {
         try {
-            e.addRoutes({
-                condition: { urlPattern: new URLPattern({}) },
-                source: 'fetch-event'
-            });
+            e.addRoutes({ condition: { urlPattern: new URLPattern({}) }, source: 'fetch-event' });
         } catch (err) {}
     }
-
     e.waitUntil(
         caches.open(CACHE_NAME)
             .then(cache => Promise.allSettled(APP_SHELL.map(u => cache.add(u))))
@@ -39,6 +39,15 @@ self.addEventListener('activate', e => {
     );
 });
 
+function cleanRedirectResponse(res) {
+    if (!res || !res.redirected) return Promise.resolve(res);
+    return res.blob().then(body => new Response(body, {
+        status: res.status || 200,
+        statusText: res.statusText || 'OK',
+        headers: res.headers
+    }));
+}
+
 self.addEventListener('fetch', e => {
     const req = e.request;
     if (req.method !== 'GET' || req.headers.has('range')) return;
@@ -47,20 +56,16 @@ self.addEventListener('fetch', e => {
     if (url.protocol !== 'http:' && url.protocol !== 'https:') return;
     if (url.pathname.endsWith('/sw.js')) return;
 
-    // 100% BYPASS Firebase RTDB & live EventSource streams
     if (
         url.hostname.includes('firebasedatabase.app') ||
         url.hostname.includes('firebaseio.com') ||
         (req.headers.get('accept') || '').includes('text/event-stream')
-    ) {
-        return;
-    }
+    ) return;
 
     const isSameOrigin = url.origin === self.location.origin;
     const isGoogleFont = url.hostname === 'fonts.googleapis.com' || url.hostname === 'fonts.gstatic.com';
     if (!isSameOrigin && !isGoogleFont) return;
 
-    // 1. Fonts & Icons: Cache-First (immutable assets)
     if (url.hostname === 'fonts.gstatic.com' || url.pathname.endsWith('.png')) {
         e.respondWith(
             caches.match(req).then(hit => hit || fetch(req).then(res => {
@@ -74,19 +79,16 @@ self.addEventListener('fetch', e => {
         return;
     }
 
-    // 2. HTML Navigation: Network-First, preserving redirects safely for Android WebAPK
     if (req.mode === 'navigate') {
         e.respondWith(
-            fetch(req, { cache: 'no-cache' })
+            fetch(req.url, { credentials: 'same-origin', cache: 'no-cache' })
+                .then(cleanRedirectResponse)
                 .then(res => {
-                    if (res && res.redirected && res.url) {
-                        return Response.redirect(res.url, 302);
-                    }
                     if (res && res.status === 200) {
-                        const copy = res.clone();
+                        const c1 = res.clone(), c2 = res.clone();
                         caches.open(CACHE_NAME).then(c => {
-                            c.put(req, copy).catch(() => {});
-                            c.put('./index.html', res.clone()).catch(() => {});
+                            c.put(req, c1).catch(() => {});
+                            c.put('./index.html', c2).catch(() => {});
                         }).catch(() => {});
                     }
                     return res;
@@ -94,7 +96,7 @@ self.addEventListener('fetch', e => {
                 .catch(() =>
                     caches.match(req)
                         .then(hit => hit || caches.match('./index.html') || caches.match('./'))
-                        .then(hit => hit || new Response('Offline — please reconnect and reopen RoadSense.', {
+                        .then(hit => hit ? cleanRedirectResponse(hit) : new Response('Offline — please reconnect and reopen RoadSense.', {
                             status: 503,
                             headers: { 'Content-Type': 'text/plain;charset=UTF-8' }
                         }))
@@ -103,7 +105,6 @@ self.addEventListener('fetch', e => {
         return;
     }
 
-    // 3. JS / CSS / Manifest: Network-First with Cache Fallback
     e.respondWith(
         caches.open(CACHE_NAME).then(cache =>
             fetch(req).then(res => {
