@@ -1,4 +1,4 @@
-const CACHE_NAME = 'roadsense-static-v1';
+const CACHE_NAME = 'roadsense-static-v2';
 
 self.addEventListener('install', () => self.skipWaiting());
 
@@ -31,28 +31,46 @@ self.addEventListener('fetch', e => {
     const isGoogleFont = url.hostname === 'fonts.googleapis.com' || url.hostname === 'fonts.gstatic.com';
     if (!isSameOrigin && !isGoogleFont) return;
 
-    // Fonts: Cache-First (instant ~2ms load)
+    // Fonts: Cache-First with safe fallback
     if (url.hostname === 'fonts.gstatic.com') {
         e.respondWith(
             caches.match(req).then(hit => hit || fetch(req).then(res => {
                 if (res && res.status === 200) {
                     const copy = res.clone();
-                    caches.open(CACHE_NAME).then(c => c.put(req, copy));
+                    caches.open(CACHE_NAME).then(c => c.put(req, copy)).catch(() => {});
                 }
                 return res;
-            }))
+            }).catch(() => new Response('', { status: 504 })))
         );
         return;
     }
 
-    // HTML / CSS / JS: Instant from cache + silently updates in background
+    // HTML Navigation: Network-First so installed PWAs never load mismatched HTML/JS versions
+    if (req.mode === 'navigate') {
+        e.respondWith(
+            fetch(req).then(res => {
+                if (res && res.status === 200) {
+                    const copy = res.clone();
+                    caches.open(CACHE_NAME).then(c => c.put(req, copy)).catch(() => {});
+                }
+                return res;
+            }).catch(() =>
+                caches.match(req)
+                    .then(hit => hit || caches.match('./index.html') || caches.match('./'))
+                    .then(hit => hit || new Response('Offline', { status: 503, headers: { 'Content-Type': 'text/plain' } }))
+            )
+        );
+        return;
+    }
+
+    // CSS / JS / Icons: Instant from cache + silent background refresh (never resolves to undefined)
     e.respondWith(
         caches.open(CACHE_NAME).then(cache =>
             cache.match(req).then(cached => {
                 const netFetch = fetch(req).then(res => {
-                    if (res && res.status === 200) cache.put(req, res.clone());
+                    if (res && res.status === 200) cache.put(req, res.clone()).catch(() => {});
                     return res;
-                }).catch(() => cached);
+                }).catch(() => cached || new Response('', { status: 503 }));
                 return cached || netFetch;
             })
         )
