@@ -1,4 +1,3 @@
-
 (() => {
 'use strict';
 
@@ -238,6 +237,7 @@ function drawRoadsterVehicle(tCtx, carCenterX, rearY, halfW, carH, hoodLeadX, cu
         tCtx.restore();
     }
 
+    // Bottom Ground Under-Ring ("down circle ok")
     tCtx.save();
     tCtx.globalAlpha = isBoosting ? 0.94 : 0.72;
     tCtx.beginPath(); tCtx.ellipse(0, 3, ringR, ringRY, 0, 0, Math.PI * 2);
@@ -335,9 +335,13 @@ function drawRoadsterVehicle(tCtx, carCenterX, rearY, halfW, carH, hoodLeadX, cu
     tCtx.fill(); tCtx.stroke();
     tCtx.restore();
 
+    // Sleek Chassis Aero Lines (Removed the extra floating top circle for void_chroma in-game & garage!)
     if (skin === 'void_chroma') {
-        tCtx.save(); tCtx.strokeStyle = `hsla(${(voidHue + 180) % 360},100%,70%,0.62)`; tCtx.lineWidth = 1.45;
-        tCtx.beginPath(); tCtx.ellipse(0, shoulderY + 4, L_HW * 1.06, L_CH * 0.40, Math.sin(now * 0.0025) * 0.08, 0, Math.PI * 2); tCtx.stroke(); tCtx.restore();
+        tCtx.strokeStyle = secGlowCol; tCtx.lineWidth = 1.4;
+        tCtx.beginPath();
+        tCtx.moveTo(-shoulderHalfW * 0.88, shoulderY + 1); tCtx.lineTo(lHoodX * 0.5 - roofHalfW * 0.72, roofTopY + 10);
+        tCtx.moveTo(shoulderHalfW * 0.88, shoulderY + 1); tCtx.lineTo(lHoodX * 0.5 + roofHalfW * 0.72, roofTopY + 10);
+        tCtx.stroke();
     } else if (skin === 'aether_helix') {
         tCtx.strokeStyle = secGlowCol; tCtx.lineWidth = 1.35;
         tCtx.beginPath(); tCtx.moveTo(-shoulderHalfW * 0.88, shoulderY + 1); tCtx.lineTo(lHoodX * 0.5 - roofHalfW * 0.72, roofTopY + 10); tCtx.moveTo(shoulderHalfW * 0.88, shoulderY + 1); tCtx.lineTo(lHoodX * 0.5 + roofHalfW * 0.72, roofTopY + 10); tCtx.stroke();
@@ -524,28 +528,35 @@ function renderSceneFrame(now) {
     const chroma = getSkinChromaPalette(cust.nitroSkin, cust, sceneNow);
     const activeDist = gs.running ? gs.distanceM : ui.menuCruiseDist;
 
+    // Live Car-Synced Cosmic Palette (Road, Black Hole, Lights & Car shift colors together!)
+    const cosmicPal = isCosmic250 && RS.biomes.getLiveCosmicPalette ? RS.biomes.getLiveCosmicPalette(sceneNow) : null;
+    const cosmicHue = cosmicPal ? cosmicPal.h1 : ((sceneNow * 0.14) % 360);
+    const dynamicWorldColor = isCosmic250 ? (cosmicPal ? cosmicPal.primary : chroma.primaryGlow) : theme.curb;
+
     const grads = RS.biomes.ensureCachedBiomeGradients(W, H, horizonY, theme);
     ctx.save();
     ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
     if (gs.screenShake > 0 && gfx.shake && !gs.paused) ctx.translate((Math.random() - 0.5) * gs.screenShake, (Math.random() - 0.5) * gs.screenShake);
 
     ctx.fillStyle = grads.sky; ctx.fillRect(0, 0, W, H);
-    const cosmicHue = (sceneNow * 0.08) % 360, dynamicWorldColor = isCosmic250 ? `hsl(${cosmicHue},95%,62%)` : theme.curb;
 
-    const starCount = Math.min(gs.stars.length, Math.floor((isMob ? 42 : 68) * gfx.particles));
-    const isPinpointSpaceBiome = isCosmic250 || theme.horizonType === 'saturn' || theme.horizonType === 'astral';
-    const streakLen = isPinpointSpaceBiome ? 1.15 : ((gfx.speedLines || (gs.running && gs.boosting)) ? 4.8 : 1.5);
-    for (let i = 0; i < starCount; i++) {
-        const st = gs.stars[i], sx = ((st.x * W - activeDist * st.sp) % W + W) % W;
-        ctx.fillStyle = isCosmic250 ? (i % 3 === 0 ? '#fef3c7' : '#e2e8f0') : (i % 3 === 0 ? theme.curb : '#e2e8f0');
-        if (isPinpointSpaceBiome) {
-            ctx.beginPath(); ctx.arc(sx, st.y * H, st.s * 0.65, 0, Math.PI * 2); ctx.fill();
-        } else {
-            ctx.fillRect(sx, st.y * H, st.s * streakLen, st.s * 0.95);
+    // Non-cosmic biomes render their scrolling background stars; Cosmic Singularity renders its own proportional deep-space field
+    if (!isCosmic250) {
+        const starCount = Math.min(gs.stars.length, Math.floor((isMob ? 42 : 68) * gfx.particles));
+        const isPinpointSpaceBiome = theme.horizonType === 'saturn' || theme.horizonType === 'astral';
+        const streakLen = isPinpointSpaceBiome ? 1.15 : ((gfx.speedLines || (gs.running && gs.boosting)) ? 4.8 : 1.5);
+        for (let i = 0; i < starCount; i++) {
+            const st = gs.stars[i], sx = ((st.x * W - activeDist * st.sp) % W + W) % W;
+            ctx.fillStyle = i % 3 === 0 ? theme.curb : '#e2e8f0';
+            if (isPinpointSpaceBiome) {
+                ctx.beginPath(); ctx.arc(sx, st.y * H, st.s * 0.65, 0, Math.PI * 2); ctx.fill();
+            } else {
+                ctx.fillRect(sx, st.y * H, st.s * streakLen, st.s * 0.95);
+            }
         }
     }
 
-    RS.biomes.renderUniqueDimensionHorizon(W, H, horizonY, theme, sceneNow, dynamicWorldColor, cosmicHue);
+    RS.biomes.renderUniqueDimensionHorizon(W, H, horizonY, theme, sceneNow, dynamicWorldColor, cosmicHue, cosmicPal);
     ctx.fillStyle = theme.roadDark; ctx.fillRect(0, horizonY, W, H - horizonY);
 
     const roadCurve = Math.sin(activeDist * 0.012) * 0.65;
@@ -574,9 +585,9 @@ function renderSceneFrame(now) {
     }
     ctx.stroke();
 
-    ctx.strokeStyle = colorWithAlpha(dynamicWorldColor, 0.53); ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(0, horizonY); ctx.lineTo(W, horizonY); ctx.stroke();
+    ctx.strokeStyle = colorWithAlpha(dynamicWorldColor, 0.58); ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(0, horizonY); ctx.lineTo(W, horizonY); ctx.stroke();
 
-    ctx.strokeStyle = colorWithAlpha(dynamicWorldColor, 0.34); ctx.lineWidth = 1.2; ctx.beginPath();
+    ctx.strokeStyle = colorWithAlpha(dynamicWorldColor, 0.38); ctx.lineWidth = 1.2; ctx.beginPath();
     const divSteps = isMob ? 14 : 18, divStepM = 48.0 / divSteps;
     for (let l = 0; l < 4; l++) {
         const dl = -1.5 + l;
@@ -584,13 +595,15 @@ function renderSceneFrame(now) {
     }
     ctx.stroke();
 
+    const activeRailCol = isCosmic250 && cosmicPal ? cosmicPal.secondary : chroma.railColor;
+    const activeRailFill = isCosmic250 && cosmicPal ? colorWithAlpha(cosmicPal.secondary, 0.14) : chroma.railFill;
     const cSteps = isMob ? 14 : 20, cStepM = 42.0 / cSteps;
-    ctx.fillStyle = chroma.railFill; ctx.beginPath();
+    ctx.fillStyle = activeRailFill; ctx.beginPath();
     for (let s = 0; s <= cSteps; s++) { const z = 0.58 + s * cStepM, xL = projectX(gs.egoLaneX - 0.46, z, W, H, roadCurve), y = projectY(z, 0, H); if (s === 0) ctx.moveTo(xL, y); else ctx.lineTo(xL, y); }
     for (let s = cSteps; s >= 0; s--) { const z = 0.58 + s * cStepM; ctx.lineTo(projectX(gs.egoLaneX + 0.46, z, W, H, roadCurve), projectY(z, 0, H)); }
     ctx.closePath(); ctx.fill();
 
-    ctx.strokeStyle = chroma.railColor; ctx.lineWidth = chroma.isAllInOne ? 2.4 : 2.1; ctx.beginPath();
+    ctx.strokeStyle = activeRailCol; ctx.lineWidth = chroma.isAllInOne ? 2.4 : 2.1; ctx.beginPath();
     for (let s = 0; s <= cSteps; s++) { const z = 0.58 + s * cStepM, xL = projectX(gs.egoLaneX - 0.46, z, W, H, roadCurve), y = projectY(z, 0, H); if (s === 0) ctx.moveTo(xL, y); else ctx.lineTo(xL, y); }
     for (let s = 0; s <= cSteps; s++) { const z = 0.58 + s * cStepM, xR = projectX(gs.egoLaneX + 0.46, z, W, H, roadCurve), y = projectY(z, 0, H); if (s === 0) ctx.moveTo(xR, y); else ctx.lineTo(xR, y); }
     ctx.stroke();
@@ -637,7 +650,7 @@ function renderSceneFrame(now) {
     ctx.restore();
 
     if (isCarBoosting && gfx.speedLines) {
-        ctx.save(); ctx.strokeStyle = chroma.primaryGlow; ctx.globalAlpha = 0.28; ctx.lineWidth = 1.6;
+        ctx.save(); ctx.strokeStyle = dynamicWorldColor; ctx.globalAlpha = 0.28; ctx.lineWidth = 1.6;
         const lineCnt = isMob ? 8 : 14;
         for (let i = 0; i < lineCnt; i++) {
             const ang = (i / lineCnt) * Math.PI * 2 + (sceneNow * 0.0015);
