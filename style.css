@@ -142,18 +142,13 @@ canvas#gameCanvas {
     box-shadow: inset 0 0 40px rgba(0, 245, 212, 0.10);
 }
 
-/* Panels & Buttons */
+/* Panels & Buttons — Zero full-screen backdrop-filter GPU stalls over live canvas */
 .hardware-panel {
     background-color: var(--surface-panel-solid);
     border: 1px solid var(--border-subtle);
     border-top-color: var(--border-hi);
     box-shadow: 0 10px 28px -6px rgba(0, 0, 0, 0.88);
 }
-body.is-pc .hardware-panel { backdrop-filter: blur(10px); }
-body.is-pc .hud-pill,
-body.is-pc .radar-panel,
-body.is-pc .meter-panel,
-body.is-pc .lead-bar { backdrop-filter: none !important; }
 
 .recessed-well {
     background-color: var(--surface-well);
@@ -300,7 +295,7 @@ body.is-pc .lead-bar { backdrop-filter: none !important; }
     height: 100%;
     border-radius: 0;
     border: none;
-    background-color: rgba(8, 12, 20, 0.52);
+    background-color: rgba(8, 12, 20, 0.54);
     display: flex;
     flex-direction: column;
     overflow: hidden;
@@ -311,7 +306,7 @@ body.is-pc .lead-bar { backdrop-filter: none !important; }
 }
 .menu-top-bar {
     padding: clamp(7px, 1.4vmin, 14px) clamp(11px, 2.2vmin, 26px);
-    background: rgba(9, 13, 22, 0.86);
+    background: rgba(9, 13, 22, 0.88);
     border-bottom: 1px solid rgba(56, 189, 248, 0.22);
 }
 .status-dot-live {
@@ -372,7 +367,7 @@ body.is-pc .lead-bar { backdrop-filter: none !important; }
 .menu-action-dock {
     flex-shrink: 0;
     padding: clamp(7px, 1.3vmin, 14px) clamp(10px, 2.2vmin, 26px);
-    background: rgba(9, 13, 22, 0.90);
+    background: rgba(9, 13, 22, 0.92);
     border-top: 1px solid rgba(56, 189, 248, 0.22);
     display: flex;
     flex-wrap: wrap;
