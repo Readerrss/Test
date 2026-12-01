@@ -1,24 +1,43 @@
-const CACHE_NAME = 'roadsense-static-v3';
+const CACHE_NAME = 'roadsense-static-v4';
+const APP_SHELL = [
+    './',
+    './index.html',
+    './manifest.json',
+    './style.css?v=10',
+    './script.js?v=10',
+    './icon-192.png',
+    './icon-512.png'
+];
 
-self.addEventListener('install', () => self.skipWaiting());
+self.addEventListener('install', e => {
+    // Opt out of Chrome 143+ ServiceWorkerAutoPreload cold-start black-screen regression
+    if (typeof e.addRoutes === 'function' && typeof URLPattern === 'function') {
+        try {
+            e.addRoutes({
+                condition: { urlPattern: new URLPattern({}) },
+                source: 'fetch-event'
+            });
+        } catch (err) {}
+    }
 
-self.addEventListener('activate', e => {
     e.waitUntil(
-        caches.keys()
-            .then(keys => Promise.all(keys.filter(k => k !== CACHE_NAME).map(k => caches.delete(k))))
-            .then(() => self.clients.claim())
+        caches.open(CACHE_NAME)
+            .then(cache => Promise.allSettled(APP_SHELL.map(u => cache.add(u))))
+            .catch(() => {})
+            .then(() => self.skipWaiting())
     );
 });
 
-// Ensures redirected responses never crash Android WebAPK navigation
-function cleanRedirectResponse(res) {
-    if (!res || !res.redirected) return Promise.resolve(res);
-    return res.blob().then(body => new Response(body, {
-        status: res.status || 200,
-        statusText: res.statusText,
-        headers: res.headers
-    }));
-}
+self.addEventListener('activate', e => {
+    e.waitUntil(
+        Promise.all([
+            caches.keys().then(keys => Promise.all(keys.filter(k => k !== CACHE_NAME).map(k => caches.delete(k)))),
+            (self.registration && self.registration.navigationPreload && self.registration.navigationPreload.disable)
+                ? self.registration.navigationPreload.disable().catch(() => {})
+                : Promise.resolve()
+        ]).then(() => self.clients.claim())
+    );
+});
 
 self.addEventListener('fetch', e => {
     const req = e.request;
@@ -55,22 +74,27 @@ self.addEventListener('fetch', e => {
         return;
     }
 
-    // 2. HTML Navigation: Safe redirect-following Network-First with offline fallback
+    // 2. HTML Navigation: Network-First, preserving redirects safely for Android WebAPK
     if (req.mode === 'navigate') {
         e.respondWith(
-            fetch(req.url, { credentials: 'same-origin' })
-                .then(cleanRedirectResponse)
+            fetch(req, { cache: 'no-cache' })
                 .then(res => {
+                    if (res && res.redirected && res.url) {
+                        return Response.redirect(res.url, 302);
+                    }
                     if (res && res.status === 200) {
                         const copy = res.clone();
-                        caches.open(CACHE_NAME).then(c => c.put(req, copy)).catch(() => {});
+                        caches.open(CACHE_NAME).then(c => {
+                            c.put(req, copy).catch(() => {});
+                            c.put('./index.html', res.clone()).catch(() => {});
+                        }).catch(() => {});
                     }
                     return res;
                 })
                 .catch(() =>
                     caches.match(req)
                         .then(hit => hit || caches.match('./index.html') || caches.match('./'))
-                        .then(hit => hit ? cleanRedirectResponse(hit) : new Response('Offline', {
+                        .then(hit => hit || new Response('Offline — please reconnect and reopen RoadSense.', {
                             status: 503,
                             headers: { 'Content-Type': 'text/plain;charset=UTF-8' }
                         }))
@@ -79,15 +103,15 @@ self.addEventListener('fetch', e => {
         return;
     }
 
-    // 3. JS / CSS / Manifest: Network-First with Cache Fallback (always loads latest code updates)
+    // 3. JS / CSS / Manifest: Network-First with Cache Fallback
     e.respondWith(
         caches.open(CACHE_NAME).then(cache =>
             fetch(req).then(res => {
                 if (res && res.status === 200) cache.put(req, res.clone()).catch(() => {});
                 return res;
             }).catch(() =>
-                cache.match(req, { ignoreSearch: true })
-                    .then(cached => cached || cache.match(req))
+                cache.match(req)
+                    .then(cached => cached || cache.match(req, { ignoreSearch: true }))
                     .then(cached => cached || new Response('', { status: 503 }))
             )
         )
