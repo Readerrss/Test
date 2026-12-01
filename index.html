@@ -16,11 +16,11 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cinzel+Decorative:wght@700&family=DM+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=9">
-<script src="script.js?v=9" defer></script>
+<link rel="stylesheet" href="style.css?v=10">
+<script src="script.js?v=10" defer></script>
 <script>
 if ('serviceWorker' in navigator && location.protocol !== 'file:') {
-    window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(() => {}));
+    window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).catch(() => {}));
 }
 </script>
 </head>
@@ -49,6 +49,16 @@ if ('serviceWorker' in navigator && location.protocol !== 'file:') {
             <h1 class="title-cinzel boot-title">ROADSENSE: OVERDRIVE</h1>
             <p class="mono boot-hint">NEURAL HIGHWAY RACER</p>
             <button type="button" id="bootEnterBtn" class="btn btn-launch boot-enter-btn">▶ ENTER</button>
+        </div>
+    </div>
+
+    <!-- Clean Non-Destructive Session Closed Overlay -->
+    <div id="sessionClosedModal" class="modal-backdrop boot-backdrop" style="display:none;z-index:130;">
+        <div class="hardware-panel modal-card boot-card">
+            <div class="row-center"><span class="badge mono">⏻ SESSION CLOSED</span></div>
+            <h1 class="title-cinzel boot-title">ROADSENSE: OVERDRIVE</h1>
+            <p class="mono" style="font-size:10.5px;color:var(--text-muted);">Audio, graphics &amp; sync stopped cleanly.</p>
+            <button type="button" id="sessionReopenBtn" class="btn btn-launch boot-enter-btn" onclick="location.reload()">↻ REOPEN GAME</button>
         </div>
     </div>
 
@@ -621,7 +631,6 @@ if ('serviceWorker' in navigator && location.protocol !== 'file:') {
                     <div class="row-between" style="flex-wrap:wrap;">
                         <span class="mono" style="font-size:10px;color:#34d399;font-weight:700;">🖥️ GRAPHICS &amp; OPTICS</span>
                         <div class="row-wrap">
-                            <!-- <button type="button" class="btn btn-xs" onclick="clearLocalDeviceCache()">🧹 Clear Cache</button> -->
                             <button type="button" class="btn btn-xs btn-sky" onclick="resetGraphicsSettingsOnly()">↺ Reset</button>
                         </div>
                     </div>
