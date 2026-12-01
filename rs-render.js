@@ -1,3 +1,4 @@
+
 (() => {
 'use strict';
 
@@ -7,7 +8,6 @@ const { colorWithAlpha, getSkinChromaPalette, getEpochProgressRatio, projectX, p
 
 let radarAngle = Math.PI, lastRenderNow = performance.now();
 
-// Multi-pass neon stroke (0 Skia GPU shadowBlur FBO allocations -> sharper neon & zero 4090 driver churn)
 function strokeNeon(tCtx, color, coreWidth, bloomOn) {
     if (bloomOn) {
         tCtx.save();
@@ -238,7 +238,6 @@ function drawRoadsterVehicle(tCtx, carCenterX, rearY, halfW, carH, hoodLeadX, cu
         tCtx.restore();
     }
 
-    // Overdrive Chassis Halo Rings
     tCtx.save();
     tCtx.globalAlpha = isBoosting ? 0.94 : 0.72;
     tCtx.beginPath(); tCtx.ellipse(0, 3, ringR, ringRY, 0, 0, Math.PI * 2);
@@ -276,7 +275,7 @@ function drawRoadsterVehicle(tCtx, carCenterX, rearY, halfW, carH, hoodLeadX, cu
     const diffuserBotY = 0, fasciaTopY = -Math.round(L_CH * 0.34), shoulderY = -Math.round(L_CH * 0.56), roofTopY = -L_CH;
     const shoulderHalfW = Math.round(L_HW * 0.96), roofHalfW = Math.round(L_HW * 0.56), hoodHalfW = Math.round(L_HW * 0.44);
 
-    // TWIN 3D VOLUMETRIC FENDER HEADLIGHT BEAMS (1:1 identical shader in Garage & In-Game, locked to front fenders & below horizon!)
+    // TWIN 3D VOLUMETRIC FENDER HEADLIGHT BEAMS (1:1 identical shader in Garage & In-Game!)
     const hlX = lHoodX - hoodHalfW + 4.5;
     const hrX = lHoodX + hoodHalfW - 4.5;
     const hlY = roofTopY + 3.2;
@@ -309,12 +308,10 @@ function drawRoadsterVehicle(tCtx, carCenterX, rearY, halfW, carH, hoodLeadX, cu
     tCtx.fill();
     tCtx.restore();
 
-    // Wide rear slick tires
     const tireW = Math.max(9, Math.round(L_HW * 0.26)), tireH = Math.max(13, Math.round(L_CH * 0.36));
     tCtx.fillStyle = '#04060a'; tCtx.strokeStyle = chroma.isAllInOne ? borderGlowCol : colorWithAlpha(borderGlowCol, 0.53); tCtx.lineWidth = 1.3;
     tCtx.beginPath(); tCtx.roundRect(-L_HW - 2, diffuserBotY - tireH + 3, tireW, tireH, 3); tCtx.roundRect(L_HW - tireW + 2, diffuserBotY - tireH + 3, tireW, tireH, 3); tCtx.fill(); tCtx.stroke();
 
-    // Sculpted Widebody Chassis
     const bodyGrad = tCtx.createLinearGradient(-L_HW * 0.5, roofTopY, L_HW * 0.5, diffuserBotY);
     if (chroma.isAllInOne) { bodyGrad.addColorStop(0, '#0a0f1c'); bodyGrad.addColorStop(0.32, chroma.bodyTint); bodyGrad.addColorStop(0.66, chroma.bodyMidTint); bodyGrad.addColorStop(1, '#070a12'); }
     else { bodyGrad.addColorStop(0, primary); bodyGrad.addColorStop(0.45, chroma.bodyTint); bodyGrad.addColorStop(1, '#080c15'); }
@@ -330,7 +327,6 @@ function drawRoadsterVehicle(tCtx, carCenterX, rearY, halfW, carH, hoodLeadX, cu
     tCtx.fill();
     strokeNeon(tCtx, borderGlowCol, chroma.isAllInOne ? 2.3 : 2.15, allowBloom);
 
-    // Compact Front Fender LED Headlight Projector Lenses (aligned right at the base of the twin beams!)
     tCtx.save();
     tCtx.fillStyle = '#ffffff'; tCtx.strokeStyle = beamTint; tCtx.lineWidth = 1.1;
     tCtx.beginPath();
@@ -356,7 +352,6 @@ function drawRoadsterVehicle(tCtx, carCenterX, rearY, halfW, carH, hoodLeadX, cu
         tCtx.beginPath(); tCtx.moveTo(-shoulderHalfW * 0.78, shoulderY + 2); tCtx.lineTo(lHoodX * 0.35, roofTopY + L_CH * 0.26); tCtx.lineTo(shoulderHalfW * 0.78, shoulderY + 2); tCtx.stroke(); tCtx.restore();
     }
 
-    // Aero mirrors
     tCtx.fillStyle = primary; tCtx.strokeStyle = borderGlowCol; tCtx.lineWidth = 1.25;
     const mirrorY = shoulderY - Math.round(L_CH * 0.16), mCX = Math.round(lHoodX * 0.45);
     tCtx.beginPath();
@@ -364,7 +359,6 @@ function drawRoadsterVehicle(tCtx, carCenterX, rearY, halfW, carH, hoodLeadX, cu
     tCtx.moveTo(mCX + roofHalfW * 1.10, mirrorY); tCtx.lineTo(mCX + roofHalfW * 1.28, mirrorY - 2); tCtx.lineTo(mCX + roofHalfW * 1.18, mirrorY + 3); tCtx.closePath();
     tCtx.fill(); tCtx.stroke();
 
-    // Panoramic Cockpit Canopy
     const glassGrad = tCtx.createLinearGradient(0, roofTopY + 2, 0, shoulderY + 4);
     glassGrad.addColorStop(0, chroma.canopyTop); glassGrad.addColorStop(0.55, chroma.canopyMid); glassGrad.addColorStop(1, '#060911');
     tCtx.fillStyle = glassGrad; tCtx.strokeStyle = chroma.isAllInOne ? secGlowCol : colorWithAlpha(borderGlowCol, 0.67); tCtx.lineWidth = 1.35;
@@ -375,7 +369,6 @@ function drawRoadsterVehicle(tCtx, carCenterX, rearY, halfW, carH, hoodLeadX, cu
     tCtx.strokeStyle = 'rgba(255,255,255,0.36)'; tCtx.lineWidth = 1.1;
     tCtx.beginPath(); tCtx.moveTo(lHoodX * 0.55 - roofHalfW * 0.68, roofTopY + Math.round(L_CH * 0.18)); tCtx.quadraticCurveTo(lHoodX * 0.55, roofTopY + Math.round(L_CH * 0.15), lHoodX * 0.55 + roofHalfW * 0.68, roofTopY + Math.round(L_CH * 0.18)); tCtx.stroke();
 
-    // Shoulder Creases & Active Aero Rear Wing
     tCtx.strokeStyle = chroma.isAllInOne ? borderGlowCol : colorWithAlpha(borderGlowCol, 0.73); tCtx.lineWidth = 1.3;
     tCtx.beginPath(); tCtx.moveTo(-shoulderHalfW + 2, shoulderY); tCtx.quadraticCurveTo(-L_HW * 0.68, fasciaTopY - 4, -L_HW * 0.42, fasciaTopY); tCtx.moveTo(shoulderHalfW - 2, shoulderY); tCtx.quadraticCurveTo(L_HW * 0.68, fasciaTopY - 4, L_HW * 0.42, fasciaTopY); tCtx.stroke();
 
@@ -383,7 +376,6 @@ function drawRoadsterVehicle(tCtx, carCenterX, rearY, halfW, carH, hoodLeadX, cu
     tCtx.fillStyle = '#070b14'; tCtx.strokeStyle = borderGlowCol; tCtx.lineWidth = 1.6;
     tCtx.beginPath(); tCtx.moveTo(-wingW, wingY + 2); tCtx.quadraticCurveTo(0, wingY - 2, wingW, wingY + 2); tCtx.lineTo(wingW - 3, wingY + 5); tCtx.quadraticCurveTo(0, wingY + 2, -wingW + 3, wingY + 5); tCtx.closePath(); tCtx.fill(); tCtx.stroke();
 
-    // Carbon Rear Fascia + Blazing Taillight Blades
     const fasciaW = Math.round(L_HW * 0.90), fasciaH = Math.max(10, diffuserBotY - fasciaTopY - 3);
     tCtx.fillStyle = '#05070e'; tCtx.strokeStyle = chroma.isAllInOne ? secGlowCol : '#1e293b'; tCtx.lineWidth = 1.25;
     tCtx.beginPath(); tCtx.roundRect(-fasciaW, fasciaTopY, fasciaW * 2, fasciaH, 4); tCtx.fill(); tCtx.stroke();
@@ -404,7 +396,6 @@ function drawRoadsterVehicle(tCtx, carCenterX, rearY, halfW, carH, hoodLeadX, cu
     tCtx.fillStyle = '#090d16'; tCtx.strokeStyle = isBoosting ? (chroma.isAllInOne ? borderGlowCol : boostCol) : borderGlowCol; tCtx.lineWidth = 1.45;
     tCtx.beginPath(); tCtx.roundRect(leftNozX - 6, diffY + 1, 12, 4.5, 2); tCtx.roundRect(rightNozX - 6, diffY + 1, 12, 4.5, 2); tCtx.roundRect(-8, diffY + 1, 16, 5, 2); tCtx.fill(); tCtx.stroke();
 
-    // Exhaust Idle vs 5 Signature Afterburners
     if (!isBoosting) {
         tCtx.save(); tCtx.globalAlpha = 0.65 + Math.sin(now * 0.03) * 0.25; tCtx.fillStyle = ringPrimaryCol;
         tCtx.beginPath(); tCtx.ellipse(leftNozX, diffY + 3.5, 3.5, 1.4, 0, 0, Math.PI * 2); tCtx.ellipse(rightNozX, diffY + 3.5, 3.5, 1.4, 0, 0, Math.PI * 2); tCtx.ellipse(0, diffY + 3.6, 5.0, 1.6, 0, 0, Math.PI * 2); tCtx.fill(); tCtx.restore();
@@ -542,11 +533,16 @@ function renderSceneFrame(now) {
     const cosmicHue = (sceneNow * 0.08) % 360, dynamicWorldColor = isCosmic250 ? `hsl(${cosmicHue},95%,62%)` : theme.curb;
 
     const starCount = Math.min(gs.stars.length, Math.floor((isMob ? 42 : 68) * gfx.particles));
-    const streakLen = (gfx.speedLines || isCosmic250 || (gs.running && gs.boosting)) ? 5.2 : 1.5;
+    const isPinpointSpaceBiome = isCosmic250 || theme.horizonType === 'saturn' || theme.horizonType === 'astral';
+    const streakLen = isPinpointSpaceBiome ? 1.15 : ((gfx.speedLines || (gs.running && gs.boosting)) ? 4.8 : 1.5);
     for (let i = 0; i < starCount; i++) {
         const st = gs.stars[i], sx = ((st.x * W - activeDist * st.sp) % W + W) % W;
-        ctx.fillStyle = isCosmic250 ? st.col : (i % 3 === 0 ? theme.curb : '#e2e8f0');
-        ctx.fillRect(sx, st.y * H, st.s * streakLen, st.s * 0.95);
+        ctx.fillStyle = isCosmic250 ? (i % 3 === 0 ? '#fef3c7' : '#e2e8f0') : (i % 3 === 0 ? theme.curb : '#e2e8f0');
+        if (isPinpointSpaceBiome) {
+            ctx.beginPath(); ctx.arc(sx, st.y * H, st.s * 0.65, 0, Math.PI * 2); ctx.fill();
+        } else {
+            ctx.fillRect(sx, st.y * H, st.s * streakLen, st.s * 0.95);
+        }
     }
 
     RS.biomes.renderUniqueDimensionHorizon(W, H, horizonY, theme, sceneNow, dynamicWorldColor, cosmicHue);
