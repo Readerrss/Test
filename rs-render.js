@@ -534,155 +534,191 @@ function renderSceneFrame(now) {
     const dynamicWorldColor = isCosmic250 ? (cosmicPal ? cosmicPal.primary : chroma.primaryGlow) : theme.curb;
 
     const grads = RS.biomes.ensureCachedBiomeGradients(W, H, horizonY, theme);
+
     ctx.save();
-    ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
-    if (gs.screenShake > 0 && gfx.shake && !gs.paused) ctx.translate((Math.random() - 0.5) * gs.screenShake, (Math.random() - 0.5) * gs.screenShake);
+    try {
+        ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+        if (gs.screenShake > 0 && gfx.shake && !gs.paused) ctx.translate((Math.random() - 0.5) * gs.screenShake, (Math.random() - 0.5) * gs.screenShake);
 
-    ctx.fillStyle = grads.sky; ctx.fillRect(0, 0, W, H);
+        ctx.fillStyle = grads.sky; ctx.fillRect(0, 0, W, H);
 
-    // Non-cosmic biomes render their scrolling background stars; Cosmic Singularity renders its own nebula, stars & absorbed asteroids
-    if (!isCosmic250) {
-        const starCount = Math.min(gs.stars.length, Math.floor((isMob ? 42 : 68) * gfx.particles));
-        const isPinpointSpaceBiome = theme.horizonType === 'saturn' || theme.horizonType === 'astral';
-        const streakLen = isPinpointSpaceBiome ? 1.15 : ((gfx.speedLines || (gs.running && gs.boosting)) ? 4.8 : 1.5);
-        for (let i = 0; i < starCount; i++) {
-            const st = gs.stars[i], sx = ((st.x * W - activeDist * st.sp) % W + W) % W;
-            ctx.fillStyle = i % 3 === 0 ? theme.curb : '#e2e8f0';
-            if (isPinpointSpaceBiome) {
-                ctx.beginPath(); ctx.arc(sx, st.y * H, st.s * 0.65, 0, Math.PI * 2); ctx.fill();
-            } else {
-                ctx.fillRect(sx, st.y * H, st.s * streakLen, st.s * 0.95);
+        // Non-cosmic biomes render their scrolling background stars; Cosmic Singularity renders its own nebula, stars & absorbed asteroids
+        if (!isCosmic250) {
+            const starCount = Math.min(gs.stars.length, Math.floor((isMob ? 42 : 68) * gfx.particles));
+            const isPinpointSpaceBiome = theme.horizonType === 'saturn' || theme.horizonType === 'astral';
+            const streakLen = isPinpointSpaceBiome ? 1.15 : ((gfx.speedLines || (gs.running && gs.boosting)) ? 4.8 : 1.5);
+            for (let i = 0; i < starCount; i++) {
+                const st = gs.stars[i], sx = ((st.x * W - activeDist * st.sp) % W + W) % W;
+                ctx.fillStyle = i % 3 === 0 ? theme.curb : '#e2e8f0';
+                if (isPinpointSpaceBiome) {
+                    ctx.beginPath(); ctx.arc(sx, st.y * H, st.s * 0.65, 0, Math.PI * 2); ctx.fill();
+                } else {
+                    ctx.fillRect(sx, st.y * H, st.s * streakLen, st.s * 0.95);
+                }
             }
         }
-    }
 
-    RS.biomes.renderUniqueDimensionHorizon(W, H, horizonY, theme, sceneNow, dynamicWorldColor, cosmicHue, cosmicPal);
-    ctx.fillStyle = theme.roadDark; ctx.fillRect(0, horizonY, W, H - horizonY);
+        RS.biomes.renderUniqueDimensionHorizon(W, H, horizonY, theme, sceneNow, dynamicWorldColor, cosmicHue, cosmicPal);
 
-    const roadCurve = Math.sin(activeDist * 0.012) * 0.65;
-    const totalSlices = gfx.roadSlices || (isMob ? 26 : 36), sliceStep = 55.0 / totalSlices;
+        // Road surface base
+        ctx.fillStyle = theme.roadDark; ctx.fillRect(0, horizonY, W, H - horizonY);
 
-    ctx.fillStyle = theme.roadLight;
-    ctx.beginPath();
-    for (let i = totalSlices; i >= 1; i--) {
-        const zN = 0.55 + (i - 1) * sliceStep, zF = 0.55 + i * sliceStep;
-        if ((Math.floor((activeDist + zN) / 3.2) & 1) !== 0) continue;
-        const yN = projectY(zN, 0, H), yF = i === totalSlices ? horizonY : projectY(zF, 0, H);
-        ctx.moveTo(projectX(-2.6, zF, W, H, roadCurve), yF); ctx.lineTo(projectX(2.6, zF, W, H, roadCurve), yF);
-        ctx.lineTo(projectX(2.6, zN, W, H, roadCurve), yN); ctx.lineTo(projectX(-2.6, zN, W, H, roadCurve), yN);
-        ctx.closePath();
-    }
-    ctx.fill();
+        const roadCurve = Math.sin(activeDist * 0.012) * 0.65;
+        const totalSlices = gfx.roadSlices || (isMob ? 26 : 36), sliceStep = 55.0 / totalSlices;
 
-    ctx.strokeStyle = dynamicWorldColor; ctx.lineWidth = 2;
-    ctx.beginPath();
-    for (let i = totalSlices; i >= 1; i--) {
-        const zN = 0.55 + (i - 1) * sliceStep, zF = 0.55 + i * sliceStep;
-        if ((Math.floor((activeDist + zN) / 3.2) & 1) !== 0) continue;
-        const yN = projectY(zN, 0, H), yF = i === totalSlices ? horizonY : projectY(zF, 0, H);
-        ctx.moveTo(projectX(-2.6, zF, W, H, roadCurve), yF); ctx.lineTo(projectX(-2.6, zN, W, H, roadCurve), yN);
-        ctx.moveTo(projectX(2.6, zF, W, H, roadCurve), yF); ctx.lineTo(projectX(2.6, zN, W, H, roadCurve), yN);
-    }
-    ctx.stroke();
+        ctx.fillStyle = theme.roadLight;
+        ctx.beginPath();
+        for (let i = totalSlices; i >= 1; i--) {
+            const zN = 0.55 + (i - 1) * sliceStep, zF = 0.55 + i * sliceStep;
+            if ((Math.floor((activeDist + zN) / 3.2) & 1) !== 0) continue;
+            const yN = projectY(zN, 0, H), yF = i === totalSlices ? horizonY : projectY(zF, 0, H);
+            ctx.moveTo(projectX(-2.6, zF, W, H, roadCurve), yF); ctx.lineTo(projectX(2.6, zF, W, H, roadCurve), yF);
+            ctx.lineTo(projectX(2.6, zN, W, H, roadCurve), yN); ctx.lineTo(projectX(-2.6, zN, W, H, roadCurve), yN);
+            ctx.closePath();
+        }
+        ctx.fill();
 
-    ctx.strokeStyle = colorWithAlpha(dynamicWorldColor, 0.58); ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(0, horizonY); ctx.lineTo(W, horizonY); ctx.stroke();
+        // Seamless Gargantua light reflection cast onto the upper road surface below horizonY
+        if (isCosmic250 && cosmicPal) {
+            ctx.save();
+            ctx.beginPath();
+            ctx.rect(0, horizonY, W, H - horizonY);
+            ctx.clip();
+            const reflRx = W * 0.44;
+            ctx.translate(W * 0.5, horizonY);
+            ctx.scale(1, 0.24);
+            const rGrad = ctx.createRadialGradient(0, 0, 4, 0, 0, reflRx);
+            rGrad.addColorStop(0.0, colorWithAlpha(cosmicPal.primary, 0.24));
+            rGrad.addColorStop(0.45, colorWithAlpha(cosmicPal.secondary, 0.10));
+            rGrad.addColorStop(1.0, 'transparent');
+            ctx.fillStyle = rGrad;
+            ctx.beginPath();
+            ctx.arc(0, 0, reflRx, 0, Math.PI);
+            ctx.fill();
+            ctx.restore();
+        }
 
-    ctx.strokeStyle = colorWithAlpha(dynamicWorldColor, 0.38); ctx.lineWidth = 1.2; ctx.beginPath();
-    const divSteps = isMob ? 14 : 18, divStepM = 48.0 / divSteps;
-    for (let l = 0; l < 4; l++) {
-        const dl = -1.5 + l;
-        for (let s = 0; s < divSteps; s += 2) { const z1 = 0.65 + s * divStepM, z2 = z1 + divStepM * 0.75; ctx.moveTo(projectX(dl, z1, W, H, roadCurve), projectY(z1, 0, H)); ctx.lineTo(projectX(dl, z2, W, H, roadCurve), projectY(z2, 0, H)); }
-    }
-    ctx.stroke();
+        ctx.strokeStyle = dynamicWorldColor; ctx.lineWidth = 2;
+        ctx.beginPath();
+        for (let i = totalSlices; i >= 1; i--) {
+            const zN = 0.55 + (i - 1) * sliceStep, zF = 0.55 + i * sliceStep;
+            if ((Math.floor((activeDist + zN) / 3.2) & 1) !== 0) continue;
+            const yN = projectY(zN, 0, H), yF = i === totalSlices ? horizonY : projectY(zF, 0, H);
+            ctx.moveTo(projectX(-2.6, zF, W, H, roadCurve), yF); ctx.lineTo(projectX(-2.6, zN, W, H, roadCurve), yN);
+            ctx.moveTo(projectX(2.6, zF, W, H, roadCurve), yF); ctx.lineTo(projectX(2.6, zN, W, H, roadCurve), yN);
+        }
+        ctx.stroke();
 
-    const activeRailCol = isCosmic250 && cosmicPal ? cosmicPal.secondary : chroma.railColor;
-    const activeRailFill = isCosmic250 && cosmicPal ? colorWithAlpha(cosmicPal.secondary, 0.14) : chroma.railFill;
-    const cSteps = isMob ? 14 : 20, cStepM = 42.0 / cSteps;
-    ctx.fillStyle = activeRailFill; ctx.beginPath();
-    for (let s = 0; s <= cSteps; s++) { const z = 0.58 + s * cStepM, xL = projectX(gs.egoLaneX - 0.46, z, W, H, roadCurve), y = projectY(z, 0, H); if (s === 0) ctx.moveTo(xL, y); else ctx.lineTo(xL, y); }
-    for (let s = cSteps; s >= 0; s--) { const z = 0.58 + s * cStepM; ctx.lineTo(projectX(gs.egoLaneX + 0.46, z, W, H, roadCurve), projectY(z, 0, H)); }
-    ctx.closePath(); ctx.fill();
+        // Soft glowing horizon line (with bright center highlight beneath Gargantua)
+        ctx.strokeStyle = colorWithAlpha(dynamicWorldColor, 0.62); ctx.lineWidth = 1.6;
+        ctx.beginPath(); ctx.moveTo(0, horizonY); ctx.lineTo(W, horizonY); ctx.stroke();
+        if (isCosmic250 && cosmicPal) {
+            const hlGrad = ctx.createLinearGradient(W * 0.22, horizonY, W * 0.78, horizonY);
+            hlGrad.addColorStop(0.0, 'transparent');
+            hlGrad.addColorStop(0.5, colorWithAlpha(cosmicPal.core, 0.75));
+            hlGrad.addColorStop(1.0, 'transparent');
+            ctx.strokeStyle = hlGrad; ctx.lineWidth = 2.0;
+            ctx.beginPath(); ctx.moveTo(W * 0.22, horizonY); ctx.lineTo(W * 0.78, horizonY); ctx.stroke();
+        }
 
-    ctx.strokeStyle = activeRailCol; ctx.lineWidth = chroma.isAllInOne ? 2.4 : 2.1; ctx.beginPath();
-    for (let s = 0; s <= cSteps; s++) { const z = 0.58 + s * cStepM, xL = projectX(gs.egoLaneX - 0.46, z, W, H, roadCurve), y = projectY(z, 0, H); if (s === 0) ctx.moveTo(xL, y); else ctx.lineTo(xL, y); }
-    for (let s = 0; s <= cSteps; s++) { const z = 0.58 + s * cStepM, xR = projectX(gs.egoLaneX + 0.46, z, W, H, roadCurve), y = projectY(z, 0, H); if (s === 0) ctx.moveTo(xR, y); else ctx.lineTo(xR, y); }
-    ctx.stroke();
+        ctx.strokeStyle = colorWithAlpha(dynamicWorldColor, 0.38); ctx.lineWidth = 1.2; ctx.beginPath();
+        const divSteps = isMob ? 14 : 18, divStepM = 48.0 / divSteps;
+        for (let l = 0; l < 4; l++) {
+            const dl = -1.5 + l;
+            for (let s = 0; s < divSteps; s += 2) { const z1 = 0.65 + s * divStepM, z2 = z1 + divStepM * 0.75; ctx.moveTo(projectX(dl, z1, W, H, roadCurve), projectY(z1, 0, H)); ctx.lineTo(projectX(dl, z2, W, H, roadCurve), projectY(z2, 0, H)); }
+        }
+        ctx.stroke();
 
-    const isCarBoosting = Boolean(gs.running && gs.boosting);
+        const activeRailCol = isCosmic250 && cosmicPal ? cosmicPal.secondary : chroma.railColor;
+        const activeRailFill = isCosmic250 && cosmicPal ? colorWithAlpha(cosmicPal.secondary, 0.14) : chroma.railFill;
+        const cSteps = isMob ? 14 : 20, cStepM = 42.0 / cSteps;
+        ctx.fillStyle = activeRailFill; ctx.beginPath();
+        for (let s = 0; s <= cSteps; s++) { const z = 0.58 + s * cStepM, xL = projectX(gs.egoLaneX - 0.46, z, W, H, roadCurve), y = projectY(z, 0, H); if (s === 0) ctx.moveTo(xL, y); else ctx.lineTo(xL, y); }
+        for (let s = cSteps; s >= 0; s--) { const z = 0.58 + s * cStepM; ctx.lineTo(projectX(gs.egoLaneX + 0.46, z, W, H, roadCurve), projectY(z, 0, H)); }
+        ctx.closePath(); ctx.fill();
 
-    if (gs.running) {
-        for (let i = gs.pickups.length - 1; i >= 0; i--) renderHighTexturePickup(gs.pickups[i], W, H, roadCurve, sceneNow);
-        gs.hazards.sort((a, b) => b.z - a.z);
-        ctx.font = "bold 10px 'JetBrains Mono',monospace";
-        for (let i = 0; i < gs.hazards.length; i++) renderHighTextureDistinctHazard(gs.hazards[i], Math.max(0.55, gs.hazards[i].z), W, H, roadCurve, dynamicWorldColor, isCosmic250, cosmicHue, sceneNow);
-    }
+        ctx.strokeStyle = activeRailCol; ctx.lineWidth = chroma.isAllInOne ? 2.4 : 2.1; ctx.beginPath();
+        for (let s = 0; s <= cSteps; s++) { const z = 0.58 + s * cStepM, xL = projectX(gs.egoLaneX - 0.46, z, W, H, roadCurve), y = projectY(z, 0, H); if (s === 0) ctx.moveTo(xL, y); else ctx.lineTo(xL, y); }
+        for (let s = 0; s <= cSteps; s++) { const z = 0.58 + s * cStepM, xR = projectX(gs.egoLaneX + 0.46, z, W, H, roadCurve), y = projectY(z, 0, H); if (s === 0) ctx.moveTo(xR, y); else ctx.lineTo(xR, y); }
+        ctx.stroke();
 
-    for (let i = gs.empFX.length - 1; i >= 0; i--) {
-        const fx = gs.empFX[i];
-        if (!gs.paused) fx.life -= dtRender * 1.65;
-        if (fx.life <= 0) { gs.empFX.splice(i, 1); continue; }
-        const prog = 1 - fx.life, bx = projectX(fx.lane, fx.z, W, H, roadCurve), by = projectY(fx.z, 0, H) - prog * 18;
-        const s = getRigidPerspectiveScale(fx.z, W, H, fx.cls.id), dims = gfx.legacyModels ? { w: 25, h: 23 } : (REAL_LIFE_HAZARD_DIMS[fx.cls.id] || { w: 24, h: 21 });
-        const boxW = dims.w * s * (1 + prog * 0.35), boxH = dims.h * s * (1 - prog * 0.25);
+        const isCarBoosting = Boolean(gs.running && gs.boosting);
 
-        ctx.save(); ctx.globalAlpha = Math.max(0, fx.life * 0.32); ctx.fillStyle = fx.empCol;
-        const beamW = Math.max(2.5, boxW * 0.32 * fx.life); ctx.fillRect(bx - beamW * 0.5, by - boxH * 2.2, beamW, boxH * 2.2);
-        ctx.globalAlpha = Math.max(0, fx.life); ctx.strokeStyle = prog < 0.35 ? '#ffffff' : fx.empCol; ctx.lineWidth = 1.8;
-        ctx.beginPath(); ctx.ellipse(bx, by - boxH * 0.35, boxW * (0.55 + prog * 0.95), boxH * (0.32 + prog * 0.55), 0, 0, Math.PI * 2); ctx.stroke();
-        const slCnt = isMob ? 4 : 6, slH = boxH / slCnt;
-        for (let sl = 0; sl < slCnt; sl++) { const jit = (sl % 2 === 0 ? 1 : -1) * prog * 13 * s; ctx.fillStyle = sl % 2 === 0 ? fx.empCol : (fx.empSec || fx.mainCol || chroma.railColor); ctx.fillRect(bx - boxW * 0.46 + jit, by - boxH + sl * slH, boxW * 0.92, slH * 0.58); }
-        for (let k = 0; k < fx.shards.length; k++) { const sh = fx.shards[k], sz = sh.sz * s * fx.life; ctx.fillStyle = sh.col; ctx.fillRect(bx + sh.vx * prog * s - sz * 0.5, (by - boxH * 0.5) + sh.vy * prog * s - sz * 0.5, sz, sz); }
+        if (gs.running) {
+            for (let i = gs.pickups.length - 1; i >= 0; i--) renderHighTexturePickup(gs.pickups[i], W, H, roadCurve, sceneNow);
+            gs.hazards.sort((a, b) => b.z - a.z);
+            ctx.font = "bold 10px 'JetBrains Mono',monospace";
+            for (let i = 0; i < gs.hazards.length; i++) renderHighTextureDistinctHazard(gs.hazards[i], Math.max(0.55, gs.hazards[i].z), W, H, roadCurve, dynamicWorldColor, isCosmic250, cosmicHue, sceneNow);
+        }
+
+        for (let i = gs.empFX.length - 1; i >= 0; i--) {
+            const fx = gs.empFX[i];
+            if (!gs.paused) fx.life -= dtRender * 1.65;
+            if (fx.life <= 0) { gs.empFX.splice(i, 1); continue; }
+            const prog = 1 - fx.life, bx = projectX(fx.lane, fx.z, W, H, roadCurve), by = projectY(fx.z, 0, H) - prog * 18;
+            const s = getRigidPerspectiveScale(fx.z, W, H, fx.cls.id), dims = gfx.legacyModels ? { w: 25, h: 23 } : (REAL_LIFE_HAZARD_DIMS[fx.cls.id] || { w: 24, h: 21 });
+            const boxW = dims.w * s * (1 + prog * 0.35), boxH = dims.h * s * (1 - prog * 0.25);
+
+            ctx.save(); ctx.globalAlpha = Math.max(0, fx.life * 0.32); ctx.fillStyle = fx.empCol;
+            const beamW = Math.max(2.5, boxW * 0.32 * fx.life); ctx.fillRect(bx - beamW * 0.5, by - boxH * 2.2, beamW, boxH * 2.2);
+            ctx.globalAlpha = Math.max(0, fx.life); ctx.strokeStyle = prog < 0.35 ? '#ffffff' : fx.empCol; ctx.lineWidth = 1.8;
+            ctx.beginPath(); ctx.ellipse(bx, by - boxH * 0.35, boxW * (0.55 + prog * 0.95), boxH * (0.32 + prog * 0.55), 0, 0, Math.PI * 2); ctx.stroke();
+            const slCnt = isMob ? 4 : 6, slH = boxH / slCnt;
+            for (let sl = 0; sl < slCnt; sl++) { const jit = (sl % 2 === 0 ? 1 : -1) * prog * 13 * s; ctx.fillStyle = sl % 2 === 0 ? fx.empCol : (fx.empSec || fx.mainCol || chroma.railColor); ctx.fillRect(bx - boxW * 0.46 + jit, by - boxH + sl * slH, boxW * 0.92, slH * 0.58); }
+            for (let k = 0; k < fx.shards.length; k++) { const sh = fx.shards[k], sz = sh.sz * s * fx.life; ctx.fillStyle = sh.col; ctx.fillRect(bx + sh.vx * prog * s - sz * 0.5, (by - boxH * 0.5) + sh.vy * prog * s - sz * 0.5, sz, sz); }
+            ctx.restore();
+        }
+
+        const zR = 1.34, rx = projectX(gs.egoLaneX, zR, W, H, roadCurve), fx = projectX(gs.egoLaneX, 2.25, W, H, roadCurve);
+        const halfW = Math.round(((H * 0.85) / zR) * C.EGO_HALF_LANE_W * C.LANE_WIDTH_M * 0.24 * 0.86);
+        const carH = Math.round(halfW * (52 / 54)), u = Math.max(0.4, halfW / 54);
+        const sway = Math.sin(sceneNow * 0.0024) * 7;
+        const carCenterX = Math.round(rx + sway * 0.45 * u), rearY = Math.round(projectY(zR, 0, H));
+        const hoodLeadPx = (fx - rx) * 0.22 + (gs.egoRoll * 16 + sway * 0.20) * u;
+        const rollTotal = gs.egoRoll + sway * 0.008;
+        const invulnFlicker = gs.invulnTimer > 0 && Math.floor(sceneNow / 60) % 2 === 0;
+
+        ctx.save();
+        if (invulnFlicker) ctx.globalAlpha = 0.55;
+        drawRoadsterVehicle(ctx, carCenterX, rearY, halfW, carH, hoodLeadPx, cust, isCarBoosting, gs.running && gs.braking, sceneNow, gfx.bloom, rollTotal, false);
+        ctx.restore();
+
+        if (isCarBoosting && gfx.speedLines) {
+            ctx.save(); ctx.strokeStyle = dynamicWorldColor; ctx.globalAlpha = 0.28; ctx.lineWidth = 1.6;
+            const lineCnt = isMob ? 8 : 14;
+            for (let i = 0; i < lineCnt; i++) {
+                const ang = (i / lineCnt) * Math.PI * 2 + (sceneNow * 0.0015);
+                const rIn = Math.min(W, H) * (0.34 + ((sceneNow * 0.003 + i * 0.17) % 0.14)), rOut = Math.max(W, H) * 0.72;
+                ctx.beginPath(); ctx.moveTo(W * 0.5 + Math.cos(ang) * rIn, H * 0.45 + Math.sin(ang) * rIn); ctx.lineTo(W * 0.5 + Math.cos(ang) * rOut, H * 0.45 + Math.sin(ang) * rOut); ctx.stroke();
+            }
+            ctx.restore();
+        }
+
+        if (gs.empWaveRadius > 0) {
+            const maxEmpR = Math.hypot(W, H) * 0.95, ox = carCenterX, oy = rearY - carH * 0.45, r1 = gs.empWaveRadius, fade = Math.max(0.12, 1 - (r1 / maxEmpR));
+            const anim = gfx.transitions ? 1 : 0.25;
+            ctx.save(); ctx.globalAlpha = fade;
+            if (gs.empFlashAlpha > 0) { ctx.fillStyle = chroma.empFlash; if (!chroma.isAllInOne) ctx.globalAlpha = gs.empFlashAlpha * 0.22; ctx.fillRect(0, 0, W, H); ctx.globalAlpha = fade; }
+            ctx.beginPath(); ctx.ellipse(ox, oy, r1, r1 * 0.44, 0, 0, Math.PI * 2); strokeNeon(ctx, chroma.empPrimary, 5.2, gfx.bloom);
+            ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2.6; ctx.beginPath(); ctx.ellipse(ox, oy, r1 * 0.72, r1 * 0.32, 0, 0, Math.PI * 2); ctx.stroke();
+            ctx.strokeStyle = chroma.empSecondary; ctx.lineWidth = 3.0; ctx.beginPath(); ctx.arc(ox, oy, r1 * 0.85, 0, Math.PI * 2); ctx.stroke();
+            const arcCount = isMob ? 6 : 10; ctx.strokeStyle = '#e0f2fe'; ctx.lineWidth = 1.8; ctx.beginPath();
+            for (let a = 0; a < arcCount; a++) {
+                const ba = (a / arcCount) * Math.PI * 2 + sceneNow * 0.008 * anim, j1 = Math.sin(sceneNow * 0.03 * anim + a * 4.1) * 0.14, j2 = Math.cos(sceneNow * 0.04 * anim + a * 2.7) * 0.14;
+                ctx.moveTo(ox + Math.cos(ba) * r1 * 0.25, oy + Math.sin(ba) * r1 * 0.25 * 0.48); ctx.lineTo(ox + Math.cos(ba + j1) * r1 * 0.62, oy + Math.sin(ba + j1) * r1 * 0.62 * 0.48); ctx.lineTo(ox + Math.cos(ba + j2) * r1 * 0.96, oy + Math.sin(ba + j2) * r1 * 0.96 * 0.48);
+            }
+            ctx.stroke(); ctx.restore();
+        }
+
+        RS.biomes.renderBiomeWeather(W, H, theme, sceneNow, dynamicWorldColor);
+
+        for (let i = 0; i < gs.FloatingTexts.length; i++) {
+            const ft = gs.FloatingTexts[i]; ctx.save(); ctx.globalAlpha = Math.max(0, ft.life);
+            ctx.font = "800 13px 'JetBrains Mono',monospace"; ctx.textAlign = 'center'; ctx.fillStyle = ft.color; ctx.fillText(ft.text, ft.x, ft.y); ctx.restore();
+        }
+    } finally {
         ctx.restore();
     }
-
-    const zR = 1.34, rx = projectX(gs.egoLaneX, zR, W, H, roadCurve), fx = projectX(gs.egoLaneX, 2.25, W, H, roadCurve);
-    const halfW = Math.round(((H * 0.85) / zR) * C.EGO_HALF_LANE_W * C.LANE_WIDTH_M * 0.24 * 0.86);
-    const carH = Math.round(halfW * (52 / 54)), u = Math.max(0.4, halfW / 54);
-    const sway = Math.sin(sceneNow * 0.0024) * 7;
-    const carCenterX = Math.round(rx + sway * 0.45 * u), rearY = Math.round(projectY(zR, 0, H));
-    const hoodLeadPx = (fx - rx) * 0.22 + (gs.egoRoll * 16 + sway * 0.20) * u;
-    const rollTotal = gs.egoRoll + sway * 0.008;
-    const invulnFlicker = gs.invulnTimer > 0 && Math.floor(sceneNow / 60) % 2 === 0;
-
-    ctx.save();
-    if (invulnFlicker) ctx.globalAlpha = 0.55;
-    drawRoadsterVehicle(ctx, carCenterX, rearY, halfW, carH, hoodLeadPx, cust, isCarBoosting, gs.running && gs.braking, sceneNow, gfx.bloom, rollTotal, false);
-    ctx.restore();
-
-    if (isCarBoosting && gfx.speedLines) {
-        ctx.save(); ctx.strokeStyle = dynamicWorldColor; ctx.globalAlpha = 0.28; ctx.lineWidth = 1.6;
-        const lineCnt = isMob ? 8 : 14;
-        for (let i = 0; i < lineCnt; i++) {
-            const ang = (i / lineCnt) * Math.PI * 2 + (sceneNow * 0.0015);
-            const rIn = Math.min(W, H) * (0.34 + ((sceneNow * 0.003 + i * 0.17) % 0.14)), rOut = Math.max(W, H) * 0.72;
-            ctx.beginPath(); ctx.moveTo(W * 0.5 + Math.cos(ang) * rIn, H * 0.45 + Math.sin(ang) * rIn); ctx.lineTo(W * 0.5 + Math.cos(ang) * rOut, H * 0.45 + Math.sin(ang) * rOut); ctx.stroke();
-        }
-        ctx.restore();
-    }
-
-    if (gs.empWaveRadius > 0) {
-        const maxEmpR = Math.hypot(W, H) * 0.95, ox = carCenterX, oy = rearY - carH * 0.45, r1 = gs.empWaveRadius, fade = Math.max(0.12, 1 - (r1 / maxEmpR));
-        const anim = gfx.transitions ? 1 : 0.25;
-        ctx.save(); ctx.globalAlpha = fade;
-        if (gs.empFlashAlpha > 0) { ctx.fillStyle = chroma.empFlash; if (!chroma.isAllInOne) ctx.globalAlpha = gs.empFlashAlpha * 0.22; ctx.fillRect(0, 0, W, H); ctx.globalAlpha = fade; }
-        ctx.beginPath(); ctx.ellipse(ox, oy, r1, r1 * 0.44, 0, 0, Math.PI * 2); strokeNeon(ctx, chroma.empPrimary, 5.2, gfx.bloom);
-        ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2.6; ctx.beginPath(); ctx.ellipse(ox, oy, r1 * 0.72, r1 * 0.32, 0, 0, Math.PI * 2); ctx.stroke();
-        ctx.strokeStyle = chroma.empSecondary; ctx.lineWidth = 3.0; ctx.beginPath(); ctx.arc(ox, oy, r1 * 0.85, 0, Math.PI * 2); ctx.stroke();
-        const arcCount = isMob ? 6 : 10; ctx.strokeStyle = '#e0f2fe'; ctx.lineWidth = 1.8; ctx.beginPath();
-        for (let a = 0; a < arcCount; a++) {
-            const ba = (a / arcCount) * Math.PI * 2 + sceneNow * 0.008 * anim, j1 = Math.sin(sceneNow * 0.03 * anim + a * 4.1) * 0.14, j2 = Math.cos(sceneNow * 0.04 * anim + a * 2.7) * 0.14;
-            ctx.moveTo(ox + Math.cos(ba) * r1 * 0.25, oy + Math.sin(ba) * r1 * 0.25 * 0.48); ctx.lineTo(ox + Math.cos(ba + j1) * r1 * 0.62, oy + Math.sin(ba + j1) * r1 * 0.62 * 0.48); ctx.lineTo(ox + Math.cos(ba + j2) * r1 * 0.96, oy + Math.sin(ba + j2) * r1 * 0.96 * 0.48);
-        }
-        ctx.stroke(); ctx.restore();
-    }
-
-    RS.biomes.renderBiomeWeather(W, H, theme, sceneNow, dynamicWorldColor);
-
-    for (let i = 0; i < gs.FloatingTexts.length; i++) {
-        const ft = gs.FloatingTexts[i]; ctx.save(); ctx.globalAlpha = Math.max(0, ft.life);
-        ctx.font = "800 13px 'JetBrains Mono',monospace"; ctx.textAlign = 'center'; ctx.fillStyle = ft.color; ctx.fillText(ft.text, ft.x, ft.y); ctx.restore();
-    }
-    ctx.restore();
 
     if (gCtx && document.getElementById('pauseSettingsModal').style.display === 'flex' && ui.currentSettingsTab === 'garage') renderGaragePreview(now, dtRender, cust);
 }
