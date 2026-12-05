@@ -40,7 +40,7 @@ function renderHighTexturePickup(pk, W, H, roadCurve, now) {
     const py = roadY - r * 1.45 + (gfx.transitions ? Math.sin(now * 0.0065 + pk.spin) * 1.6 * s : 0);
     const coreCol = pk.type === 'nitro' ? '#fef08a' : (pk.type === 'emp' ? '#e0f2fe' : '#a7f3d0');
     const darkCol = pk.type === 'nitro' ? '#78350f' : (pk.type === 'emp' ? '#0c4a6e' : '#064e3b');
-    const hiDet = gfx.preset === 'high' || gfx.preset === 'ultra';
+    const hiDet = gfx.preset === 'high' || gfx.preset === 'ultra' || gfx.reflections;
     ctx.fillStyle = 'rgba(0,0,0,0.52)'; ctx.beginPath(); ctx.ellipse(px, roadY + 1.2 * s, r * 0.92, r * 0.26, 0, 0, Math.PI * 2); ctx.fill();
     ctx.save(); ctx.translate(px, py);
     if (gfx.bloom) {
@@ -99,7 +99,7 @@ function renderHighTextureDistinctHazard(hz, zSafe, W, H, roadCurve, dynamicWorl
     if (gfx.legacyModels) {
         renderLegacyHazardModel(hz, bx, by, s * 0.84, boxW, boxH, isCosmic250 ? `hsl(${(cosmicHue + cid * 45) % 360},90%,58%)` : hz.cls.color);
     } else {
-        const highDetail = gfx.preset === 'high' || gfx.preset === 'ultra', ms = s * 0.84, pal = hz.palette || {};
+        const highDetail = gfx.preset === 'high' || gfx.preset === 'ultra' || gfx.reflections, ms = s * 0.84, pal = hz.palette || {};
         ctx.save(); ctx.translate(bx, y2); ctx.scale(ms, ms);
         if (cid === 0) {
             ctx.fillStyle = '#05070b'; ctx.fillRect(-10.5, -6, 3.2, 6); ctx.fillRect(7.3, -6, 3.2, 6); ctx.fillRect(-1.8, -5, 3.6, 5.5);
@@ -195,7 +195,7 @@ function renderHighTextureDistinctHazard(hz, zSafe, W, H, roadCurve, dynamicWorl
 }
 
 // =========================================================================
-// HYPER-ROADSTER CHASSIS (1:1 GARAGE & IN-GAME TWIN VOLUMETRIC FENDER HEADLIGHTS!)
+// HYPER-ROADSTER CHASSIS
 // =========================================================================
 function drawRoadsterVehicle(tCtx, carCenterX, rearY, halfW, carH, hoodLeadX, cust, isBoosting, isBraking, now, allowBloom, rollRad = 0, isGarageMode = false) {
     const gs = RS.state.gameState, gfx = RS.state.globalSettings.graphics;
@@ -237,7 +237,6 @@ function drawRoadsterVehicle(tCtx, carCenterX, rearY, halfW, carH, hoodLeadX, cu
         tCtx.restore();
     }
 
-    // Bottom Ground Under-Ring ("down circle ok")
     tCtx.save();
     tCtx.globalAlpha = isBoosting ? 0.94 : 0.72;
     tCtx.beginPath(); tCtx.ellipse(0, 3, ringR, ringRY, 0, 0, Math.PI * 2);
@@ -275,7 +274,6 @@ function drawRoadsterVehicle(tCtx, carCenterX, rearY, halfW, carH, hoodLeadX, cu
     const diffuserBotY = 0, fasciaTopY = -Math.round(L_CH * 0.34), shoulderY = -Math.round(L_CH * 0.56), roofTopY = -L_CH;
     const shoulderHalfW = Math.round(L_HW * 0.96), roofHalfW = Math.round(L_HW * 0.56), hoodHalfW = Math.round(L_HW * 0.44);
 
-    // TWIN 3D VOLUMETRIC FENDER HEADLIGHT BEAMS (1:1 identical shader in Garage & In-Game!)
     const hlX = lHoodX - hoodHalfW + 4.5;
     const hrX = lHoodX + hoodHalfW - 4.5;
     const hlY = roofTopY + 3.2;
@@ -335,7 +333,6 @@ function drawRoadsterVehicle(tCtx, carCenterX, rearY, halfW, carH, hoodLeadX, cu
     tCtx.fill(); tCtx.stroke();
     tCtx.restore();
 
-    // Sleek Chassis Aero Lines (No extra floating top circle on void_chroma in-game or garage!)
     if (skin === 'void_chroma') {
         tCtx.strokeStyle = secGlowCol; tCtx.lineWidth = 1.4;
         tCtx.beginPath();
@@ -528,7 +525,6 @@ function renderSceneFrame(now) {
     const chroma = getSkinChromaPalette(cust.nitroSkin, cust, sceneNow);
     const activeDist = gs.running ? gs.distanceM : ui.menuCruiseDist;
 
-    // Live Car-Synced Cosmic Palette (Road, Black Hole, Quasar, Lights & Car shift colors together!)
     const cosmicPal = isCosmic250 && RS.biomes.getLiveCosmicPalette ? RS.biomes.getLiveCosmicPalette(sceneNow) : null;
     const cosmicHue = cosmicPal ? cosmicPal.h1 : ((sceneNow * 0.14) % 360);
     const dynamicWorldColor = isCosmic250 ? (cosmicPal ? cosmicPal.primary : chroma.primaryGlow) : theme.curb;
@@ -542,7 +538,6 @@ function renderSceneFrame(now) {
 
         ctx.fillStyle = grads.sky; ctx.fillRect(0, 0, W, H);
 
-        // Non-cosmic biomes render their scrolling background stars; Cosmic Singularity renders its own nebula, stars & absorbed asteroids
         if (!isCosmic250) {
             const starCount = Math.min(gs.stars.length, Math.floor((isMob ? 42 : 68) * gfx.particles));
             const isPinpointSpaceBiome = theme.horizonType === 'saturn' || theme.horizonType === 'astral';
@@ -566,7 +561,6 @@ function renderSceneFrame(now) {
 
         RS.biomes.renderUniqueDimensionHorizon(W, H, horizonY, theme, sceneNow, dynamicWorldColor, cosmicHue, cosmicPal);
 
-        // Road surface base
         ctx.fillStyle = theme.roadDark; ctx.fillRect(0, horizonY, W, H - horizonY);
 
         const roadCurve = Math.sin(activeDist * 0.012) * 0.65;
@@ -584,19 +578,25 @@ function renderSceneFrame(now) {
         }
         ctx.fill();
 
-        // Seamless Gargantua light reflection cast onto the upper road surface below horizonY
-        if (isCosmic250 && cosmicPal) {
+        // Highway Wet-Asphalt Horizon Sheen (connected to gfx.reflections!)
+        if (gfx.reflections) {
             ctx.save();
             ctx.beginPath();
             ctx.rect(0, horizonY, W, H - horizonY);
             ctx.clip();
-            const reflRx = Math.max(40, W * 0.44);
+            const reflRx = Math.max(40, W * (isCosmic250 ? 0.44 : 0.34));
             ctx.translate(W * 0.5, horizonY);
-            ctx.scale(1, 0.24);
+            ctx.scale(1, isCosmic250 ? 0.25 : 0.20);
             const rGrad = ctx.createRadialGradient(0, 0, 4, 0, 0, reflRx);
-            rGrad.addColorStop(0.0, colorWithAlpha(cosmicPal.primary, 0.26));
-            rGrad.addColorStop(0.45, colorWithAlpha(cosmicPal.secondary, 0.11));
-            rGrad.addColorStop(1.0, 'transparent');
+            if (isCosmic250 && cosmicPal) {
+                rGrad.addColorStop(0.0, cosmicPal.aPri(0.28));
+                rGrad.addColorStop(0.45, cosmicPal.aSec(0.12));
+                rGrad.addColorStop(1.0, 'transparent');
+            } else {
+                rGrad.addColorStop(0.0, colorWithAlpha(theme.sun || dynamicWorldColor, 0.20));
+                rGrad.addColorStop(0.48, colorWithAlpha(dynamicWorldColor, 0.08));
+                rGrad.addColorStop(1.0, 'transparent');
+            }
             ctx.fillStyle = rGrad;
             ctx.beginPath();
             ctx.arc(0, 0, reflRx, 0, Math.PI);
@@ -615,13 +615,12 @@ function renderSceneFrame(now) {
         }
         ctx.stroke();
 
-        // Soft glowing horizon line (with bright center highlight beneath Gargantua)
         ctx.strokeStyle = colorWithAlpha(dynamicWorldColor, 0.62); ctx.lineWidth = 1.6;
         ctx.beginPath(); ctx.moveTo(0, horizonY); ctx.lineTo(W, horizonY); ctx.stroke();
         if (isCosmic250 && cosmicPal) {
             const hlGrad = ctx.createLinearGradient(W * 0.22, horizonY, W * 0.78, horizonY);
             hlGrad.addColorStop(0.0, 'transparent');
-            hlGrad.addColorStop(0.5, colorWithAlpha(cosmicPal.core, 0.75));
+            hlGrad.addColorStop(0.5, cosmicPal.aCore(0.75));
             hlGrad.addColorStop(1.0, 'transparent');
             ctx.strokeStyle = hlGrad; ctx.lineWidth = 2.0;
             ctx.beginPath(); ctx.moveTo(W * 0.22, horizonY); ctx.lineTo(W * 0.78, horizonY); ctx.stroke();
@@ -636,7 +635,7 @@ function renderSceneFrame(now) {
         ctx.stroke();
 
         const activeRailCol = isCosmic250 && cosmicPal ? cosmicPal.secondary : chroma.railColor;
-        const activeRailFill = isCosmic250 && cosmicPal ? colorWithAlpha(cosmicPal.secondary, 0.14) : chroma.railFill;
+        const activeRailFill = isCosmic250 && cosmicPal ? cosmicPal.aSec(0.14) : chroma.railFill;
         const cSteps = isMob ? 14 : 20, cStepM = 42.0 / cSteps;
         ctx.fillStyle = activeRailFill; ctx.beginPath();
         for (let s = 0; s <= cSteps; s++) { const z = 0.58 + s * cStepM, xL = projectX(gs.egoLaneX - 0.46, z, W, H, roadCurve), y = projectY(z, 0, H); if (s === 0) ctx.moveTo(xL, y); else ctx.lineTo(xL, y); }
@@ -826,3 +825,4 @@ RS.render = {
     renderMiniRadar
 };
 })();
+
