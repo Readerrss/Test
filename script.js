@@ -800,10 +800,10 @@ function resizeGameCanvas() {
         wrap.style.transformOrigin = ''; wrap.style.transform = 'none';
     }
 
-    const baseDpr = Math.min(window.devicePixelRatio || 1, ui.isMobileHardware ? 1.15 : 1.45);
-    let effDpr = Math.max(0.6, Math.min(2.0, baseDpr * (RS.state.globalSettings.graphics.resScale || 1.0)));
-    const maxEdge = ui.isMobileHardware ? 1920 : 3840;
-    const maxPixels = ui.isMobileHardware ? 2100000 : 8300000;
+    const baseDpr = Math.min(window.devicePixelRatio || 1, ui.isMobileHardware ? 1.10 : 1.25);
+    let effDpr = Math.max(0.6, Math.min(ui.isMobileHardware ? 1.30 : 1.50, baseDpr * (RS.state.globalSettings.graphics.resScale || 1.0)));
+    const maxEdge = ui.isMobileHardware ? 1600 : 2560;
+    const maxPixels = ui.isMobileHardware ? 1500000 : 3686400;
     const scaleEdge = Math.min(1, maxEdge / Math.max(w * effDpr, h * effDpr));
     const scaleArea = Math.min(1, Math.sqrt(maxPixels / Math.max(1, (w * effDpr) * (h * effDpr))));
     effDpr *= Math.min(scaleEdge, scaleArea);
