@@ -349,6 +349,7 @@ const COSMIC_FIELD_DATA = (() => {
 // 4. ULTRA-SMOOTH, GPU-OPTIMIZED COSMIC SINGULARITY (TEXTURED NEBULA + GARGANTUA + QUASAR)
 // =========================================================================
 function renderCosmicSingularityScene(W, H, horizonY, now, pal) {
+    const bhR = Math.max(14, Math.min(W * 0.095, horizonY * 0.278));
     const gfx = RS.state.globalSettings.graphics;
     const isMob = RS.state.ui.isMobileHardware;
     const pScale = Math.max(0.25, Math.min(1.4, gfx.particles || 0.65));
@@ -947,7 +948,7 @@ function ensureCachedBiomeGradients(W, H, horizonY, theme) {
         extra.pyrShadow.addColorStop(0.0, '#120601'); extra.pyrShadow.addColorStop(1.0, '#271004');
         extra.pyrLit = ctx.createLinearGradient(0, horizonY - H * 0.16, 0, horizonY);
         extra.pyrLit.addColorStop(0.0, '#6e320b'); extra.pyrLit.addColorStop(0.55, '#3b1905'); extra.pyrLit.addColorStop(1.0, '#1d0a02');
-        extra.capGold = ctx.createLinearGradient(0, horizonY - H * 0.18, 0, horizonY - H * 0.12);
+        extra.capGold = ctx.createLinearGradient(0, horizonY - H * 0.18, 0, horizonY - H * 0.08);
         extra.capGold.addColorStop(0.0, '#fffbeb'); extra.capGold.addColorStop(0.55, '#fde047'); extra.capGold.addColorStop(1.0, '#d97706');
     } else if (hType === 'sakura') {
         const mr = u * 0.092, mcy = horizonY - H * 0.25;
