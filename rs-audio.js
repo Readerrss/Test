@@ -41,6 +41,16 @@ function bindAutoDisconnect(sourceNode, ...nodes) {
 
 function resetMusicTimings() { nextGameNoteT = 0; nextMenuNoteT = 0; }
 
+function setMasterVolumeGain(val) {
+    if (masterGain && audioCtx && audioCtx.state !== 'closed') {
+        const g = Math.max(0.0001, Number.isFinite(val) ? val : 0.95);
+        try {
+            if (audioCtx.state === 'running') masterGain.gain.setTargetAtTime(g, audioCtx.currentTime, 0.03);
+            else masterGain.gain.setValueAtTime(g, audioCtx.currentTime);
+        } catch (e) {}
+    }
+}
+
 function ensureAudioEngine() {
     const ui = RS.state.ui, gs = RS.state.globalSettings;
     if (!ui.hasTrustedGesture || ui.isPortalExiting) return null;
@@ -84,10 +94,13 @@ function ensureAudioEngine() {
             engineFilter.connect(engineGain); engineGain.connect(sfxBus);
             engineTurbo.connect(engineTurboGain); engineTurboGain.connect(sfxBus);
             engineOsc1.start(t0); engineOsc2.start(t0); engineSub.start(t0); engineTurbo.start(t0); engineLfo.start(t0);
+        } else {
+            setMasterVolumeGain(gs.audio.master);
         }
         if (isAppAudible() && audioCtx.state === 'suspended') {
             audioCtx.resume().then(() => {
                 if (!audioCtx || audioCtx.state !== 'running') return;
+                setMasterVolumeGain(RS.state.globalSettings.audio.master);
                 nextGameNoteT = audioCtx.currentTime + 0.02;
                 nextMenuNoteT = audioCtx.currentTime + 0.02;
                 tickMusicScheduler();
@@ -97,7 +110,6 @@ function ensureAudioEngine() {
     } catch (e) { return null; }
 }
 
-// Graceful hardware audio teardown (stops oscillators & closes AudioContext cleanly on exit/close)
 function disposeAudioEngine() {
     stopMusicScheduler();
     mitadruAudio.pause();
@@ -122,12 +134,6 @@ function disposeAudioEngine() {
     audioCtx = null;
     resetMusicTimings();
     try { if (oldCtx.state !== 'closed') oldCtx.close().catch(() => {}); } catch (e) {}
-}
-
-function setMasterVolumeGain(val) {
-    if (masterGain && audioCtx && audioCtx.state === 'running') {
-        masterGain.gain.setTargetAtTime(Math.max(0.0001, val), audioCtx.currentTime, 0.03);
-    }
 }
 
 function updateEnginePitch() {
@@ -381,15 +387,22 @@ async function loadCustomSongForActiveAccount() {
     try {
         const db = await openSongsIDB();
         const rec = await new Promise(res => { const req = db.transaction('songs', 'readonly').objectStore('songs').get(acc.uid); req.onsuccess = () => res(req.result || null); req.onerror = () => res(null); });
+        if (!RS.state.activeAccount || RS.state.activeAccount.uid !== acc.uid) return;
         if (rec && rec.buffer) {
             customSongObjUrl = URL.createObjectURL(new Blob([rec.buffer], { type: rec.mimeType || 'audio/mpeg' }));
             customAudio.src = customSongObjUrl; customAudio.loop = true;
             if (stEl) stEl.innerText = `✓ ${rec.fileName} (${(rec.sizeBytes / 1048576).toFixed(1)} MB)`;
             if (subEl) subEl.innerText = rec.fileName; if (rmBtn) rmBtn.classList.remove('hidden');
+            if (RS.syncOstButtonsUI) RS.syncOstButtonsUI();
+            syncExternalTracks();
         } else {
             customAudio.pause(); customAudio.removeAttribute('src');
             if (stEl) stEl.innerText = 'Custom Track (≤ 20 MB)'; if (subEl) subEl.innerText = 'None'; if (rmBtn) rmBtn.classList.add('hidden');
-            if (RS.state.globalSettings.audio.ostMode === 'custom' && RS.selectOstMode) RS.selectOstMode('synth');
+            if (RS.state.globalSettings.audio.ostMode === 'custom') {
+                RS.state.globalSettings.audio.ostMode = 'synth';
+                if (RS.syncOstButtonsUI) RS.syncOstButtonsUI();
+                syncExternalTracks();
+            }
         }
         renderDevCustomSongsList();
     } catch (e) {}
