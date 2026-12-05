@@ -1011,16 +1011,22 @@ function closeInboxModal() {
 async function saveAccountCustomizationAtomic(acc) {
     if (!acc) return false;
     const curS = cl.seasonStatusCache.seasonNum;
+
+    const ai = cl.lbAllCache.findIndex(e => e.pubId === acc.pubId);
+    if (ai >= 0) {
+        acc.stats.allTimeBest = Math.max(acc.stats.allTimeBest || 0, Number(cl.lbAllCache[ai].score) || 0);
+        acc.stats.bestEpoch = Math.max(acc.stats.bestEpoch || 1, Number(cl.lbAllCache[ai].epoch) || 1);
+    }
+
     const rosterEntry = buildRosterEntry(acc, curS);
     cl.rosterCache[acc.pubId] = rosterEntry;
 
-    const ai = cl.lbAllCache.findIndex(e => e.pubId === acc.pubId);
-    const updatedAll = ai >= 0 ? buildLeaderboardEntry(acc, cl.lbAllCache[ai].score, cl.lbAllCache[ai].epoch, cl.lbAllCache[ai].ts) : null;
+    const updatedAll = ai >= 0 ? buildLeaderboardEntry(acc, rosterEntry.allTimeBest, rosterEntry.bestEpoch, cl.lbAllCache[ai].ts) : null;
     if (updatedAll) cl.lbAllCache[ai] = updatedAll;
 
     const seaArr = cl.lbSeasonCache[curS] || [];
     const si = seaArr.findIndex(e => e.pubId === acc.pubId);
-    const updatedSea = si >= 0 ? buildLeaderboardEntry(acc, seaArr[si].score, seaArr[si].epoch, seaArr[si].ts) : null;
+    const updatedSea = si >= 0 ? buildLeaderboardEntry(acc, seaArr[si].score, Math.max(rosterEntry.bestEpoch, Number(seaArr[si].epoch) || 1), seaArr[si].ts) : null;
     if (updatedSea) seaArr[si] = updatedSea;
 
     const res = await fbPlayerAtomicPatch(acc, a => {
