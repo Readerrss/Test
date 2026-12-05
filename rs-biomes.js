@@ -25,7 +25,7 @@ function getGlowSprite(key, c0, c1, c2 = 'rgba(0,0,0,0)') {
     g.addColorStop(0, c0);
     g.addColorStop(0.45, c1);
     g.addColorStop(1, c2);
-    sc.fillStyle = g;
+    sc.fillStyle = g;renderCosmicSingularityScene
     sc.fillRect(0, 0, 64, 64);
     glowSpriteCache.set(key, spr);
     return spr;
@@ -349,12 +349,11 @@ const COSMIC_FIELD_DATA = (() => {
 // 4. ULTRA-SMOOTH, GPU-OPTIMIZED COSMIC SINGULARITY (TEXTURED NEBULA + GARGANTUA + QUASAR)
 // =========================================================================
 function renderCosmicSingularityScene(W, H, horizonY, now, pal) {
-    const bhR = Math.max(14, Math.min(W * 0.095, horizonY * 0.278));
     const gfx = RS.state.globalSettings.graphics;
     const isMob = RS.state.ui.isMobileHardware;
     const pScale = Math.max(0.25, Math.min(1.4, gfx.particles || 0.65));
 
-    const bhR = Math.min(W * 0.095, horizonY * 0.278);
+    const bhR = Math.max(14, Math.min(W * 0.095, horizonY * 0.278));
     const cx = W * 0.5;
     const cy = horizonY - bhR * 1.58;
     const tilt = -0.13 + Math.sin(now * 0.00045) * 0.014;
