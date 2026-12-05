@@ -89,6 +89,7 @@ const C = {
     LS_ACTIVE_UID: 'rs_v6_active_uid',
     LS_LAST_OUT_UID: 'rs_v6_last_out_uid',
     LS_DEVICE_CFG: 'rs_v6_device_cfg',
+    LS_ACC_CFG_PREFIX: 'rs_v6_cfg_',
     SONGS_IDB_NAME: 'RoadSenseAudioTracks_v6',
     CANONICAL_DEV_UID: '84729160538274195',
     CANONICAL_DEV_PUB_ID: 'p_9c4e71b82f05a3',
@@ -215,7 +216,7 @@ const CLASS_SCALE_STOPPERS = {
 };
 
 // =========================================================================
-// 3. SAFE STORAGE, IDB & DOM UTILITIES
+// 3. SAFE STORAGE, PER-ACCOUNT SETTINGS & IDB UTILITIES
 // =========================================================================
 function toArraySafe(val) {
     if (Array.isArray(val)) return val.filter(Boolean);
@@ -328,7 +329,7 @@ function getSkinChromaPalette(skinId, cust, now) {
 
 function getDefaultGlobalSettings() {
     return {
-        difficulty: 'easy', autoCycleBiomes: true, selectedBiomeIdx: 0,
+        difficulty: 'easy', autoCycleBiomes: true, selectedBiomeIdx: 0, updatedAt: 0,
         audio: { master: 0.95, music: 0.90, menuMusic: 0.85, engine: 0.80, sfx: 0.92, uiClick: 0.85, ostMode: 'synth' },
         controls: {
             mobileMode: 'buttons', doubleTapNitro: true, invertGyro: false, gyroSensitivity: 0.65,
@@ -341,20 +342,121 @@ function getDefaultGlobalSettings() {
     };
 }
 
-const globalSettings = (() => {
+function sanitizeGlobalSettings(raw, isDev = false) {
     const def = getDefaultGlobalSettings();
-    const raw = lsGetJson(C.LS_DEVICE_CFG, null);
-    if (!raw || typeof raw !== 'object') return def;
-    return {
-        difficulty: DIFFICULTY_PRESETS[raw.difficulty] ? raw.difficulty : def.difficulty,
-        autoCycleBiomes: raw.autoCycleBiomes !== undefined ? Boolean(raw.autoCycleBiomes) : true,
-        selectedBiomeIdx: Math.max(0, Math.min(13, parseInt(raw.selectedBiomeIdx, 10) || 0)),
-        audio: { ...def.audio, ...(raw.audio || {}) },
-        controls: { ...def.controls, ...(raw.controls || {}), binds: { ...def.controls.binds, ...((raw.controls && raw.controls.binds) || {}) } },
-        graphics: { ...def.graphics, ...(raw.graphics || {}) }
+    const r = (raw && typeof raw === 'object') ? raw : {};
+    const ra = (r.audio && typeof r.audio === 'object') ? r.audio : {};
+    const rc = (r.controls && typeof r.controls === 'object') ? r.controls : {};
+    const rb = (rc.binds && typeof rc.binds === 'object') ? rc.binds : {};
+    const rg = (r.graphics && typeof r.graphics === 'object') ? r.graphics : {};
+
+    const clampNum = (v, min, max, fb, decimals = 3) => {
+        const n = Number(v);
+        if (!Number.isFinite(n)) return fb;
+        const c = Math.max(min, Math.min(max, n));
+        const p = Math.pow(10, decimals);
+        return Math.round(c * p) / p;
     };
+    const sanitizeBind = (arr, fb) => {
+        const list = toArraySafe(arr)
+            .map(x => String(x || '').toLowerCase())
+            .filter(s => s.length >= 1 && s.length <= 16)
+            .slice(0, 4);
+        return list.length ? [...new Set(list)] : [...fb];
+    };
+
+    const rawOst = String(ra.ostMode || 'synth');
+    const ostMode = (rawOst === 'custom' || (rawOst === 'mitadru' && isDev)) ? rawOst : 'synth';
+    const rawMob = String(rc.mobileMode || 'buttons');
+    const mobileMode = (rawMob === 'drag' || rawMob === 'tilt') ? rawMob : 'buttons';
+    const rawPreset = String(rg.preset || 'medium');
+    const preset = (rawPreset === 'low' || rawPreset === 'medium' || rawPreset === 'high' || rawPreset === 'ultra' || rawPreset === 'custom') ? rawPreset : 'medium';
+
+    return {
+        difficulty: DIFFICULTY_PRESETS[r.difficulty] ? r.difficulty : def.difficulty,
+        autoCycleBiomes: r.autoCycleBiomes !== undefined ? Boolean(r.autoCycleBiomes) : def.autoCycleBiomes,
+        selectedBiomeIdx: clampNum(r.selectedBiomeIdx, 0, 13, def.selectedBiomeIdx, 0),
+        updatedAt: Math.max(0, Math.round(Number(r.updatedAt) || 0)),
+        audio: {
+            master: clampNum(ra.master, 0, 1, def.audio.master, 3),
+            music: clampNum(ra.music, 0, 1, def.audio.music, 3),
+            menuMusic: clampNum(ra.menuMusic, 0, 1, def.audio.menuMusic, 3),
+            engine: clampNum(ra.engine, 0, 1, def.audio.engine, 3),
+            sfx: clampNum(ra.sfx, 0, 1, def.audio.sfx, 3),
+            uiClick: clampNum(ra.uiClick, 0, 1, def.audio.uiClick, 3),
+            ostMode
+        },
+        controls: {
+            mobileMode,
+            doubleTapNitro: rc.doubleTapNitro !== undefined ? Boolean(rc.doubleTapNitro) : def.controls.doubleTapNitro,
+            invertGyro: rc.invertGyro !== undefined ? Boolean(rc.invertGyro) : def.controls.invertGyro,
+            gyroSensitivity: clampNum(rc.gyroSensitivity, 0.2, 1.0, def.controls.gyroSensitivity, 3),
+            binds: {
+                left: sanitizeBind(rb.left, def.controls.binds.left),
+                right: sanitizeBind(rb.right, def.controls.binds.right),
+                nitro: sanitizeBind(rb.nitro, def.controls.binds.nitro),
+                brake: sanitizeBind(rb.brake, def.controls.binds.brake),
+                emp: sanitizeBind(rb.emp, def.controls.binds.emp),
+                hideui: sanitizeBind(rb.hideui, def.controls.binds.hideui)
+            }
+        },
+        graphics: {
+            preset,
+            filter: VALID_FILTERS.has(rg.filter) ? rg.filter : def.graphics.filter,
+            resScale: clampNum(rg.resScale, 0.6, 1.5, def.graphics.resScale, 2),
+            roadSlices: clampNum(rg.roadSlices, 16, 48, def.graphics.roadSlices, 0),
+            particles: clampNum(rg.particles, 0, 1.5, def.graphics.particles, 2),
+            bloom: rg.bloom !== undefined ? Boolean(rg.bloom) : def.graphics.bloom,
+            shake: rg.shake !== undefined ? Boolean(rg.shake) : def.graphics.shake,
+            transitions: rg.transitions !== undefined ? Boolean(rg.transitions) : def.graphics.transitions,
+            scanlines: rg.scanlines !== undefined ? Boolean(rg.scanlines) : def.graphics.scanlines,
+            pillars: rg.pillars !== undefined ? Boolean(rg.pillars) : def.graphics.pillars,
+            reflections: rg.reflections !== undefined ? Boolean(rg.reflections) : def.graphics.reflections,
+            speedLines: rg.speedLines !== undefined ? Boolean(rg.speedLines) : def.graphics.speedLines,
+            hudBoxes: rg.hudBoxes !== undefined ? Boolean(rg.hudBoxes) : def.graphics.hudBoxes,
+            legacyModels: rg.legacyModels !== undefined ? Boolean(rg.legacyModels) : def.graphics.legacyModels
+        }
+    };
+}
+
+function loadAccountSettingsLocal(uid, isDev = false) {
+    if (!uid || !/^\d{17}$/.test(uid)) return null;
+    const raw = lsGetJson(C.LS_ACC_CFG_PREFIX + uid, null);
+    return raw ? sanitizeGlobalSettings(raw, isDev) : null;
+}
+function saveAccountSettingsLocal(uid, settingsObj, isDev = false) {
+    if (!uid || !/^\d{17}$/.test(uid)) return;
+    lsSet(C.LS_ACC_CFG_PREFIX + uid, JSON.stringify(sanitizeGlobalSettings(settingsObj, isDev)));
+}
+function removeAccountSettingsLocal(uid) {
+    if (!uid || !/^\d{17}$/.test(uid)) return;
+    lsRemove(C.LS_ACC_CFG_PREFIX + uid);
+}
+
+const initialSavedUid = lsGet(C.LS_ACTIVE_UID, '');
+const initialGlobalSettings = (() => {
+    if (/^\d{17}$/.test(initialSavedUid)) {
+        const perAcc = loadAccountSettingsLocal(initialSavedUid, initialSavedUid === C.CANONICAL_DEV_UID);
+        if (perAcc) return perAcc;
+    }
+    return sanitizeGlobalSettings(lsGetJson(C.LS_DEVICE_CFG, null), false);
 })();
-function saveGlobalSettings() { lsSet(C.LS_DEVICE_CFG, JSON.stringify(RS.state.globalSettings)); }
+
+function saveGlobalSettings(syncCloud = true) {
+    const acc = RS.state.activeAccount;
+    const isDev = Boolean(acc && acc.isDev);
+    const clean = sanitizeGlobalSettings({ ...RS.state.globalSettings, updatedAt: Date.now() }, isDev);
+    RS.state.globalSettings = clean;
+    if (acc && acc.uid) {
+        acc.settings = clean;
+        saveAccountSettingsLocal(acc.uid, clean, isDev);
+        if (syncCloud && RS.cloud && RS.cloud.scheduleAccountSettingsSync) {
+            RS.cloud.scheduleAccountSettingsSync();
+        }
+    } else {
+        lsSet(C.LS_DEVICE_CFG, JSON.stringify(clean));
+    }
+}
 
 // =========================================================================
 // 4. SHARED RUNTIME STATE & CANVAS REFERENCES
@@ -549,7 +651,7 @@ RS.domCache = domCache;
 RS.state = {
     activeAccount: null,
     biomeIdx: 0,
-    globalSettings,
+    globalSettings: initialGlobalSettings,
     gameState: {
         running: false, paused: false, score: 0, epoch: 1, combo: 1.0, nearMisses: 0,
         armor: 100, nitroFuel: 100, empCharge: 100, distanceM: 0, speedMps: 25,
@@ -587,7 +689,7 @@ RS.state = {
         activeGarageChannel: 'bodyPrimary',
         activeChannelHsl: hexToHsl(DEFAULT_VEHICLE_CUST.bodyPrimary),
         inboxTab: 'new', showNewUidBanner: false, menuCruiseDist: 0,
-        colorSyncDebounceTimer: null, renderFrozenNow: 0
+        colorSyncDebounceTimer: null, settingsSyncDebounceTimer: null, renderFrozenNow: 0
     },
     revealState: { menuTag: false, menuUid: false, prevTag: false, prevUid: false, profTag: false, profUid: false }
 };
@@ -596,7 +698,8 @@ RS.util = {
     normalizeHexColor, hexToHsl, hslToHex, colorWithAlpha,
     toArraySafe, lsGet, lsSet, lsRemove, lsGetJson, openSongsIDB,
     getSeasonFeaturedSkin, getSkinChromaPalette,
-    getDefaultGlobalSettings, saveGlobalSettings,
+    getDefaultGlobalSettings, sanitizeGlobalSettings,
+    loadAccountSettingsLocal, saveAccountSettingsLocal, removeAccountSettingsLocal, saveGlobalSettings,
     setTextCached, setWidthCached, escapeHtml, formatUidSpaced, formatRelativeTime, formatCountdown,
     showToast, copyTextReliable, askConfirm, resolveConfirmModal,
     isStandalonePwa, detectDeviceHardware,
