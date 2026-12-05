@@ -1,6 +1,3 @@
-
-1. rs-biomes.js
-
 (() => {
 'use strict';
 
