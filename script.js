@@ -17,7 +17,7 @@ const {
 } = RS;
 const {
     normalizeHexColor, hexToHsl, hslToHex, lsGet, lsRemove,
-    getDefaultGlobalSettings, saveGlobalSettings,
+    getDefaultGlobalSettings, sanitizeGlobalSettings, removeAccountSettingsLocal, saveGlobalSettings,
     setTextCached, showToast, askConfirm, resolveConfirmModal, detectDeviceHardware,
     getDistanceForEpoch, getEpochFromDistance, projectX
 } = RS.util;
@@ -52,6 +52,9 @@ function syncGarageColorStudioUI(rebuildSwatches = false) {
     const cust = RS.state.activeAccount ? RS.state.activeAccount.custom : DEFAULT_VEHICLE_CUST;
     const ch = ui.activeGarageChannel, meta = COLOR_CHANNEL_META[ch] || COLOR_CHANNEL_META.bodyPrimary;
     const hex = normalizeHexColor(cust[ch], DEFAULT_VEHICLE_CUST[ch]), { h, s, l } = ui.activeChannelHsl;
+    const skMeta = SEASON_FX_SKINS.find(sk => sk.id === (cust.nitroSkin || 'standard'));
+    const chromaBan = document.getElementById('garageChromaOverrideBanner');
+    if (chromaBan) chromaBan.classList.toggle('hidden', !(skMeta && skMeta.allInOne));
 
     Object.keys(COLOR_CHANNEL_META).forEach(k => {
         const tab = document.getElementById(`chanTab_${k}`); if (tab) tab.classList.toggle('active', k === ch);
@@ -88,7 +91,7 @@ function commitActiveColorChange(syncImmediately = false) {
     if (ui.colorSyncDebounceTimer) { clearTimeout(ui.colorSyncDebounceTimer); ui.colorSyncDebounceTimer = null; }
     const doSave = () => { if (RS.state.activeAccount) RS.cloud.saveAccountCustomizationAtomic(RS.state.activeAccount); };
     if (syncImmediately) doSave();
-    else ui.colorSyncDebounceTimer = setTimeout(() => { ui.colorSyncDebounceTimer = null; doSave(); }, 550);
+    else ui.colorSyncDebounceTimer = setTimeout(() => { ui.colorSyncDebounceTimer = null; doSave(); }, 500);
 }
 
 function applyLiveHslToActiveChannel(h, s, l, isFinalRelease = false) {
@@ -96,8 +99,7 @@ function applyLiveHslToActiveChannel(h, s, l, isFinalRelease = false) {
     ui.activeChannelHsl = { h: Math.max(0, Math.min(359, Math.round(h))), s: Math.max(0, Math.min(100, Math.round(s))), l: Math.max(0, Math.min(100, Math.round(l))) };
     RS.state.activeAccount.custom[ui.activeGarageChannel] = hslToHex(ui.activeChannelHsl.h, ui.activeChannelHsl.s, ui.activeChannelHsl.l);
     syncGarageColorStudioUI(false);
-    if (isFinalRelease) commitActiveColorChange(true);
-    else { if (ui.colorSyncDebounceTimer) clearTimeout(ui.colorSyncDebounceTimer); ui.colorSyncDebounceTimer = setTimeout(() => commitActiveColorChange(false), 450); }
+    commitActiveColorChange(isFinalRelease);
 }
 
 function pickGarageSwatch(hex) {
@@ -111,7 +113,7 @@ function pickGarageSwatch(hex) {
 function handleColorHexInput(rawVal) {
     if (!RS.state.activeAccount) return;
     const val = String(rawVal || '').trim();
-    if (/^#?[0-9a-fA-F]{6}$/.test(val)) {
+    if (/^#?([0-9a-fA-F]{6}|[0-9a-fA-F]{3})$/.test(val)) {
         const clean = normalizeHexColor(val);
         RS.state.activeAccount.custom[ui.activeGarageChannel] = clean;
         ui.activeChannelHsl = hexToHsl(clean);
@@ -248,13 +250,14 @@ function syncBiomeForEpoch(isInit = false) {
         }
         if (RS.state.globalSettings.autoCycleBiomes) {
             const pool = isBiomeUnlockedForAccount(C.EPOCH_250_INDEX) ? 14 : 13, nextIdx = Math.floor((gs.epoch - 1) / 10) % pool;
-            if (nextIdx !== RS.state.biomeIdx || isInit) { RS.state.biomeIdx = nextIdx; RS.biomes.invalidateBiomeCache(); if (!isInit) spawnFloat(`🌍 ${BIOME_THEMES[RS.state.biomeIdx].label.toUpperCase()}`, '#38bdf8', -48); }
+            if (nextIdx !== RS.state.biomeIdx || isInit) { RS.state.biomeIdx = nextIdx; RS.biomes.invalidateBiomeCache(); if (!isInit && gs.running) spawnFloat(`🌍 ${BIOME_THEMES[RS.state.biomeIdx].label.toUpperCase()}`, '#38bdf8', -48); }
         } else {
             RS.state.biomeIdx = isBiomeUnlockedForAccount(RS.state.globalSettings.selectedBiomeIdx) ? RS.state.globalSettings.selectedBiomeIdx : 0;
             RS.biomes.invalidateBiomeCache();
         }
     }
     setTextCached('hudBiomeName', BIOME_THEMES[RS.state.biomeIdx].label);
+    RS.cloud.refreshQuickLoadoutStrip();
 }
 
 function checkPhantomFlash(prevLane) {
@@ -276,7 +279,13 @@ function setDiscreteTargetLane(laneInt) {
     if (c !== prev) { gs.targetLane = c; gs.egoRoll = (c > prev ? 1 : -1) * 0.14; RS.audio.playSfx('steer'); checkPhantomFlash(prev); }
 }
 function steerLane(dir) { if (gs.running && !gs.paused) setDiscreteTargetLane(Math.round(gs.targetLane) + dir); }
-function setBoosting(active) { const next = Boolean(active && gs.nitroFuel > 2); if (next && !gs.boosting && gs.running && !gs.paused) RS.audio.playSfx('nitro'); gs.boosting = next; }
+function clearDoubleTapBoostTimer() { if (dtBoostTimer) { clearTimeout(dtBoostTimer); dtBoostTimer = null; } }
+function setBoosting(active, fromDoubleTap = false) {
+    if (!fromDoubleTap) clearDoubleTapBoostTimer();
+    const next = Boolean(active && gs.nitroFuel > 2);
+    if (next && !gs.boosting && gs.running && !gs.paused) RS.audio.playSfx('nitro');
+    gs.boosting = next;
+}
 function setBraking(active) { gs.braking = Boolean(active); }
 
 function triggerNeuralEmp() {
@@ -450,6 +459,7 @@ function updateGamePhysics(dt, now) {
 }
 
 function triggerGameOver() {
+    clearDoubleTapBoostTimer();
     gs.running = false; gs.ep250WarnTimer = 0; gs.hitFlashTimer = 0; gs.boosting = false; gs.braking = false;
     RS.audio.resetMusicTimings();
     document.getElementById('atmosphereOverlay').classList.remove('hit-flash');
@@ -482,12 +492,71 @@ function triggerGameOver() {
 }
 
 // =========================================================================
-// 3. SETTINGS HUB, AUDIO, GRAPHICS & CONTROLS UI
+// 3. UNIFIED PER-ACCOUNT SETTINGS HYDRATION & SETTINGS HUB
 // =========================================================================
+function applyGlobalSettingsToRuntime(skipResize = false) {
+    const acc = RS.state.activeAccount;
+    const gSet = sanitizeGlobalSettings(RS.state.globalSettings, Boolean(acc && acc.isDev));
+    RS.state.globalSettings = gSet;
+    if (acc) acc.settings = gSet;
+
+    // 1. Game: Difficulty & Biome
+    setTextCached('diffCurrentLabel', (DIFFICULTY_PRESETS[gSet.difficulty] || DIFFICULTY_PRESETS.easy).label);
+    ['easy', 'normal', 'hard', 'void'].forEach(k => {
+        const b = document.getElementById(`diffBtn_${k}`);
+        if (b) b.className = k === gSet.difficulty ? 'btn btn-sm btn-emerald active' : 'btn btn-sm';
+    });
+    if (gs.running && gs.epoch === 250) {
+        RS.state.biomeIdx = C.EPOCH_250_INDEX;
+    } else if (!gSet.autoCycleBiomes && isBiomeUnlockedForAccount(gSet.selectedBiomeIdx)) {
+        RS.state.biomeIdx = gSet.selectedBiomeIdx;
+    } else if (gs.running) {
+        const pool = isBiomeUnlockedForAccount(C.EPOCH_250_INDEX) ? 14 : 13;
+        RS.state.biomeIdx = Math.floor((gs.epoch - 1) / 10) % pool;
+    } else {
+        RS.state.biomeIdx = 0;
+    }
+    RS.biomes.invalidateBiomeCache();
+    setTextCached('hudBiomeName', (BIOME_THEMES[RS.state.biomeIdx] || BIOME_THEMES[0]).label);
+    buildBiomeSelectorGrid();
+
+    // 2. Audio: Volumes, Master Gain, OST Mode, EQ
+    buildVolumeSlidersUI();
+    RS.audio.setMasterVolumeGain(gSet.audio.master);
+    syncOstButtonsUI();
+    RS.audio.syncExternalTracks();
+    RS.audio.updateEnginePitch();
+    RS.audio.updateEqVisuals(gs.running && !gs.paused);
+
+    // 3. Controls: Mobile Mode, Gyro, Double-Tap, PC Keybinds
+    const mode = gSet.controls.mobileMode;
+    ['buttons', 'drag', 'tilt'].forEach(m => { const b = document.getElementById(`mobCtrl_${m}`); if (b) b.className = m === mode ? 'btn btn-sm btn-sky active' : 'btn btn-sm'; });
+    const leftGrp = document.getElementById('mobileLeftTouchGroup');
+    if (leftGrp) leftGrp.style.display = mode === 'buttons' ? 'flex' : 'none';
+    const gb = document.getElementById('gyroCalibrationBox');
+    if (gb) { gb.style.opacity = mode === 'tilt' ? '1' : '0.4'; gb.style.pointerEvents = mode === 'tilt' ? 'auto' : 'none'; }
+    const gPct = Math.round(gSet.controls.gyroSensitivity * 100);
+    setTextCached('gyroSpeedLabel', `${gPct}%`);
+    const gSld = document.getElementById('gyroSpeedSlider'); if (gSld) gSld.value = gPct;
+    syncMobileControlTogglesUI();
+    buildKeybindGridUI();
+
+    // 4. Graphics: Presets, Sliders, Toggles, Scanlines, Optic Filter, Resolution
+    document.getElementById('atmosphereOverlay').classList.toggle('scanlines-active', Boolean(gSet.graphics.scanlines));
+    buildGraphicsUI();
+    if (!skipResize) resizeGameCanvas();
+
+    RS.cloud.refreshQuickLoadoutStrip();
+}
+
 function openSettingsModal(tab = 'game') {
     if (!RS.state.activeAccount) { showToast('Sign in or create an account first.', 'err'); return; }
     RS.audio.ensureAudioEngine();
-    if (gs.running && !gs.paused) { gs.paused = true; gs.boosting = false; gs.braking = false; RS.audio.resetMusicTimings(); RS.audio.syncExternalTracks(); RS.audio.updateEnginePitch(); RS.audio.updateEqVisuals(false); }
+    if (gs.running && !gs.paused) {
+        clearDoubleTapBoostTimer();
+        gs.paused = true; gs.boosting = false; gs.braking = false;
+        RS.audio.resetMusicTimings(); RS.audio.syncExternalTracks(); RS.audio.updateEnginePitch(); RS.audio.updateEqVisuals(false);
+    }
     setTextCached('settingsModalTitle', gs.running ? '⏸ PAUSED' : '⚙️ SETTINGS');
     document.getElementById('resumeOrCloseSettingsBtn').innerText = gs.running ? '▶ Resume' : '← Back';
     document.getElementById('inGameRestartBtn').classList.toggle('hidden', !gs.running);
@@ -504,6 +573,7 @@ function resumeFromSettings() {
     RS.audio.ensureAudioEngine();
     if (ui.awaitingRebindAction) { ui.awaitingRebindAction = null; refreshKeybindLabels(); }
     if (ui.colorSyncDebounceTimer) commitActiveColorChange(true);
+    RS.cloud.flushAccountSettingsSync();
     document.getElementById('pauseSettingsModal').style.display = 'none';
     if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
     if (gs.running) {
@@ -539,12 +609,13 @@ function syncDevUiVisibility() {
     if (gm) { gm.innerText = (ui.devGodModeActive && isDev) ? '⚡ God: ON' : '🛡️ God: OFF'; gm.className = (ui.devGodModeActive && isDev) ? 'btn btn-xs btn-god-active' : 'btn btn-xs btn-sky'; }
 }
 
-function setDifficulty(key) {
+function setDifficulty(key, save = true) {
     const gSet = RS.state.globalSettings;
     gSet.difficulty = DIFFICULTY_PRESETS[key] ? key : 'easy';
     setTextCached('diffCurrentLabel', DIFFICULTY_PRESETS[gSet.difficulty].label);
     ['easy', 'normal', 'hard', 'void'].forEach(k => { const b = document.getElementById(`diffBtn_${k}`); if (b) b.className = k === gSet.difficulty ? 'btn btn-sm btn-emerald active' : 'btn btn-sm'; });
-    RS.cloud.refreshQuickLoadoutStrip(); saveGlobalSettings();
+    RS.cloud.refreshQuickLoadoutStrip();
+    if (save) saveGlobalSettings();
 }
 
 function buildBiomeSelectorGrid() {
@@ -554,19 +625,41 @@ function buildBiomeSelectorGrid() {
     el.innerHTML = BIOME_THEMES.map((b, i) => {
         const unl = isBiomeUnlockedForAccount(i);
         if (!unl) return `<button type="button" disabled class="btn btn-xs" style="justify-content:flex-start;opacity:0.45;">🔒 ${b.isEpoch250Special ? 'Ep 250' : 'Ep ' + b.unlockEpoch} • ${b.label}</button>`;
-        return `<button type="button" class="btn btn-xs ${i === RS.state.biomeIdx ? 'btn-sky active' : ''}" style="justify-content:flex-start;" onclick="selectManualBiome(${i})">${b.label}</button>`;
+        const active = gSet.autoCycleBiomes ? (i === RS.state.biomeIdx) : (i === gSet.selectedBiomeIdx);
+        return `<button type="button" class="btn btn-xs ${active ? 'btn-sky active' : ''}" style="justify-content:flex-start;" onclick="selectManualBiome(${i})">${b.label}</button>`;
     }).join('');
 }
 function selectManualBiome(i) {
     if (!isBiomeUnlockedForAccount(i)) return;
-    RS.state.biomeIdx = i; RS.state.globalSettings.selectedBiomeIdx = i; RS.state.globalSettings.autoCycleBiomes = false;
-    RS.biomes.invalidateBiomeCache(); setTextCached('hudBiomeName', BIOME_THEMES[i].label);
+    RS.state.globalSettings.selectedBiomeIdx = i;
+    RS.state.globalSettings.autoCycleBiomes = false;
+    const isLocked250 = Boolean(gs.running && gs.epoch === 250 && !(RS.state.activeAccount && RS.state.activeAccount.isDev));
+    if (isLocked250) {
+        showToast('🌌 Locked to Singularity during Epoch 250 — choice saved for after!', 'info');
+    } else {
+        RS.state.biomeIdx = i;
+        RS.biomes.invalidateBiomeCache();
+        setTextCached('hudBiomeName', BIOME_THEMES[i].label);
+    }
     buildBiomeSelectorGrid(); RS.cloud.refreshQuickLoadoutStrip(); saveGlobalSettings();
 }
-function toggleAutoBiomeCycle() { RS.state.globalSettings.autoCycleBiomes = !RS.state.globalSettings.autoCycleBiomes; buildBiomeSelectorGrid(); saveGlobalSettings(); }
+function toggleAutoBiomeCycle() {
+    RS.state.globalSettings.autoCycleBiomes = !RS.state.globalSettings.autoCycleBiomes;
+    if (gs.running) syncBiomeForEpoch(true);
+    else {
+        RS.state.biomeIdx = (!RS.state.globalSettings.autoCycleBiomes && isBiomeUnlockedForAccount(RS.state.globalSettings.selectedBiomeIdx))
+            ? RS.state.globalSettings.selectedBiomeIdx : 0;
+        RS.biomes.invalidateBiomeCache();
+        setTextCached('hudBiomeName', BIOME_THEMES[RS.state.biomeIdx].label);
+    }
+    buildBiomeSelectorGrid(); RS.cloud.refreshQuickLoadoutStrip(); saveGlobalSettings();
+}
 function resetGameSettingsOnly() {
-    setDifficulty('easy'); RS.state.globalSettings.autoCycleBiomes = true; RS.state.globalSettings.selectedBiomeIdx = 0; RS.state.biomeIdx = 0;
-    RS.biomes.invalidateBiomeCache(); setTextCached('hudBiomeName', BIOME_THEMES[0].label);
+    setDifficulty('easy', false);
+    RS.state.globalSettings.autoCycleBiomes = true;
+    RS.state.globalSettings.selectedBiomeIdx = 0;
+    if (gs.running) syncBiomeForEpoch(true);
+    else { RS.state.biomeIdx = 0; RS.biomes.invalidateBiomeCache(); setTextCached('hudBiomeName', BIOME_THEMES[0].label); }
     buildBiomeSelectorGrid(); RS.cloud.refreshQuickLoadoutStrip(); saveGlobalSettings();
 }
 
@@ -575,12 +668,13 @@ function buildVolumeSlidersUI() {
     const sl = [{ k: 'master', l: '🔊 Master' }, { k: 'music', l: '🎵 Game OST' }, { k: 'menuMusic', l: '🎹 Menu Music' }, { k: 'engine', l: '🏎️ Engine' }, { k: 'sfx', l: '⚡ SFX & EMP' }, { k: 'uiClick', l: '🖱️ UI Clicks' }];
     document.getElementById('volumeSlidersGrid').innerHTML = sl.map(s => { const p = Math.round((aud[s.k] || 0) * 100); RS.domCache[`volLbl_${s.k}`] = `${p}%`; return `<div><div class="row-between" style="font-size:10px;"><span style="color:var(--text-muted);">${s.l}</span><span id="volLbl_${s.k}" style="color:#7dd3fc;">${p}%</span></div><input type="range" id="volSld_${s.k}" min="0" max="100" value="${p}" oninput="updateVolumeSetting('${s.k}',this.value)"></div>`; }).join('');
 }
-function updateVolumeSetting(ch, val) {
+function updateVolumeSetting(ch, val, save = true) {
     const n = Math.max(0, Math.min(100, parseInt(val, 10) || 0)) / 100;
     RS.state.globalSettings.audio[ch] = n; setTextCached(`volLbl_${ch}`, `${Math.round(n * 100)}%`);
     const s = document.getElementById(`volSld_${ch}`); if (s && String(s.value) !== String(Math.round(n * 100))) s.value = Math.round(n * 100);
     if (ch === 'master') RS.audio.setMasterVolumeGain(n);
-    RS.audio.syncExternalTracks(); RS.audio.updateEnginePitch(); saveGlobalSettings();
+    RS.audio.syncExternalTracks(); RS.audio.updateEnginePitch(); RS.audio.updateEqVisuals(gs.running && !gs.paused);
+    if (save) saveGlobalSettings();
 }
 function syncOstButtonsUI() {
     const canMix = Boolean(RS.state.activeAccount && RS.state.activeAccount.isDev), cur = RS.state.globalSettings.audio.ostMode;
@@ -590,12 +684,18 @@ function syncOstButtonsUI() {
     setTextCached('hudOstShortLabel', cur === 'mitadru' ? 'MIXTAPE' : (cur === 'custom' ? 'CUSTOM' : 'SYNTH'));
     setTextCached('ostLockStatus', cur === 'mitadru' ? 'Mixtape' : (cur === 'custom' ? 'Custom' : 'Cyber-Synth'));
 }
-function selectOstMode(mode) {
+function selectOstMode(mode, save = true) {
     if (mode === 'mitadru' && !(RS.state.activeAccount && RS.state.activeAccount.isDev)) mode = 'synth';
     if (mode === 'custom' && !RS.audio.hasCustomSongLoaded()) { setTextCached('customSongStatusText', 'Upload a song first.'); return; }
-    RS.state.globalSettings.audio.ostMode = mode; syncOstButtonsUI(); RS.audio.syncExternalTracks(); saveGlobalSettings();
+    RS.state.globalSettings.audio.ostMode = mode; syncOstButtonsUI(); RS.audio.syncExternalTracks();
+    if (save) saveGlobalSettings();
 }
-function resetSoundSettingsOnly() { const def = getDefaultGlobalSettings().audio; Object.keys(def).forEach(k => { if (k !== 'ostMode') updateVolumeSetting(k, Math.round(def[k] * 100)); }); selectOstMode('synth'); }
+function resetSoundSettingsOnly() {
+    const def = getDefaultGlobalSettings().audio;
+    Object.keys(def).forEach(k => { if (k !== 'ostMode') updateVolumeSetting(k, Math.round(def[k] * 100), false); });
+    selectOstMode('synth', false);
+    saveGlobalSettings();
+}
 
 function buildGraphicsUI() {
     const g = RS.state.globalSettings.graphics;
@@ -612,11 +712,31 @@ function syncGfxSlidersDOM() {
     document.getElementById('gfxSlicesSlider').value = g.roadSlices;
     document.getElementById('gfxParticleSlider').value = Math.round(g.particles * 100);
 }
-function applyGraphicsPreset(k) { Object.assign(RS.state.globalSettings.graphics, { preset: k, ...(GRAPHICS_PRESETS[k] || GRAPHICS_PRESETS.medium) }); document.getElementById('atmosphereOverlay').classList.toggle('scanlines-active', RS.state.globalSettings.graphics.scanlines); buildGraphicsUI(); resizeGameCanvas(); saveGlobalSettings(); }
-function updateGfxResolution(v) { RS.state.globalSettings.graphics.resScale = Math.max(60, Math.min(150, parseInt(v, 10) || 100)) / 100; syncGfxSlidersDOM(); resizeGameCanvas(); saveGlobalSettings(); }
-function updateGfxDrawSlices(v) { RS.state.globalSettings.graphics.roadSlices = Math.max(16, Math.min(48, parseInt(v, 10) || 26)); syncGfxSlidersDOM(); saveGlobalSettings(); }
-function updateGfxParticles(v) { const p = parseInt(v, 10); RS.state.globalSettings.graphics.particles = Math.max(0, Math.min(150, Number.isNaN(p) ? 65 : p)) / 100; syncGfxSlidersDOM(); saveGlobalSettings(); }
-function toggleGfxOption(opt) { RS.state.globalSettings.graphics[opt] = !RS.state.globalSettings.graphics[opt]; if (opt === 'scanlines') document.getElementById('atmosphereOverlay').classList.toggle('scanlines-active', RS.state.globalSettings.graphics.scanlines); buildGraphicsUI(); saveGlobalSettings(); }
+function applyGraphicsPreset(k, save = true) {
+    const p = GRAPHICS_PRESETS[k] || GRAPHICS_PRESETS.medium;
+    const { title, ...cleanPreset } = p;
+    Object.assign(RS.state.globalSettings.graphics, { preset: k, ...cleanPreset });
+    document.getElementById('atmosphereOverlay').classList.toggle('scanlines-active', RS.state.globalSettings.graphics.scanlines);
+    buildGraphicsUI(); resizeGameCanvas();
+    if (save) saveGlobalSettings();
+}
+function markGraphicsCustom() {
+    if (RS.state.globalSettings.graphics.preset !== 'custom') {
+        RS.state.globalSettings.graphics.preset = 'custom';
+        buildGraphicsUI();
+    } else {
+        syncGfxSlidersDOM();
+    }
+}
+function updateGfxResolution(v) { RS.state.globalSettings.graphics.resScale = Math.max(60, Math.min(150, parseInt(v, 10) || 100)) / 100; markGraphicsCustom(); resizeGameCanvas(); saveGlobalSettings(); }
+function updateGfxDrawSlices(v) { RS.state.globalSettings.graphics.roadSlices = Math.max(16, Math.min(48, parseInt(v, 10) || 26)); markGraphicsCustom(); saveGlobalSettings(); }
+function updateGfxParticles(v) { const p = parseInt(v, 10); RS.state.globalSettings.graphics.particles = Math.max(0, Math.min(150, Number.isNaN(p) ? 65 : p)) / 100; markGraphicsCustom(); saveGlobalSettings(); }
+function toggleGfxOption(opt) {
+    RS.state.globalSettings.graphics[opt] = !RS.state.globalSettings.graphics[opt];
+    RS.state.globalSettings.graphics.preset = 'custom';
+    if (opt === 'scanlines') document.getElementById('atmosphereOverlay').classList.toggle('scanlines-active', RS.state.globalSettings.graphics.scanlines);
+    buildGraphicsUI(); saveGlobalSettings();
+}
 function setVisualFilter(fc, save = true) {
     const safe = VALID_FILTERS.has(fc) ? fc : 'filter-standard';
     RS.state.globalSettings.graphics.filter = safe; canvas.className = safe;
@@ -627,20 +747,23 @@ function setVisualFilter(fc, save = true) {
     document.getElementById('deactivateOpticFilterBtn').classList.toggle('hidden', safe === 'filter-standard');
     if (save) saveGlobalSettings();
 }
-function resetGraphicsSettingsOnly() { RS.state.globalSettings.graphics = getDefaultGlobalSettings().graphics; applyGraphicsPreset('medium'); setVisualFilter('filter-standard'); }
+function resetGraphicsSettingsOnly() {
+    RS.state.globalSettings.graphics = getDefaultGlobalSettings().graphics;
+    applyGraphicsPreset('medium', false);
+    setVisualFilter('filter-standard', false);
+    saveGlobalSettings();
+}
 
 async function clearLocalDeviceCache() {
-    const ok = await askConfirm({ title: 'Clear Local Cache?', body: 'Resets local settings and clears local custom tracks.\nCloud account & scores are not affected.', okLabel: 'Clear Cache' });
+    const ok = await askConfirm({ title: 'Clear Local Cache?', body: 'Resets your settings to defaults and clears local custom tracks.\nCloud scores are not affected.', okLabel: 'Clear Cache' });
     if (!ok) return;
     lsRemove(C.LS_DEVICE_CFG); lsRemove(C.LS_LAST_OUT_UID); cl.lastLoggedOutUid = ''; cl.lastLoggedOutPreview = null;
+    if (RS.state.activeAccount) removeAccountSettingsLocal(RS.state.activeAccount.uid);
     await RS.audio.clearAllLocalSongsStore(); ui.awaitingRebindAction = null;
-    RS.state.globalSettings = getDefaultGlobalSettings(); RS.state.biomeIdx = 0; RS.biomes.invalidateBiomeCache();
-    setTextCached('hudBiomeName', BIOME_THEMES[0].label);
-    setDifficulty('easy'); buildBiomeSelectorGrid(); buildVolumeSlidersUI(); buildKeybindGridUI();
-    setMobileControlMode('buttons'); updateGyroSpeedSetting(65); syncMobileControlTogglesUI();
-    buildGraphicsUI(); applyGraphicsPreset('medium'); setVisualFilter('filter-standard');
-    RS.cloud.refreshQuickLoadoutStrip(); saveGlobalSettings();
-    showToast('Local cache cleared.', 'ok'); RS.audio.playSfx('pickup');
+    RS.state.globalSettings = getDefaultGlobalSettings();
+    applyGlobalSettingsToRuntime();
+    saveGlobalSettings(true);
+    showToast('Settings & local cache reset.', 'ok'); RS.audio.playSfx('pickup');
 }
 
 function buildKeybindGridUI() {
@@ -649,7 +772,11 @@ function buildKeybindGridUI() {
     document.getElementById('pcKeybindGrid').innerHTML = it.map(x => `<button type="button" class="recessed-well" style="padding:7px 9px;text-align:left;cursor:pointer;" onclick="startKeyRebind('${x.k}')"><div style="font-size:8.5px;color:var(--text-dim);">${x.l}</div><div id="bindVal_${x.k}" style="font-size:11px;font-weight:700;color:#7dd3fc;margin-top:2px;"></div></button>`).join('');
     refreshKeybindLabels();
 }
-function startKeyRebind(act) { ui.awaitingRebindAction = act; setTextCached(`bindVal_${act}`, 'PRESS KEY...'); }
+function startKeyRebind(act) {
+    refreshKeybindLabels();
+    ui.awaitingRebindAction = act;
+    setTextCached(`bindVal_${act}`, 'PRESS KEY...');
+}
 function refreshKeybindLabels() {
     Object.entries(RS.state.globalSettings.controls.binds).forEach(([a, ks]) => {
         const txt = ks.map(k => k === ' ' ? 'SPACE' : k.toUpperCase()).join(' / ');
@@ -664,20 +791,29 @@ function syncMobileControlTogglesUI() {
     const invBtn = document.getElementById('invertGyroBtn'); if (invBtn) invBtn.innerText = `⇄ Flip: ${c.invertGyro ? 'ON' : 'OFF'}`;
     const dtBtn = document.getElementById('doubleTapNitroBtn'); if (dtBtn) { dtBtn.innerText = c.doubleTapNitro ? 'ON' : 'OFF'; dtBtn.className = c.doubleTapNitro ? 'btn btn-xs btn-emerald' : 'btn btn-xs'; }
 }
-function setMobileControlMode(mode) {
+function setMobileControlMode(mode, save = true) {
     RS.state.globalSettings.controls.mobileMode = mode;
     ['buttons', 'drag', 'tilt'].forEach(m => { const b = document.getElementById(`mobCtrl_${m}`); if (b) b.className = m === mode ? 'btn btn-sm btn-sky active' : 'btn btn-sm'; });
     const leftGrp = document.getElementById('mobileLeftTouchGroup'); if (leftGrp) leftGrp.style.display = mode === 'buttons' ? 'flex' : 'none';
     const gb = document.getElementById('gyroCalibrationBox');
     gb.style.opacity = mode === 'tilt' ? '1' : '0.4'; gb.style.pointerEvents = mode === 'tilt' ? 'auto' : 'none';
     if (mode === 'tilt') { calibrateTiltSensor(true); if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') DeviceOrientationEvent.requestPermission().catch(() => {}); }
-    saveGlobalSettings();
+    if (save) saveGlobalSettings();
 }
 function toggleInvertGyro() { RS.state.globalSettings.controls.invertGyro = !RS.state.globalSettings.controls.invertGyro; needsGyroZero = true; syncMobileControlTogglesUI(); saveGlobalSettings(); }
 function calibrateTiltSensor(silent = true) { if (hasGyroVal) { tiltCenterOffset = lastRawTilt; smoothedGyro = 0; needsGyroZero = false; } else needsGyroZero = true; setTextCached('gyroLiveAngleLabel', '0.0°'); if (!silent) RS.audio.playSfx('pickup'); }
-function updateGyroSpeedSetting(val) { const p = Math.max(20, Math.min(100, parseInt(val, 10) || 65)); RS.state.globalSettings.controls.gyroSensitivity = p / 100; setTextCached('gyroSpeedLabel', `${p}%`); document.getElementById('gyroSpeedSlider').value = p; saveGlobalSettings(); }
+function updateGyroSpeedSetting(val, save = true) { const p = Math.max(20, Math.min(100, parseInt(val, 10) || 65)); RS.state.globalSettings.controls.gyroSensitivity = p / 100; setTextCached('gyroSpeedLabel', `${p}%`); document.getElementById('gyroSpeedSlider').value = p; if (save) saveGlobalSettings(); }
 function toggleDoubleTapNitro() { RS.state.globalSettings.controls.doubleTapNitro = !RS.state.globalSettings.controls.doubleTapNitro; syncMobileControlTogglesUI(); saveGlobalSettings(); }
-function resetControlSettingsOnly() { ui.awaitingRebindAction = null; RS.state.globalSettings.controls = getDefaultGlobalSettings().controls; needsGyroZero = true; setMobileControlMode('buttons'); updateGyroSpeedSetting(65); syncMobileControlTogglesUI(); refreshKeybindLabels(); saveGlobalSettings(); }
+function resetControlSettingsOnly() {
+    ui.awaitingRebindAction = null;
+    RS.state.globalSettings.controls = getDefaultGlobalSettings().controls;
+    needsGyroZero = true;
+    setMobileControlMode('buttons', false);
+    updateGyroSpeedSetting(65, false);
+    syncMobileControlTogglesUI();
+    refreshKeybindLabels();
+    saveGlobalSettings();
+}
 
 // =========================================================================
 // 4. SESSION, SAFE VIEWPORT, ANDROID WEBAPK RECOVERY & CLEAN SHUTDOWN LOOP
@@ -701,6 +837,7 @@ function stopMainLoop() {
 function startGameSession(startEp = 1) {
     if (ui.isPortalExiting) return;
     if (!RS.state.activeAccount) { showToast('Sign in or create an account first.', 'err'); RS.audio.playSfx('hit'); return; }
+    clearDoubleTapBoostTimer();
     ui.hasTrustedGesture = true; ui.isBootSplashDismissed = true;
     document.getElementById('bootSplashModal').style.display = 'none';
     const sc = document.getElementById('sessionClosedModal'); if (sc) sc.style.display = 'none';
@@ -734,6 +871,7 @@ function startGameSession(startEp = 1) {
 }
 
 function returnToMainMenu() {
+    clearDoubleTapBoostTimer();
     gs.running = false; gs.paused = false; gs.ep250WarnTimer = 0; gs.hitFlashTimer = 0; gs.boosting = false; gs.braking = false;
     if (gs.epoch === 250) gs.epoch = 1;
     RS.audio.resetMusicTimings();
@@ -741,11 +879,18 @@ function returnToMainMenu() {
     syncEpoch250Banners(); RS.audio.syncExternalTracks(); RS.audio.updateEnginePitch(); RS.audio.updateEqVisuals(false);
     ['pauseSettingsModal', 'gameOverModal', 'leaderboardModal', 'inboxModal', 'confirmModal'].forEach(id => { document.getElementById(id).style.display = 'none'; });
     document.getElementById('startModal').style.display = 'flex';
+    // Restore menu biome based on this account's setting
+    const gSet = RS.state.globalSettings;
+    RS.state.biomeIdx = (!gSet.autoCycleBiomes && isBiomeUnlockedForAccount(gSet.selectedBiomeIdx)) ? gSet.selectedBiomeIdx : 0;
+    RS.biomes.invalidateBiomeCache();
+    setTextCached('hudBiomeName', BIOME_THEMES[RS.state.biomeIdx].label);
     RS.cloud.refreshAllLiveViews(false); syncCursorVisibility();
 }
 
 function cleanupAllResources(releaseCanvas = false) {
+    clearDoubleTapBoostTimer();
     if (ui.colorSyncDebounceTimer) commitActiveColorChange(true);
+    RS.cloud.flushAccountSettingsSync();
     stopMainLoop();
     if (seasonClockIntervalId) { clearInterval(seasonClockIntervalId); seasonClockIntervalId = null; }
     RS.cloud.disconnectRealtimeStream();
@@ -800,10 +945,10 @@ function resizeGameCanvas() {
         wrap.style.transformOrigin = ''; wrap.style.transform = 'none';
     }
 
-    const baseDpr = Math.min(window.devicePixelRatio || 1, ui.isMobileHardware ? 1.10 : 1.25);
-    let effDpr = Math.max(0.6, Math.min(ui.isMobileHardware ? 1.30 : 1.50, baseDpr * (RS.state.globalSettings.graphics.resScale || 1.0)));
-    const maxEdge = ui.isMobileHardware ? 1600 : 2560;
-    const maxPixels = ui.isMobileHardware ? 1500000 : 3686400;
+    const baseDpr = Math.min(window.devicePixelRatio || 1, ui.isMobileHardware ? 1.25 : 1.50);
+    let effDpr = Math.max(0.55, Math.min(ui.isMobileHardware ? 1.85 : 2.00, baseDpr * (RS.state.globalSettings.graphics.resScale || 1.0)));
+    const maxEdge = ui.isMobileHardware ? 1920 : 2880;
+    const maxPixels = ui.isMobileHardware ? 1900000 : 4500000;
     const scaleEdge = Math.min(1, maxEdge / Math.max(w * effDpr, h * effDpr));
     const scaleArea = Math.min(1, Math.sqrt(maxPixels / Math.max(1, (w * effDpr) * (h * effDpr))));
     effDpr *= Math.min(scaleEdge, scaleArea);
@@ -856,7 +1001,9 @@ canvas.addEventListener('pointerdown', e => {
     if (!gs.running || gs.paused || !ui.isMobileHardware) return;
     const now = performance.now(), dtTap = now - lastTapTs;
     if (RS.state.globalSettings.controls.doubleTapNitro && dtTap > 40 && dtTap < 260) {
-        setBoosting(true); if (dtBoostTimer) clearTimeout(dtBoostTimer); dtBoostTimer = setTimeout(() => setBoosting(false), 1100);
+        setBoosting(true, true);
+        clearDoubleTapBoostTimer();
+        dtBoostTimer = setTimeout(() => { dtBoostTimer = null; setBoosting(false, true); }, 1100);
     }
     lastTapTs = now;
     if (RS.state.globalSettings.controls.mobileMode === 'drag') {
@@ -935,7 +1082,21 @@ window.addEventListener('keydown', e => {
     if (!RS.state.activeAccount) return;
     RS.audio.ensureAudioEngine();
     const k = e.key.toLowerCase();
-    if (ui.awaitingRebindAction) { e.preventDefault(); if (k !== 'escape') RS.state.globalSettings.controls.binds[ui.awaitingRebindAction] = [k]; ui.awaitingRebindAction = null; refreshKeybindLabels(); saveGlobalSettings(); return; }
+    if (ui.awaitingRebindAction) {
+        e.preventDefault();
+        if (k !== 'escape' && k.length >= 1 && k.length <= 16) {
+            const binds = RS.state.globalSettings.controls.binds;
+            const targetAct = ui.awaitingRebindAction;
+            Object.keys(binds).forEach(act => {
+                if (act === targetAct) return;
+                const filtered = binds[act].filter(bk => bk !== k);
+                if (filtered.length > 0) binds[act] = filtered;
+            });
+            binds[targetAct] = [k];
+            saveGlobalSettings();
+        }
+        ui.awaitingRebindAction = null; refreshKeybindLabels(); return;
+    }
     if (e.key === 'Escape') {
         e.preventDefault();
         if (document.getElementById('confirmModal').style.display === 'flex') { resolveConfirmModal(false); return; }
@@ -946,14 +1107,14 @@ window.addEventListener('keydown', e => {
         return;
     }
     if (!gs.running || gs.paused) return;
-    if (k === 'r' && RS.state.activeAccount && RS.state.activeAccount.isDev && !e.repeat) { e.preventDefault(); RS.cloud.devRefillAllSystems(); return; }
     const b = RS.state.globalSettings.controls.binds;
     if (b.hideui.includes(k) && !e.repeat) { e.preventDefault(); toggleGameHudVisibility(); return; }
-    if (b.left.includes(k)) { if (!e.repeat) steerLane(-1); }
-    else if (b.right.includes(k)) { if (!e.repeat) steerLane(1); }
-    else if (b.nitro.includes(k)) setBoosting(true);
-    else if (b.brake.includes(k)) setBraking(true);
-    else if (b.emp.includes(k)) { e.preventDefault(); if (!e.repeat) triggerNeuralEmp(); }
+    if (b.left.includes(k)) { if (!e.repeat) steerLane(-1); return; }
+    if (b.right.includes(k)) { if (!e.repeat) steerLane(1); return; }
+    if (b.nitro.includes(k)) { setBoosting(true); return; }
+    if (b.brake.includes(k)) { setBraking(true); return; }
+    if (b.emp.includes(k)) { e.preventDefault(); if (!e.repeat) triggerNeuralEmp(); return; }
+    if (k === 'r' && RS.state.activeAccount && RS.state.activeAccount.isDev && !e.repeat) { e.preventDefault(); RS.cloud.devRefillAllSystems(); return; }
 });
 window.addEventListener('keyup', e => { const k = e.key.toLowerCase(), b = RS.state.globalSettings.controls.binds; if (b.nitro.includes(k)) setBoosting(false); else if (b.brake.includes(k)) setBraking(false); });
 document.addEventListener('click', e => { if (e.isTrusted) ui.hasTrustedGesture = true; const btn = e.target.closest('button'); if (btn && !btn.disabled && !btn.classList.contains('touch-paddle')) RS.audio.playSfx('uiClick'); }, { passive: true });
@@ -968,12 +1129,14 @@ window.addEventListener('pageshow', () => {
     resizeGameCanvas(); RS.audio.resumeAudioForeground(); startMainLoop();
 });
 window.addEventListener('online', () => { RS.cloud.pullPublicState(true); RS.cloud.connectRealtimeStream(); });
-window.addEventListener('blur', () => { gs.boosting = false; gs.braking = false; if (gs.running && !gs.paused && !ui.isPortalExiting) openSettingsModal('game'); });
+window.addEventListener('blur', () => { clearDoubleTapBoostTimer(); gs.boosting = false; gs.braking = false; if (gs.running && !gs.paused && !ui.isPortalExiting) openSettingsModal('game'); });
 window.addEventListener('focus', () => { if (!ui.isPortalExiting) { resizeGameCanvas(); RS.audio.resumeAudioForeground(); startMainLoop(); RS.cloud.pullPublicState(true); } });
 document.addEventListener('visibilitychange', () => {
     if (document.hidden) {
+        clearDoubleTapBoostTimer();
         gs.boosting = false; gs.braking = false;
         if (ui.colorSyncDebounceTimer) commitActiveColorChange(true);
+        RS.cloud.flushAccountSettingsSync();
         if (gs.running && !gs.paused) openSettingsModal('game');
         stopMainLoop();
         RS.audio.silenceAllAudio();
@@ -986,6 +1149,7 @@ document.addEventListener('visibilitychange', () => {
 });
 
 Object.assign(RS, {
+    applyGlobalSettingsToRuntime,
     syncCursorVisibility, syncOstButtonsUI, syncDevUiVisibility,
     selectOstMode, buildBiomeSelectorGrid, buildGarageUI,
     isBiomeUnlockedForAccount, spawnFloat, startGameSession, returnToMainMenu
@@ -1006,7 +1170,7 @@ Object.assign(window, {
     switchLeaderboardTab: RS.cloud.switchLeaderboardTab, toggleLbDevManage: RS.cloud.toggleLbDevManage,
     openSettingsModal, resumeFromSettings, switchSettingsTab,
     setDifficulty, selectManualBiome, toggleAutoBiomeCycle, resetGameSettingsOnly,
-    selectGarageColorChannel, pickGarageSwatch, handleColorHexInput, applyGaragePreset, selectNitroSkin, resetVehicleCustomization,
+    selectGarageColorChannel, syncGarageColorStudioUI, pickGarageSwatch, handleColorHexInput, applyGaragePreset, selectNitroSkin, resetVehicleCustomization,
     toggleGarageNitroPreview, triggerGarageEmpPreview,
     selectOstMode, updateVolumeSetting,
     handleCustomSongUpload: RS.audio.handleCustomSongUpload, removeCurrentPilotCustomSong: RS.audio.removeCurrentPilotCustomSong, deleteCustomSongByUid: RS.audio.deleteCustomSongByUid,
@@ -1022,7 +1186,7 @@ Object.assign(window, {
 });
 
 // =========================================================================
-// 6. BOOT & CLEAN MAIN LOOP (0 FPS WHEN HIDDEN/EXITED, ~60 FPS IDLE MENU, UNCAPPED GAMEPLAY)
+// 6. BOOT & CLEAN MAIN LOOP
 // =========================================================================
 function startSeasonClockTicker() {
     if (seasonClockIntervalId) clearInterval(seasonClockIntervalId);
@@ -1060,14 +1224,7 @@ function mainLoop(now) {
 
 async function bootEngine() {
     detectDeviceHardware();
-    setDifficulty(RS.state.globalSettings.difficulty);
-    buildVolumeSlidersUI();
-    buildKeybindGridUI();
-    setMobileControlMode(RS.state.globalSettings.controls.mobileMode);
-    updateGyroSpeedSetting(Math.round(RS.state.globalSettings.controls.gyroSensitivity * 100));
-    syncMobileControlTogglesUI();
-    buildGraphicsUI();
-    document.getElementById('atmosphereOverlay').classList.toggle('scanlines-active', RS.state.globalSettings.graphics.scanlines);
+    applyGlobalSettingsToRuntime(true);
 
     resizeGameCanvas();
     requestAnimationFrame(() => resizeGameCanvas());
@@ -1100,18 +1257,20 @@ async function bootEngine() {
         if (norm && (norm.isDev || !cl.revokedCache[norm.pubId])) signedInAcc = norm;
         else if (norm && cl.revokedCache[norm.pubId]) {
             lsRemove(C.LS_ACTIVE_UID);
+            removeAccountSettingsLocal(norm.uid);
             RS.cloud.fbRootPatch({ [`accounts/${norm.uid}`]: null, [`po/${norm.pubId}`]: null });
         }
     } else if (hasSavedUid && accRes && accRes.ok && !accRes.data) {
         lsRemove(C.LS_ACTIVE_UID);
+        removeAccountSettingsLocal(savedUid);
     }
 
     if (signedInAcc) {
         RS.cloud.activateAccountSession(signedInAcc);
     } else {
         await RS.cloud.loadLastLoggedOutPreview();
+        applyGlobalSettingsToRuntime();
         RS.cloud.refreshAllLiveViews(false);
-        syncOstButtonsUI();
         syncDevUiVisibility();
     }
 
@@ -1120,3 +1279,4 @@ async function bootEngine() {
 
 bootEngine();
 })();
+
