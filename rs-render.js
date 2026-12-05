@@ -528,7 +528,7 @@ function renderSceneFrame(now) {
     const chroma = getSkinChromaPalette(cust.nitroSkin, cust, sceneNow);
     const activeDist = gs.running ? gs.distanceM : ui.menuCruiseDist;
 
-    // Live Car-Synced Cosmic Palette (Road, Black Hole, Lights & Car shift colors together!)
+    // Live Car-Synced Cosmic Palette (Road, Black Hole, Quasar, Lights & Car shift colors together!)
     const cosmicPal = isCosmic250 && RS.biomes.getLiveCosmicPalette ? RS.biomes.getLiveCosmicPalette(sceneNow) : null;
     const cosmicHue = cosmicPal ? cosmicPal.h1 : ((sceneNow * 0.14) % 360);
     const dynamicWorldColor = isCosmic250 ? (cosmicPal ? cosmicPal.primary : chroma.primaryGlow) : theme.curb;
@@ -584,12 +584,12 @@ function renderSceneFrame(now) {
             ctx.beginPath();
             ctx.rect(0, horizonY, W, H - horizonY);
             ctx.clip();
-            const reflRx = W * 0.44;
+            const reflRx = Math.max(40, W * 0.44);
             ctx.translate(W * 0.5, horizonY);
             ctx.scale(1, 0.24);
             const rGrad = ctx.createRadialGradient(0, 0, 4, 0, 0, reflRx);
-            rGrad.addColorStop(0.0, colorWithAlpha(cosmicPal.primary, 0.24));
-            rGrad.addColorStop(0.45, colorWithAlpha(cosmicPal.secondary, 0.10));
+            rGrad.addColorStop(0.0, colorWithAlpha(cosmicPal.primary, 0.26));
+            rGrad.addColorStop(0.45, colorWithAlpha(cosmicPal.secondary, 0.11));
             rGrad.addColorStop(1.0, 'transparent');
             ctx.fillStyle = rGrad;
             ctx.beginPath();
