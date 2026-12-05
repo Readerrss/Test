@@ -500,7 +500,6 @@ function applyGlobalSettingsToRuntime(skipResize = false) {
     RS.state.globalSettings = gSet;
     if (acc) acc.settings = gSet;
 
-    // 1. Game: Difficulty & Biome
     setTextCached('diffCurrentLabel', (DIFFICULTY_PRESETS[gSet.difficulty] || DIFFICULTY_PRESETS.easy).label);
     ['easy', 'normal', 'hard', 'void'].forEach(k => {
         const b = document.getElementById(`diffBtn_${k}`);
@@ -520,7 +519,6 @@ function applyGlobalSettingsToRuntime(skipResize = false) {
     setTextCached('hudBiomeName', (BIOME_THEMES[RS.state.biomeIdx] || BIOME_THEMES[0]).label);
     buildBiomeSelectorGrid();
 
-    // 2. Audio: Volumes, Master Gain, OST Mode, EQ
     buildVolumeSlidersUI();
     RS.audio.setMasterVolumeGain(gSet.audio.master);
     syncOstButtonsUI();
@@ -528,7 +526,6 @@ function applyGlobalSettingsToRuntime(skipResize = false) {
     RS.audio.updateEnginePitch();
     RS.audio.updateEqVisuals(gs.running && !gs.paused);
 
-    // 3. Controls: Mobile Mode, Gyro, Double-Tap, PC Keybinds
     const mode = gSet.controls.mobileMode;
     ['buttons', 'drag', 'tilt'].forEach(m => { const b = document.getElementById(`mobCtrl_${m}`); if (b) b.className = m === mode ? 'btn btn-sm btn-sky active' : 'btn btn-sm'; });
     const leftGrp = document.getElementById('mobileLeftTouchGroup');
@@ -541,7 +538,6 @@ function applyGlobalSettingsToRuntime(skipResize = false) {
     syncMobileControlTogglesUI();
     buildKeybindGridUI();
 
-    // 4. Graphics: Presets, Sliders, Toggles, Scanlines, Optic Filter, Resolution
     document.getElementById('atmosphereOverlay').classList.toggle('scanlines-active', Boolean(gSet.graphics.scanlines));
     buildGraphicsUI();
     if (!skipResize) resizeGameCanvas();
@@ -707,7 +703,9 @@ function buildGraphicsUI() {
 function syncGfxSlidersDOM() {
     const g = RS.state.globalSettings.graphics;
     setTextCached('gfxPresetActiveLabel', (g.preset || 'medium').toUpperCase());
-    setTextCached('gfxResLabel', `${g.resScale.toFixed(2)}x`); setTextCached('gfxSlicesLabel', `${g.roadSlices} Seg`); setTextCached('gfxParticleLabel', `${Math.round(g.particles * 100)}%`);
+    setTextCached('gfxResLabel', `${g.resScale.toFixed(2)}x (${Math.min(1080, Math.round(720 * g.resScale))}p)`);
+    setTextCached('gfxSlicesLabel', `${g.roadSlices} Seg`);
+    setTextCached('gfxParticleLabel', `${Math.round(g.particles * 100)}%`);
     document.getElementById('gfxResSlider').value = Math.round(g.resScale * 100);
     document.getElementById('gfxSlicesSlider').value = g.roadSlices;
     document.getElementById('gfxParticleSlider').value = Math.round(g.particles * 100);
@@ -816,7 +814,7 @@ function resetControlSettingsOnly() {
 }
 
 // =========================================================================
-// 4. SESSION, SAFE VIEWPORT, ANDROID WEBAPK RECOVERY & CLEAN SHUTDOWN LOOP
+// 4. SESSION, 1080p CAP, IDENTICAL 4K/ANY-RES VIRTUAL VIEWPORT & ZERO-BLACKOUT RECOVERY
 // =========================================================================
 function syncCursorVisibility() {
     const open = ['bootSplashModal', 'sessionClosedModal', 'startModal', 'gameOverModal', 'inboxModal', 'leaderboardModal', 'pauseSettingsModal', 'confirmModal']
@@ -879,7 +877,6 @@ function returnToMainMenu() {
     syncEpoch250Banners(); RS.audio.syncExternalTracks(); RS.audio.updateEnginePitch(); RS.audio.updateEqVisuals(false);
     ['pauseSettingsModal', 'gameOverModal', 'leaderboardModal', 'inboxModal', 'confirmModal'].forEach(id => { document.getElementById(id).style.display = 'none'; });
     document.getElementById('startModal').style.display = 'flex';
-    // Restore menu biome based on this account's setting
     const gSet = RS.state.globalSettings;
     RS.state.biomeIdx = (!gSet.autoCycleBiomes && isBiomeUnlockedForAccount(gSet.selectedBiomeIdx)) ? gSet.selectedBiomeIdx : 0;
     RS.biomes.invalidateBiomeCache();
@@ -887,23 +884,37 @@ function returnToMainMenu() {
     RS.cloud.refreshAllLiveViews(false); syncCursorVisibility();
 }
 
-function cleanupAllResources(releaseCanvas = false) {
+function cleanupAllResources(fullDispose = false) {
     clearDoubleTapBoostTimer();
     if (ui.colorSyncDebounceTimer) commitActiveColorChange(true);
     RS.cloud.flushAccountSettingsSync();
     stopMainLoop();
     if (seasonClockIntervalId) { clearInterval(seasonClockIntervalId); seasonClockIntervalId = null; }
     RS.cloud.disconnectRealtimeStream();
-    RS.audio.disposeAudioEngine();
-    RS.audio.revokeCustomSongUrl();
-    if (releaseCanvas && canvas) {
-        try { canvas.width = 1; canvas.height = 1; } catch (e) {}
+    if (fullDispose) {
+        RS.audio.disposeAudioEngine();
+        RS.audio.revokeCustomSongUrl();
+    } else {
+        RS.audio.silenceAllAudio();
     }
+}
+
+function ensureSessionSystemsAlive(pullCloud = false) {
+    if (ui.isPortalExiting || document.hidden) return;
+    if (canvas.width < 120 || canvas.height < 120) RS.biomes.invalidateBiomeCache(true);
+    resizeGameCanvas();
+    RS.audio.startMusicScheduler();
+    RS.audio.resumeAudioForeground();
+    startSeasonClockTicker();
+    RS.cloud.connectRealtimeStream();
+    startMainLoop();
+    try { RS.render.renderSceneFrame(performance.now()); } catch (e) {}
+    if (pullCloud) RS.cloud.pullPublicState(true);
 }
 
 function exitGamePortal() {
     ui.isPortalExiting = true; gs.running = false; gs.paused = true; gs.boosting = false; gs.braking = false;
-    cleanupAllResources(false);
+    cleanupAllResources(true);
     if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(() => {});
     ['startModal', 'pauseSettingsModal', 'gameOverModal', 'leaderboardModal', 'inboxModal', 'confirmModal', 'bootSplashModal'].forEach(id => {
         const el = document.getElementById(id); if (el) el.style.display = 'none';
@@ -916,6 +927,7 @@ function exitGamePortal() {
 function reopenGamePortal() {
     ui.isPortalExiting = false; ui.hasTrustedGesture = true; ui.isBootSplashDismissed = true;
     const closedEl = document.getElementById('sessionClosedModal'); if (closedEl) closedEl.style.display = 'none';
+    RS.biomes.invalidateBiomeCache(true);
     resizeGameCanvas();
     RS.audio.ensureAudioEngine(); RS.audio.startMusicScheduler();
     RS.audio.loadCustomSongForActiveAccount();
@@ -930,14 +942,14 @@ function resizeGameCanvas() {
     const wrap = document.getElementById('gameViewportWrapper'), vv = window.visualViewport;
     let winW = Math.round((vv && vv.width) || window.innerWidth || document.documentElement.clientWidth || (window.screen && window.screen.width) || 360);
     let winH = Math.round((vv && vv.height) || window.innerHeight || document.documentElement.clientHeight || (window.screen && window.screen.height) || 640);
-    if (winW < 100) winW = Math.max(320, document.documentElement.clientWidth || 360);
-    if (winH < 100) winH = Math.max(240, document.documentElement.clientHeight || 640);
+    if (winW < 120) winW = Math.max(320, document.documentElement.clientWidth || 360);
+    if (winH < 120) winH = Math.max(240, document.documentElement.clientHeight || 640);
 
-    let w = winW, h = winH;
+    let cssW = winW, cssH = winH;
     const isRotatedPortrait = Boolean(ui.isMobileHardware && winH > winW);
     wrap.classList.toggle('is-rotated-portrait', isRotatedPortrait);
     if (isRotatedPortrait) {
-        w = winH; h = winW;
+        cssW = winH; cssH = winW;
         wrap.style.left = `${winW}px`; wrap.style.width = `${winH}px`; wrap.style.height = `${winW}px`;
         wrap.style.transformOrigin = 'top left'; wrap.style.transform = 'rotate(90deg)';
     } else {
@@ -945,18 +957,35 @@ function resizeGameCanvas() {
         wrap.style.transformOrigin = ''; wrap.style.transform = 'none';
     }
 
-    const baseDpr = Math.min(window.devicePixelRatio || 1, ui.isMobileHardware ? 1.25 : 1.50);
-    let effDpr = Math.max(0.55, Math.min(ui.isMobileHardware ? 1.85 : 2.00, baseDpr * (RS.state.globalSettings.graphics.resScale || 1.0)));
-    const maxEdge = ui.isMobileHardware ? 1920 : 2880;
-    const maxPixels = ui.isMobileHardware ? 1900000 : 4500000;
-    const scaleEdge = Math.min(1, maxEdge / Math.max(w * effDpr, h * effDpr));
-    const scaleArea = Math.min(1, Math.sqrt(maxPixels / Math.max(1, (w * effDpr) * (h * effDpr))));
-    effDpr *= Math.min(scaleEdge, scaleArea);
+    // 1. Canonical Virtual Coordinate Space (VIRT_H = 720 -> IDENTICAL visual proportions on 720p, 1080p, 1440p, 4K & Mobile!)
+    const VIRT_H = 720;
+    const aspect = Math.max(0.85, Math.min(2.85, cssW / Math.max(1, cssH)));
+    const virtW = Math.max(480, Math.round(VIRT_H * aspect));
 
-    canvas.width = Math.max(1, Math.floor(w * effDpr));
-    canvas.height = Math.max(1, Math.floor(h * effDpr));
-    ctx.setTransform(effDpr, 0, 0, effDpr, 0, 0);
-    gs.viewW = w; gs.viewH = h; RS.biomes.invalidateBiomeCache();
+    // 2. Strict 1080p Max Backing Resolution Cap (1920x1080 max -> zero 4K lag, ultra-fluid everywhere!)
+    const resScale = Math.max(0.60, Math.min(1.50, RS.state.globalSettings.graphics.resScale || 1.0));
+    const dpr = Math.min(window.devicePixelRatio || 1, 2.0);
+    const screenCapH = Math.min(1080, Math.max(540, Math.round(cssH * dpr * 1.15)));
+    let targetH = Math.min(1080, screenCapH, Math.round(VIRT_H * resScale));
+    if (ui.isMobileHardware) targetH = Math.min(targetH, 900);
+    let targetW = Math.round(targetH * aspect);
+    if (targetW > 1920) {
+        targetW = 1920;
+        targetH = Math.max(240, Math.round(targetW / aspect));
+    }
+    targetW = Math.max(320, Math.min(1920, targetW));
+    targetH = Math.max(180, Math.min(1080, targetH));
+
+    if (canvas.width !== targetW || canvas.height !== targetH) {
+        canvas.width = targetW;
+        canvas.height = targetH;
+    }
+    const sx = targetW / virtW, sy = targetH / VIRT_H;
+    ctx.setTransform(sx, 0, 0, sy, 0, 0);
+    gs.scaleX = sx; gs.scaleY = sy;
+    gs.cssW = cssW; gs.cssH = cssH;
+    gs.viewW = virtW; gs.viewH = VIRT_H;
+    RS.biomes.invalidateBiomeCache();
     if (document.getElementById('pauseSettingsModal').style.display === 'flex' && ui.currentSettingsTab === 'garage') RS.render.syncGarageCanvasResolution();
 }
 
@@ -990,8 +1019,14 @@ function enterFromBootSplash() {
 }
 
 // =========================================================================
-// 5. EVENT & INPUT BINDINGS
+// 5. EVENT & INPUT BINDINGS + GPU CONTEXT RECOVERY
 // =========================================================================
+canvas.addEventListener('contextlost', e => { e.preventDefault(); });
+canvas.addEventListener('contextrestored', () => {
+    RS.biomes.invalidateBiomeCache(true);
+    ensureSessionSystemsAlive(false);
+});
+
 ['pointerdown', 'click'].forEach(evt => document.getElementById('startModal').addEventListener(evt, e => { if (performance.now() < ui.mainMenuSplashGuardUntil) { e.preventDefault(); e.stopPropagation(); } }, true));
 document.getElementById('bootSplashModal').addEventListener('click', () => enterFromBootSplash());
 document.getElementById('bootEnterBtn').addEventListener('click', e => { e.stopPropagation(); enterFromBootSplash(); });
@@ -1008,8 +1043,12 @@ canvas.addEventListener('pointerdown', e => {
     lastTapTs = now;
     if (RS.state.globalSettings.controls.mobileMode === 'drag') {
         const rot = ui.isMobileHardware && window.innerHeight > window.innerWidth;
-        const x = rot ? e.clientY : e.clientX, y = rot ? (window.innerWidth - e.clientX) : e.clientY;
-        const W = gs.viewW, H = gs.viewH, hY = H * 0.42, rc = Math.sin(gs.distanceM * 0.012) * 0.65;
+        const xCss = rot ? e.clientY : e.clientX;
+        const yCss = rot ? (window.innerWidth - e.clientX) : e.clientY;
+        const W = gs.viewW, H = gs.viewH;
+        const x = (xCss / Math.max(1, gs.cssW || window.innerWidth || W)) * W;
+        const y = (yCss / Math.max(1, gs.cssH || window.innerHeight || H)) * H;
+        const hY = H * 0.42, rc = Math.sin(gs.distanceM * 0.012) * 0.65;
         let zTap = C.EGO_Z_CENTER;
         if (y > hY + 12) zTap = Math.max(1.1, Math.min(18, (H * 0.85) / Math.max(1, (y - hY) / (1.72 * 0.36))));
         let best = Math.round(gs.targetLane), minD = Infinity;
@@ -1122,15 +1161,15 @@ document.addEventListener('click', e => { if (e.isTrusted) ui.hasTrustedGesture 
 window.addEventListener('resize', resizeGameCanvas);
 if (window.visualViewport) window.visualViewport.addEventListener('resize', resizeGameCanvas);
 window.addEventListener('orientationchange', () => { setTimeout(resizeGameCanvas, 80); setTimeout(resizeGameCanvas, 260); });
-window.addEventListener('pagehide', () => cleanupAllResources(true));
+window.addEventListener('pagehide', e => cleanupAllResources(!e.persisted));
 window.addEventListener('beforeunload', () => cleanupAllResources(true));
 window.addEventListener('pageshow', () => {
     if (ui.isPortalExiting) { reopenGamePortal(); return; }
-    resizeGameCanvas(); RS.audio.resumeAudioForeground(); startMainLoop();
+    ensureSessionSystemsAlive(true);
 });
 window.addEventListener('online', () => { RS.cloud.pullPublicState(true); RS.cloud.connectRealtimeStream(); });
 window.addEventListener('blur', () => { clearDoubleTapBoostTimer(); gs.boosting = false; gs.braking = false; if (gs.running && !gs.paused && !ui.isPortalExiting) openSettingsModal('game'); });
-window.addEventListener('focus', () => { if (!ui.isPortalExiting) { resizeGameCanvas(); RS.audio.resumeAudioForeground(); startMainLoop(); RS.cloud.pullPublicState(true); } });
+window.addEventListener('focus', () => ensureSessionSystemsAlive(true));
 document.addEventListener('visibilitychange', () => {
     if (document.hidden) {
         clearDoubleTapBoostTimer();
@@ -1140,11 +1179,8 @@ document.addEventListener('visibilitychange', () => {
         if (gs.running && !gs.paused) openSettingsModal('game');
         stopMainLoop();
         RS.audio.silenceAllAudio();
-    } else if (!ui.isPortalExiting) {
-        resizeGameCanvas();
-        RS.audio.resumeAudioForeground();
-        startMainLoop();
-        RS.cloud.pullPublicState(true);
+    } else {
+        ensureSessionSystemsAlive(true);
     }
 });
 
@@ -1186,10 +1222,10 @@ Object.assign(window, {
 });
 
 // =========================================================================
-// 6. BOOT & CLEAN MAIN LOOP
+// 6. BOOT & CRASH-PROOF MAIN LOOP
 // =========================================================================
 function startSeasonClockTicker() {
-    if (seasonClockIntervalId) clearInterval(seasonClockIntervalId);
+    if (seasonClockIntervalId) return;
     seasonClockIntervalId = setInterval(() => {
         if (ui.isPortalExiting || document.hidden) return;
         const prevS = cl.seasonStatusCache.seasonNum, prevP = cl.seasonStatusCache.phase;
@@ -1215,10 +1251,12 @@ function mainLoop(now) {
 
         const dt = Math.min(0.05, Math.max(0.001, (now - lastLoopTs) / 1000));
         lastLoopTs = now;
+        if (gs.scaleX && gs.scaleY) ctx.setTransform(gs.scaleX, 0, 0, gs.scaleY, 0, 0);
         updateGamePhysics(dt, now);
         RS.render.renderSceneFrame(now);
     } catch (err) {
         console.error('Frame error:', err);
+        try { if (gs.scaleX && gs.scaleY) ctx.setTransform(gs.scaleX, 0, 0, gs.scaleY, 0, 0); } catch (e) {}
     }
 }
 
@@ -1279,4 +1317,3 @@ async function bootEngine() {
 
 bootEngine();
 })();
-
