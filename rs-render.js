@@ -547,14 +547,20 @@ function renderSceneFrame(now) {
             const starCount = Math.min(gs.stars.length, Math.floor((isMob ? 42 : 68) * gfx.particles));
             const isPinpointSpaceBiome = theme.horizonType === 'saturn' || theme.horizonType === 'astral';
             const streakLen = isPinpointSpaceBiome ? 1.15 : ((gfx.speedLines || (gs.running && gs.boosting)) ? 4.8 : 1.5);
-            for (let i = 0; i < starCount; i++) {
-                const st = gs.stars[i], sx = ((st.x * W - activeDist * st.sp) % W + W) % W;
-                ctx.fillStyle = i % 3 === 0 ? theme.curb : '#e2e8f0';
-                if (isPinpointSpaceBiome) {
-                    ctx.beginPath(); ctx.arc(sx, st.y * H, st.s * 0.65, 0, Math.PI * 2); ctx.fill();
-                } else {
-                    ctx.fillRect(sx, st.y * H, st.s * streakLen, st.s * 0.95);
+            for (let pass = 0; pass < 2; pass++) {
+                ctx.fillStyle = pass === 0 ? theme.curb : '#e2e8f0';
+                ctx.beginPath();
+                for (let i = 0; i < starCount; i++) {
+                    if ((i % 3 === 0) !== (pass === 0)) continue;
+                    const st = gs.stars[i], sx = ((st.x * W - activeDist * st.sp) % W + W) % W, sy = st.y * H;
+                    if (isPinpointSpaceBiome) {
+                        const rad = st.s * 0.65;
+                        ctx.moveTo(sx + rad, sy); ctx.arc(sx, sy, rad, 0, Math.PI * 2);
+                    } else {
+                        ctx.rect(sx, sy, st.s * streakLen, st.s * 0.95);
+                    }
                 }
+                ctx.fill();
             }
         }
 
