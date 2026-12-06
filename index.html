@@ -470,8 +470,8 @@ if ('serviceWorker' in navigator && location.protocol !== 'file:') {
                             <button type="button" id="chanTab_boostColor" class="chan-tab" onclick="selectGarageColorChannel('boostColor')"><span id="chanDot_boostColor" class="chan-dot"></span>🔥 Nitro</button>
                         </div>
 
-                         <div class="color-studio-body">
-                            <div id="garageChromaOverrideBanner" class="recessed-well row-between hidden" style="padding:6px 9px;border-color:rgba(0,245,212,0.42);background:rgba(0,245,212,0.08);">
+                        <div class="color-studio-body">
+                            <div id="garageChromaOverrideBanner" class="recessed-well row-between hidden" style="padding:6px 9px;flex-wrap:wrap;border-color:rgba(0,245,212,0.42);background:rgba(0,245,212,0.08);">
                                 <span class="mono" style="font-size:9.5px;color:#a5f3fc;">✨ Chroma FX skin active (overrides custom paint).</span>
                                 <button type="button" class="btn btn-xs btn-sky" onclick="selectNitroSkin('standard')">🎨 Use Custom Paint</button>
                             </div>
@@ -851,7 +851,7 @@ if ('serviceWorker' in navigator && location.protocol !== 'file:') {
                 <span style="font-size:clamp(12px,1.9vmin,15px);line-height:1;">🛑</span>
                 <span class="mono" style="font-size:8px;margin-top:2px;color:#fecaca;">BRAKE</span>
             </button>
-            <button type="button" class="touch-paddle touch-paddle-nitro" onpointerdown="setBoosting(true);this.classList.add('active-press')" onpointerup="setBoosting(false);this.classList.remove('active-press')" onpointerleave="setBoosting(false);this.classList.remove('active-press')" onpointercancel="setBoosting(false);this.classList.remove('active-press')">
+            <button type="button" id="mobileNitroPaddle" class="touch-paddle touch-paddle-nitro" onpointerdown="setBoosting(true);this.classList.add('active-press')" onpointerup="setBoosting(false);this.classList.remove('active-press')" onpointerleave="setBoosting(false);this.classList.remove('active-press')" onpointercancel="setBoosting(false);this.classList.remove('active-press')">
                 <span style="font-size:clamp(12px,1.9vmin,15px);line-height:1;">🔥</span>
                 <span class="mono" style="font-size:8px;margin-top:2px;color:#fde68a;">NITRO</span>
             </button>
