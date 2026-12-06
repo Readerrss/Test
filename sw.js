@@ -1,15 +1,15 @@
-const CACHE_NAME = 'roadsense-static-v8';
+const CACHE_NAME = 'roadsense-static-v9';
 const APP_SHELL = [
     './',
     './index.html',
     './manifest.json',
-    './style.css?v=14',
-    './rs-core.js?v=14',
-    './rs-audio.js?v=14',
-    './rs-cloud.js?v=14',
-    './rs-biomes.js?v=14',
-    './rs-render.js?v=14',
-    './script.js?v=14',
+    './style.css?v=15',
+    './rs-core.js?v=15',
+    './rs-audio.js?v=15',
+    './rs-cloud.js?v=15',
+    './rs-biomes.js?v=15',
+    './rs-render.js?v=15',
+    './script.js?v=15',
     './icon-192.png',
     './icon-512.png'
 ];
