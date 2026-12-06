@@ -17,13 +17,39 @@ if (typeof CanvasRenderingContext2D !== 'undefined' && !CanvasRenderingContext2D
 const RS = (window.RS = window.RS || {});
 
 // =========================================================================
-// 1. COLOR MATH UTILITIES
+// 1. COLOR MATH UTILITIES (HEX, RGB & HSL)
 // =========================================================================
 function normalizeHexColor(val, fallback = '#38bdf8') {
     let s = String(val || '').trim();
     if (!s.startsWith('#')) s = '#' + s;
     if (/^#[0-9a-fA-F]{3}$/.test(s)) s = '#' + s[1] + s[1] + s[2] + s[2] + s[3] + s[3];
     return /^#[0-9a-fA-F]{6}$/.test(s) ? s.toLowerCase() : fallback;
+}
+
+function hexToRgb(hex) {
+    const clean = normalizeHexColor(hex, '#38bdf8').slice(1);
+    return {
+        r: parseInt(clean.slice(0, 2), 16) || 0,
+        g: parseInt(clean.slice(2, 4), 16) || 0,
+        b: parseInt(clean.slice(4, 6), 16) || 0
+    };
+}
+
+function rgbToRgba(c, alpha = 1) {
+    const a = Math.max(0, Math.min(1, Number(alpha) || 0));
+    const r = Math.max(0, Math.min(255, Math.round(c.r)));
+    const g = Math.max(0, Math.min(255, Math.round(c.g)));
+    const b = Math.max(0, Math.min(255, Math.round(c.b)));
+    return `rgba(${r},${g},${b},${a.toFixed(3)})`;
+}
+
+function lerpRgb(c1, c2, t) {
+    const k = Math.max(0, Math.min(1, Number(t) || 0));
+    return {
+        r: c1.r + (c2.r - c1.r) * k,
+        g: c1.g + (c2.g - c1.g) * k,
+        b: c1.b + (c2.b - c1.b) * k
+    };
 }
 
 function hexToHsl(hex) {
@@ -45,7 +71,7 @@ function hexToHsl(hex) {
     return { h: Math.round(h * 360) % 360, s: Math.round(s * 100), l: Math.round(l * 100) };
 }
 
-function hslToHex(h, s, l) {
+function hslToRgb(h, s, l) {
     const H = ((Number(h) % 360) + 360) % 360;
     const S = Math.max(0, Math.min(100, Number(s))) / 100;
     const L = Math.max(0, Math.min(100, Number(l))) / 100;
@@ -59,19 +85,21 @@ function hslToHex(h, s, l) {
     else if (H < 240) { g = x; b = c; }
     else if (H < 300) { r = x; b = c; }
     else { r = c; b = x; }
-    const to2 = v => Math.round(Math.max(0, Math.min(255, (v + m) * 255))).toString(16).padStart(2, '0');
-    return `#${to2(r)}${to2(g)}${to2(b)}`;
+    return { r: (r + m) * 255, g: (g + m) * 255, b: (b + m) * 255 };
+}
+
+function hslToHex(h, s, l) {
+    const rgb = hslToRgb(h, s, l);
+    const to2 = v => Math.round(Math.max(0, Math.min(255, v))).toString(16).padStart(2, '0');
+    return `#${to2(rgb.r)}${to2(rgb.g)}${to2(rgb.b)}`;
 }
 
 function colorWithAlpha(col, alpha) {
     const s = String(col || '#38bdf8').trim();
     const a = Math.max(0, Math.min(1, Number(alpha) || 0));
     if (s.startsWith('#')) {
-        const hex = normalizeHexColor(s).slice(1);
-        const r = parseInt(hex.slice(0, 2), 16) || 0;
-        const g = parseInt(hex.slice(2, 4), 16) || 0;
-        const b = parseInt(hex.slice(4, 6), 16) || 0;
-        return `rgba(${r},${g},${b},${a})`;
+        const rgb = hexToRgb(s);
+        return `rgba(${rgb.r},${rgb.g},${rgb.b},${a})`;
     }
     if (s.startsWith('hsl(')) return s.replace(/^hsl\(/, 'hsla(').replace(/\)$/, `,${a})`);
     if (s.startsWith('hsla(')) return s.replace(/,[^,]+\)$/, `,${a})`);
@@ -119,20 +147,21 @@ const SEASON_FX_SKINS = [
 ];
 const SEASONAL_TOP5_SKIN_CYCLE = ['aether_helix', 'solar_crown', 'chrono_arc'];
 
+// Evenly paced unlock milestones from Ep 1 -> Ep 230 -> Ep 250 Singularity Breach
 const BIOME_THEMES = [
     { label: '🌌 Cyber Void',         unlockEpoch: 1,   horizonType: 'cyber',     skyTop: '#03050c', skyBot: '#0e1b3c', roadDark: '#090d16', roadLight: '#101626', curb: '#38bdf8', sun: '#38bdf8', weather: 'none' },
-    { label: '🌧️ Monsoon Glare',      unlockEpoch: 10,  horizonType: 'monsoon',   skyTop: '#03080e', skyBot: '#0f2930', roadDark: '#070c12', roadLight: '#0d1721', curb: '#10b981', sun: '#10b981', weather: 'rain' },
-    { label: '🔥 Solar Overdrive',    unlockEpoch: 20,  horizonType: 'solar',     skyTop: '#11040c', skyBot: '#38101c', roadDark: '#120810', roadLight: '#1d0d1a', curb: '#f59e0b', sun: '#f97316', weather: 'embers' },
-    { label: '❄️ Cryo-Singularity',   unlockEpoch: 30,  horizonType: 'cryo',      skyTop: '#020916', skyBot: '#0a2e52', roadDark: '#081322', roadLight: '#0f2036', curb: '#7dd3fc', sun: '#bae6fd', weather: 'snow' },
-    { label: '☣️ Bio-Luminescent',    unlockEpoch: 40,  horizonType: 'bio',       skyTop: '#020d08', skyBot: '#082a1c', roadDark: '#06120d', roadLight: '#0b1e16', curb: '#4ade80', sun: '#22c55e', weather: 'spores' },
-    { label: '🩸 Crimson Eclipse',    unlockEpoch: 50,  horizonType: 'eclipse',   skyTop: '#080205', skyBot: '#290612', roadDark: '#100408', roadLight: '#1b080e', curb: '#f43f5e', sun: '#e11d48', weather: 'embers' },
-    { label: '⚡ Tachyon Storm',      unlockEpoch: 60,  horizonType: 'tachyon',   skyTop: '#070316', skyBot: '#220e4d', roadDark: '#0c071a', roadLight: '#150d2a', curb: '#c084fc', sun: '#eab308', weather: 'rain' },
-    { label: '🏜️ Dune Mirage 2077',   unlockEpoch: 70,  horizonType: 'dune',      skyTop: '#180a03', skyBot: '#462009', roadDark: '#160e07', roadLight: '#23170c', curb: '#fbbf24', sun: '#f59e0b', weather: 'spores' },
-    { label: '🌸 Neo-Tokyo Sakura',   unlockEpoch: 80,  horizonType: 'sakura',    skyTop: '#0a0416', skyBot: '#290d38', roadDark: '#10081a', roadLight: '#190d27', curb: '#f472b6', sun: '#ec4899', weather: 'petals' },
-    { label: '🟢 Matrix Kernel',      unlockEpoch: 90,  horizonType: 'matrix',    skyTop: '#000802', skyBot: '#04220c', roadDark: '#020c05', roadLight: '#05170a', curb: '#22c55e', sun: '#4ade80', weather: 'matrix' },
-    { label: '🪐 Saturn Orbit',       unlockEpoch: 100, horizonType: 'saturn',    skyTop: '#020309', skyBot: '#0b1128', roadDark: '#070a14', roadLight: '#0e1424', curb: '#818cf8', sun: '#6366f1', weather: 'none' },
-    { label: '🌋 Magma Caldera',      unlockEpoch: 110, horizonType: 'magma',     skyTop: '#120301', skyBot: '#380d04', roadDark: '#140604', roadLight: '#210b06', curb: '#fb923c', sun: '#ef4444', weather: 'embers' },
-    { label: '⚪ Astral Monolith',    unlockEpoch: 120, horizonType: 'astral',    skyTop: '#060810', skyBot: '#151c2c', roadDark: '#0b0e16', roadLight: '#131824', curb: '#cbd5e1', sun: '#94a3b8', weather: 'snow' },
+    { label: '🌧️ Monsoon Glare',      unlockEpoch: 15,  horizonType: 'monsoon',   skyTop: '#03080e', skyBot: '#0f2930', roadDark: '#070c12', roadLight: '#0d1721', curb: '#10b981', sun: '#10b981', weather: 'rain' },
+    { label: '🔥 Solar Overdrive',    unlockEpoch: 30,  horizonType: 'solar',     skyTop: '#11040c', skyBot: '#38101c', roadDark: '#120810', roadLight: '#1d0d1a', curb: '#f59e0b', sun: '#f97316', weather: 'embers' },
+    { label: '❄️ Cryo-Singularity',   unlockEpoch: 50,  horizonType: 'cryo',      skyTop: '#020916', skyBot: '#0a2e52', roadDark: '#081322', roadLight: '#0f2036', curb: '#7dd3fc', sun: '#bae6fd', weather: 'snow' },
+    { label: '☣️ Bio-Luminescent',    unlockEpoch: 70,  horizonType: 'bio',       skyTop: '#020d08', skyBot: '#082a1c', roadDark: '#06120d', roadLight: '#0b1e16', curb: '#4ade80', sun: '#22c55e', weather: 'spores' },
+    { label: '🩸 Crimson Eclipse',    unlockEpoch: 90,  horizonType: 'eclipse',   skyTop: '#080205', skyBot: '#290612', roadDark: '#100408', roadLight: '#1b080e', curb: '#f43f5e', sun: '#e11d48', weather: 'embers' },
+    { label: '⚡ Tachyon Storm',      unlockEpoch: 110, horizonType: 'tachyon',   skyTop: '#070316', skyBot: '#220e4d', roadDark: '#0c071a', roadLight: '#150d2a', curb: '#c084fc', sun: '#eab308', weather: 'rain' },
+    { label: '🏜️ Dune Mirage 2077',   unlockEpoch: 130, horizonType: 'dune',      skyTop: '#180a03', skyBot: '#462009', roadDark: '#160e07', roadLight: '#23170c', curb: '#fbbf24', sun: '#f59e0b', weather: 'spores' },
+    { label: '🌸 Neo-Tokyo Sakura',   unlockEpoch: 150, horizonType: 'sakura',    skyTop: '#0a0416', skyBot: '#290d38', roadDark: '#10081a', roadLight: '#190d27', curb: '#f472b6', sun: '#ec4899', weather: 'petals' },
+    { label: '🟢 Matrix Kernel',      unlockEpoch: 170, horizonType: 'matrix',    skyTop: '#000802', skyBot: '#04220c', roadDark: '#020c05', roadLight: '#05170a', curb: '#22c55e', sun: '#4ade80', weather: 'matrix' },
+    { label: '🪐 Saturn Orbit',       unlockEpoch: 190, horizonType: 'saturn',    skyTop: '#020309', skyBot: '#0b1128', roadDark: '#070a14', roadLight: '#0e1424', curb: '#818cf8', sun: '#6366f1', weather: 'none' },
+    { label: '🌋 Magma Caldera',      unlockEpoch: 210, horizonType: 'magma',     skyTop: '#120301', skyBot: '#380d04', roadDark: '#140604', roadLight: '#210b06', curb: '#fb923c', sun: '#ef4444', weather: 'embers' },
+    { label: '⚪ Astral Monolith',    unlockEpoch: 230, horizonType: 'astral',    skyTop: '#060810', skyBot: '#151c2c', roadDark: '#0b0e16', roadLight: '#131824', curb: '#cbd5e1', sun: '#94a3b8', weather: 'snow' },
     { label: '✨ Cosmic Singularity', unlockEpoch: 251, horizonType: 'cosmic250', isEpoch250Special: true, skyTop: '#02000a', skyBot: '#13042b', roadDark: '#060212', roadLight: '#110529', curb: '#00f5d4', sun: '#ff007f', weather: 'cosmic' }
 ];
 
@@ -269,48 +298,48 @@ function getSkinChromaPalette(skinId, cust, now) {
         const h1 = (now * 0.14) % 360, h2 = (h1 + 118) % 360, h3 = (h1 + 235) % 360;
         return {
             isAllInOne: true,
-            primaryGlow: `hsl(${h1},100%,60%)`, secondaryGlow: `hsl(${h2},100%,64%)`, tertiaryGlow: `hsl(${h3},100%,68%)`,
-            bodyTint: `hsla(${h1},95%,54%,0.48)`, bodyMidTint: `hsla(${h3},95%,50%,0.38)`,
-            canopyTop: `hsl(${h2},96%,72%)`, canopyMid: `hsla(${h3},85%,24%,0.92)`,
-            tailColor: `hsl(${h3},100%,62%)`, railColor: `hsl(${h3},100%,62%)`, railFill: `hsla(${h3},95%,58%,0.15)`,
-            empPrimary: `hsl(${h1},100%,60%)`, empSecondary: `hsl(${h2},100%,66%)`, empFlash: `hsla(${h2},95%,58%,0.30)`,
-            underglow: `hsla(${h1},100%,58%,0.46)`, radarDot: `hsl(${h1},100%,64%)`
+            primaryGlow: `hsl(${h1.toFixed(1)},100%,60%)`, secondaryGlow: `hsl(${h2.toFixed(1)},100%,64%)`, tertiaryGlow: `hsl(${h3.toFixed(1)},100%,68%)`,
+            bodyTint: `hsla(${h1.toFixed(1)},95%,54%,0.48)`, bodyMidTint: `hsla(${h3.toFixed(1)},95%,50%,0.38)`,
+            canopyTop: `hsl(${h2.toFixed(1)},96%,72%)`, canopyMid: `hsla(${h3.toFixed(1)},85%,24%,0.92)`,
+            tailColor: `hsl(${h3.toFixed(1)},100%,62%)`, railColor: `hsl(${h3.toFixed(1)},100%,62%)`, railFill: `hsla(${h3.toFixed(1)},95%,58%,0.15)`,
+            empPrimary: `hsl(${h1.toFixed(1)},100%,60%)`, empSecondary: `hsl(${h2.toFixed(1)},100%,66%)`, empFlash: `hsla(${h2.toFixed(1)},95%,58%,0.30)`,
+            underglow: `hsla(${h1.toFixed(1)},100%,58%,0.46)`, radarDot: `hsl(${h1.toFixed(1)},100%,64%)`
         };
     }
     if (skinId === 'aether_helix') {
         const w = Math.sin(now * 0.0032), h1 = 186 + w * 34, h2 = 258 - w * 32;
         return {
             isAllInOne: true,
-            primaryGlow: `hsl(${h1},98%,62%)`, secondaryGlow: `hsl(${h2},96%,70%)`, tertiaryGlow: '#e0f2fe',
-            bodyTint: `hsla(${h1},90%,48%,0.40)`, bodyMidTint: `hsla(${h2},86%,44%,0.32)`,
-            canopyTop: `hsl(${h1},100%,78%)`, canopyMid: `hsla(${h2},75%,22%,0.92)`,
-            tailColor: `hsl(${h2},100%,68%)`, railColor: `hsl(${h1},98%,62%)`, railFill: `hsla(${h1},92%,56%,0.13)`,
-            empPrimary: `hsl(${h1},100%,62%)`, empSecondary: `hsl(${h2},98%,72%)`, empFlash: `hsla(${h1},95%,60%,0.26)`,
-            underglow: `hsla(${h1},95%,58%,0.40)`, radarDot: `hsl(${h1},100%,66%)`
+            primaryGlow: `hsl(${h1.toFixed(1)},98%,62%)`, secondaryGlow: `hsl(${h2.toFixed(1)},96%,70%)`, tertiaryGlow: '#e0f2fe',
+            bodyTint: `hsla(${h1.toFixed(1)},90%,48%,0.40)`, bodyMidTint: `hsla(${h2.toFixed(1)},86%,44%,0.32)`,
+            canopyTop: `hsl(${h1.toFixed(1)},100%,78%)`, canopyMid: `hsla(${h2.toFixed(1)},75%,22%,0.92)`,
+            tailColor: `hsl(${h2.toFixed(1)},100%,68%)`, railColor: `hsl(${h1.toFixed(1)},98%,62%)`, railFill: `hsla(${h1.toFixed(1)},92%,56%,0.13)`,
+            empPrimary: `hsl(${h1.toFixed(1)},100%,62%)`, empSecondary: `hsl(${h2.toFixed(1)},98%,72%)`, empFlash: `hsla(${h1.toFixed(1)},95%,60%,0.26)`,
+            underglow: `hsla(${h1.toFixed(1)},95%,58%,0.40)`, radarDot: `hsl(${h1.toFixed(1)},100%,66%)`
         };
     }
     if (skinId === 'solar_crown') {
         const w = Math.sin(now * 0.0036), h1 = 38 + w * 18, h2 = 6 + (1 - w) * 14;
         return {
             isAllInOne: true,
-            primaryGlow: `hsl(${h1},100%,58%)`, secondaryGlow: `hsl(${h2},100%,58%)`, tertiaryGlow: '#fef9c3',
-            bodyTint: `hsla(${h1},96%,48%,0.42)`, bodyMidTint: `hsla(${h2},92%,40%,0.32)`,
-            canopyTop: `hsl(${h1},100%,76%)`, canopyMid: `hsla(${h2},82%,20%,0.92)`,
-            tailColor: `hsl(${h2},100%,56%)`, railColor: `hsl(${h1},100%,58%)`, railFill: `hsla(${h1},96%,54%,0.13)`,
-            empPrimary: `hsl(${h1},100%,58%)`, empSecondary: `hsl(${h2},100%,60%)`, empFlash: `hsla(${h1},100%,56%,0.25)`,
-            underglow: `hsla(${h1},100%,54%,0.40)`, radarDot: `hsl(${h1},100%,62%)`
+            primaryGlow: `hsl(${h1.toFixed(1)},100%,58%)`, secondaryGlow: `hsl(${h2.toFixed(1)},100%,58%)`, tertiaryGlow: '#fef9c3',
+            bodyTint: `hsla(${h1.toFixed(1)},96%,48%,0.42)`, bodyMidTint: `hsla(${h2.toFixed(1)},92%,40%,0.32)`,
+            canopyTop: `hsl(${h1.toFixed(1)},100%,76%)`, canopyMid: `hsla(${h2.toFixed(1)},82%,20%,0.92)`,
+            tailColor: `hsl(${h2.toFixed(1)},100%,56%)`, railColor: `hsl(${h1.toFixed(1)},100%,58%)`, railFill: `hsla(${h1.toFixed(1)},96%,54%,0.13)`,
+            empPrimary: `hsl(${h1.toFixed(1)},100%,58%)`, empSecondary: `hsl(${h2.toFixed(1)},100%,60%)`, empFlash: `hsla(${h1.toFixed(1)},100%,56%,0.25)`,
+            underglow: `hsla(${h1.toFixed(1)},100%,54%,0.40)`, radarDot: `hsl(${h1.toFixed(1)},100%,62%)`
         };
     }
     if (skinId === 'chrono_arc') {
         const w = Math.sin(now * 0.0038), h1 = 152 + w * 24, h2 = 172 - w * 26;
         return {
             isAllInOne: true,
-            primaryGlow: `hsl(${h1},96%,54%)`, secondaryGlow: `hsl(${h2},100%,64%)`, tertiaryGlow: '#d1fae5',
-            bodyTint: `hsla(${h1},92%,42%,0.40)`, bodyMidTint: `hsla(${h2},88%,38%,0.30)`,
-            canopyTop: `hsl(${h2},100%,74%)`, canopyMid: `hsla(${h1},78%,16%,0.92)`,
-            tailColor: `hsl(${h1},100%,56%)`, railColor: `hsl(${h1},96%,54%)`, railFill: `hsla(${h1},94%,50%,0.13)`,
-            empPrimary: `hsl(${h1},98%,55%)`, empSecondary: `hsl(${h2},100%,68%)`, empFlash: `hsla(${h1},95%,52%,0.25)`,
-            underglow: `hsla(${h1},95%,52%,0.40)`, radarDot: `hsl(${h1},100%,60%)`
+            primaryGlow: `hsl(${h1.toFixed(1)},96%,54%)`, secondaryGlow: `hsl(${h2.toFixed(1)},100%,64%)`, tertiaryGlow: '#d1fae5',
+            bodyTint: `hsla(${h1.toFixed(1)},92%,42%,0.40)`, bodyMidTint: `hsla(${h2.toFixed(1)},88%,38%,0.30)`,
+            canopyTop: `hsl(${h2.toFixed(1)},100%,74%)`, canopyMid: `hsla(${h1.toFixed(1)},78%,16%,0.92)`,
+            tailColor: `hsl(${h1.toFixed(1)},100%,56%)`, railColor: `hsl(${h1.toFixed(1)},96%,54%)`, railFill: `hsla(${h1.toFixed(1)},94%,50%,0.13)`,
+            empPrimary: `hsl(${h1.toFixed(1)},98%,55%)`, empSecondary: `hsl(${h2.toFixed(1)},100%,68%)`, empFlash: `hsla(${h1.toFixed(1)},95%,52%,0.25)`,
+            underglow: `hsla(${h1.toFixed(1)},95%,52%,0.40)`, radarDot: `hsl(${h1.toFixed(1)},100%,60%)`
         };
     }
     const sec = (cust && cust.bodySecondary) || '#38bdf8';
@@ -660,8 +689,7 @@ RS.state = {
         pbStartBest: 0, pbBeatNotified: false,
         empWaveRadius: 0, empFlashAlpha: 0, screenShake: 0,
         ep250WarnTriggered: false, ep250WarnTimer: 0,
-        viewW: Math.max(320, window.innerWidth || 1280),
-        viewH: Math.max(240, window.innerHeight || 720),
+        viewW: 1280, viewH: 720, cssW: 1280, cssH: 720, scaleX: 1, scaleY: 1,
         hazards: [], pickups: [], FloatingTexts: [], empFX: [], stars: initialStars,
         leadHazard: null, maxRiskPct: 0
     },
@@ -695,7 +723,7 @@ RS.state = {
 };
 
 RS.util = {
-    normalizeHexColor, hexToHsl, hslToHex, colorWithAlpha,
+    normalizeHexColor, hexToRgb, rgbToRgba, lerpRgb, hexToHsl, hslToRgb, hslToHex, colorWithAlpha,
     toArraySafe, lsGet, lsSet, lsRemove, lsGetJson, openSongsIDB,
     getSeasonFeaturedSkin, getSkinChromaPalette,
     getDefaultGlobalSettings, sanitizeGlobalSettings,
