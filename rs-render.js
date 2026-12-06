@@ -5,7 +5,7 @@ const RS = window.RS;
 const { C, BIOME_THEMES, DEFAULT_VEHICLE_CUST, REAL_LIFE_HAZARD_DIMS, ctx, rCtx, radarCanvas, garageCanvas, gCtx } = RS;
 const { colorWithAlpha, getSkinChromaPalette, getEpochProgressRatio, projectX, projectY, getRigidPerspectiveScale, setTextCached, setWidthCached } = RS.util;
 
-let radarAngle = Math.PI, lastRenderNow = performance.now();
+let radarAngle = Math.PI, lastRenderNow = performance.now(), lastGarageResSyncTs = 0;
 
 function strokeNeon(tCtx, color, coreWidth, bloomOn) {
     if (bloomOn) {
@@ -578,7 +578,6 @@ function renderSceneFrame(now) {
         }
         ctx.fill();
 
-        // Highway Wet-Asphalt Horizon Sheen (connected to gfx.reflections!)
         if (gfx.reflections) {
             ctx.save();
             ctx.beginPath();
@@ -730,6 +729,7 @@ function renderSceneFrame(now) {
 
 function syncGarageCanvasResolution() {
     if (!garageCanvas || !gCtx) return;
+    lastGarageResSyncTs = performance.now();
     const rect = garageCanvas.getBoundingClientRect();
     const cssW = Math.max(240, Math.round(rect.width || 560)), cssH = Math.max(100, Math.round(rect.height || 168));
     const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
@@ -740,7 +740,7 @@ function syncGarageCanvasResolution() {
 }
 
 function renderGaragePreview(now, dtRender, cust) {
-    syncGarageCanvasResolution();
+    if (!garageCanvas._cssW || (now - lastGarageResSyncTs) > 250) syncGarageCanvasResolution();
     const ui = RS.state.ui, W = garageCanvas._cssW || 560, H = garageCanvas._cssH || 168;
     gCtx.fillStyle = '#050810'; gCtx.fillRect(0, 0, W, H);
     const chroma = getSkinChromaPalette(cust.nitroSkin, cust, now), scrollOff = (now * 0.08) % 20;
@@ -787,8 +787,10 @@ function updateHudDOM(force = false) {
 
     const nP = Math.max(0, Math.min(100, Math.floor(gs.nitroFuel))), eP = Math.max(0, Math.min(100, Math.floor(gs.empCharge)));
     setTextCached('hudNitroPct', `${nP}%`); setWidthCached('hudNitroBar', `${nP}%`);
-    setTextCached('hudEmpPct', eP >= 100 ? 'READY!' : `${eP}%`); setWidthCached('hudEmpBar', `${eP}%`);
+    setTextCached('hudEmpPct', eP >= 100 ? 'READY' : `${eP}%`); setWidthCached('hudEmpBar', `${eP}%`);
+    const nitroBox = document.getElementById('hudNitroMeterBox'); if (nitroBox) nitroBox.classList.toggle('nitro-full-glow', nP >= 100);
     const empBox = document.getElementById('hudEmpMeterBox'); if (empBox) empBox.classList.toggle('emp-ready-pulse', eP >= 100);
+    const mobNitro = document.getElementById('mobileNitroPaddle'); if (mobNitro) mobNitro.classList.toggle('nitro-full-glow', nP >= 100);
     const mobEmp = document.getElementById('mobileEmpPaddle'); if (mobEmp) mobEmp.classList.toggle('emp-ready-pulse', eP >= 100);
 
     const rP = gs.maxRiskPct || 0, lead = gs.leadHazard;
@@ -825,4 +827,3 @@ RS.render = {
     renderMiniRadar
 };
 })();
-
