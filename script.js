@@ -178,7 +178,7 @@ function resetVehicleCustomization() {
 }
 
 // =========================================================================
-// 2. GAME PHYSICS, FAIR SPAWNER & TELEMETRY
+// 2. GAME PHYSICS, FAIR SPAWNER, DIMENSION PROGRESSION & TELEMETRY
 // =========================================================================
 function getNextFairHazardClass() {
     if (!fairBag.length) {
@@ -237,20 +237,43 @@ function syncEpoch250Banners() {
 }
 function triggerEpoch250Warning() { gs.ep250WarnTriggered = true; gs.ep250WarnTimer = 2.8; syncEpoch250Banners(); RS.audio.playSfx('siren250'); }
 
+function computeAutoBiomeIndexForEpoch(ep) {
+    const e = Math.max(1, Math.floor(ep || 1));
+    // 1. Standard 13-dimension tour (Ep 1–129: shifts every 10 epochs across biomes 0..12)
+    if (e < 130) return Math.floor((e - 1) / 10) % 13;
+    // 2. Void Approach Rift Shifts (Ep 130–249: faster 8-epoch shifts across all 13 worlds!)
+    if (e < 250) return Math.floor((e - 130) / 8) % 13;
+    // 3. Epoch 250 Singularity Breach (800m Cosmic Singularity)
+    if (e === 250) return C.EPOCH_250_INDEX;
+    // 4. Post-Singularity Endless (Ep 251+: immediately exits Black Hole -> Cyber Void & cycles all 14 worlds every 8 epochs!)
+    return Math.floor((e - 251) / 8) % 14;
+}
+
 function syncBiomeForEpoch(isInit = false) {
-    if (gs.running && gs.epoch === 250) {
+    const ep = Math.max(1, Math.floor(gs.epoch || 1));
+    if (gs.running && ep === 250) {
         RS.state.biomeIdx = C.EPOCH_250_INDEX; RS.biomes.invalidateBiomeCache();
         if (!gs.ep250WarnTriggered) triggerEpoch250Warning(); else syncEpoch250Banners();
     } else {
         syncEpoch250Banners();
-        if (gs.running && gs.epoch === 251 && !isInit) {
+        if (gs.running && ep === 251 && !isInit) {
             const acc = RS.state.activeAccount;
-            if (acc) { acc.stats.completedEpoch250 = true; RS.cloud.fbPlayerAtomicPatch(acc, a => ({ [`accounts/${a.uid}`]: RS.cloud.packAccount(a) })); }
+            if (acc) {
+                acc.stats.completedEpoch250 = true;
+                acc.stats.bestEpoch = Math.max(acc.stats.bestEpoch || 1, 251);
+                RS.cloud.fbPlayerAtomicPatch(acc, a => ({ [`accounts/${a.uid}`]: RS.cloud.packAccount(a) }));
+            }
             spawnFloat('🏆 EPOCH 250 SURVIVED! COSMIC SINGULARITY UNLOCKED!', '#fbbf24', -58);
         }
         if (RS.state.globalSettings.autoCycleBiomes) {
-            const pool = isBiomeUnlockedForAccount(C.EPOCH_250_INDEX) ? 14 : 13, nextIdx = Math.floor((gs.epoch - 1) / 10) % pool;
-            if (nextIdx !== RS.state.biomeIdx || isInit) { RS.state.biomeIdx = nextIdx; RS.biomes.invalidateBiomeCache(); if (!isInit && gs.running) spawnFloat(`🌍 ${BIOME_THEMES[RS.state.biomeIdx].label.toUpperCase()}`, '#38bdf8', -48); }
+            const nextIdx = computeAutoBiomeIndexForEpoch(ep);
+            if (nextIdx !== RS.state.biomeIdx || isInit) {
+                RS.state.biomeIdx = nextIdx; RS.biomes.invalidateBiomeCache();
+                if (!isInit && gs.running) {
+                    const prefix = (ep >= 130 && ep < 250) ? '🌀 RIFT SHIFT • ' : '🌍 ';
+                    spawnFloat(`${prefix}${BIOME_THEMES[RS.state.biomeIdx].label.toUpperCase()}`, '#38bdf8', -48);
+                }
+            }
         } else {
             RS.state.biomeIdx = isBiomeUnlockedForAccount(RS.state.globalSettings.selectedBiomeIdx) ? RS.state.globalSettings.selectedBiomeIdx : 0;
             RS.biomes.invalidateBiomeCache();
@@ -510,8 +533,7 @@ function applyGlobalSettingsToRuntime(skipResize = false) {
     } else if (!gSet.autoCycleBiomes && isBiomeUnlockedForAccount(gSet.selectedBiomeIdx)) {
         RS.state.biomeIdx = gSet.selectedBiomeIdx;
     } else if (gs.running) {
-        const pool = isBiomeUnlockedForAccount(C.EPOCH_250_INDEX) ? 14 : 13;
-        RS.state.biomeIdx = Math.floor((gs.epoch - 1) / 10) % pool;
+        RS.state.biomeIdx = computeAutoBiomeIndexForEpoch(gs.epoch);
     } else {
         RS.state.biomeIdx = 0;
     }
@@ -957,12 +979,10 @@ function resizeGameCanvas() {
         wrap.style.transformOrigin = ''; wrap.style.transform = 'none';
     }
 
-    // 1. Canonical Virtual Coordinate Space (VIRT_H = 720 -> IDENTICAL visual proportions on 720p, 1080p, 1440p, 4K & Mobile!)
     const VIRT_H = 720;
     const aspect = Math.max(0.85, Math.min(2.85, cssW / Math.max(1, cssH)));
     const virtW = Math.max(480, Math.round(VIRT_H * aspect));
 
-    // 2. Strict 1080p Max Backing Resolution Cap (1920x1080 max -> zero 4K lag, ultra-fluid everywhere!)
     const resScale = Math.max(0.60, Math.min(1.50, RS.state.globalSettings.graphics.resScale || 1.0));
     const dpr = Math.min(window.devicePixelRatio || 1, 2.0);
     const screenCapH = Math.min(1080, Math.max(540, Math.round(cssH * dpr * 1.15)));
@@ -1167,7 +1187,20 @@ window.addEventListener('pageshow', () => {
     if (ui.isPortalExiting) { reopenGamePortal(); return; }
     ensureSessionSystemsAlive(true);
 });
-window.addEventListener('online', () => { RS.cloud.pullPublicState(true); RS.cloud.connectRealtimeStream(); });
+window.addEventListener('online', async () => {
+    await RS.cloud.pullPublicState(true);
+    if (!RS.state.activeAccount) {
+        const savedUid = lsGet(C.LS_ACTIVE_UID, '');
+        if (/^\d{17}$/.test(savedUid)) {
+            const accRes = await RS.cloud.fbRequest(`/accounts/${savedUid}`, 'GET', null, 4500);
+            if (accRes.ok && accRes.data) {
+                const norm = RS.cloud.normalizeAccount(accRes.data, savedUid);
+                if (norm && (norm.isDev || !cl.revokedCache[norm.pubId])) RS.cloud.activateAccountSession(norm);
+            }
+        }
+    }
+    RS.cloud.connectRealtimeStream();
+});
 window.addEventListener('blur', () => { clearDoubleTapBoostTimer(); gs.boosting = false; gs.braking = false; if (gs.running && !gs.paused && !ui.isPortalExiting) openSettingsModal('game'); });
 window.addEventListener('focus', () => ensureSessionSystemsAlive(true));
 document.addEventListener('visibilitychange', () => {
